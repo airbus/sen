@@ -6,7 +6,8 @@ Work through these in order. Each step builds on the previous one.
 
 ### 1. Understand the concepts
 
-Read [Mental Model](../users_guide/mental_model.md) and [Main Concepts](../users_guide/main_concepts.md).
+Read [Mental model](../users_guide/mental_model.md) and [Main
+concepts](../users_guide/main_concepts.md).
 
 ### 2. Create your first package
 
@@ -37,6 +38,16 @@ The [examples](../examples/index.md) are numbered and ordered by complexity. Fol
 
 Once you are comfortable with the examples, the [How-To Guides](../howto_guides/objects.md) cover
 specific topics in depth: working with objects, generated code, logging, dead reckoning, and more.
+
+## Example applications
+
+Included in the same examples directory, you can find a set of example applications:
+
+| Application | Description |
+| ----------- | ----------- |
+| [JavaScript REST client](../snippets/examples/apps/rest_web_client/readme.md) | JavaScript web client for the Sen REST component |
+| [Python REST client](../snippets/examples/apps/rest_python_client/readme.md) | Python client for the Sen REST component |
+| [Recording inspector](../snippets/examples/config/6_recorder/readme.md#using-c-to-inspect-the-recordings) | Reads a recording with the C++ database API |
 
 ## Reference material
 

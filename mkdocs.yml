@@ -15,7 +15,7 @@ repo_name: airbus/sen
 repo_url: https://github.com/airbus/sen.git
 
 # Copyright
-copyright: &copy Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
+copyright: "&copy; Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS."
 
 # --------------------------------------------------------------------------------------------------------------------#
 # Theme
@@ -216,7 +216,8 @@ nav:
       - Replayer: snippets/examples/config/7_replayer/readme.md
       - Using Python: snippets/examples/config/10_python/readme.md
       - Using HLA: snippets/examples/config/9_hla_servers/readme.md
-      - Python REST Client: snippets/examples/apps/rest_python/readme.md
+      - JavaScript REST Client: snippets/examples/apps/rest_web_client/readme.md
+      - Python REST Client: snippets/examples/apps/rest_python_client/readme.md
       - Web Generation: snippets/fom.md
       - UML Generation: examples/generated_uml.md
   - License:
