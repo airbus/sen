@@ -73,6 +73,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -2256,11 +2257,11 @@ TEST(InfluxBoundedDialTest, AListenerThatNeverAcceptsCostsTheDeadlineAndNotTheDi
   // and this test needs the smallest.
   asio::local::stream_protocol::acceptor listener {io};
   asio::error_code listening;
-  listener.open(endpoint.protocol(), listening);
+  std::ignore = listener.open(endpoint.protocol(), listening);
   ASSERT_FALSE(listening) << listening.message();
-  listener.bind(endpoint, listening);
+  std::ignore = listener.bind(endpoint, listening);
   ASSERT_FALSE(listening) << listening.message();
-  listener.listen(1, listening);
+  std::ignore = listener.listen(1, listening);
   ASSERT_FALSE(listening) << listening.message();
 
   // Fill the backlog. A local dial succeeds as soon as the kernel queues it and sets EAGAIN once
@@ -2279,7 +2280,7 @@ TEST(InfluxBoundedDialTest, AListenerThatNeverAcceptsCostsTheDeadlineAndNotTheDi
     auto& dialling = queued.emplace_back(io);
 
     asio::error_code opened;
-    dialling.open(endpoint.protocol(), opened);
+    std::ignore = dialling.open(endpoint.protocol(), opened);
     ASSERT_FALSE(opened) << opened.message();
     std::ignore = dialling.non_blocking(true, opened);
     ASSERT_FALSE(opened) << opened.message();
