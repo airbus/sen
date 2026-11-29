@@ -51,10 +51,17 @@
 // google test
 #include <gtest/gtest.h>
 
-// std
-#include <sys/socket.h>
-#include <unistd.h>
+// posix, for the calls the local-socket and pipe tests make by hand. asio has local sockets on
+// Windows as well, so that macro alone does not mean these headers exist; the tests using them
+// carry the same two conditions.
+#if defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
+#  include <sys/socket.h>
+#endif  // defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
+#if defined(ASIO_HAS_POSIX_STREAM_DESCRIPTOR)
+#  include <unistd.h>
+#endif
 
+// std
 #include <array>
 #include <atomic>
 #include <cerrno>
@@ -2233,7 +2240,7 @@ TEST(InfluxSendingQueueTest, ShutdownWaitsForTheMessageInHandNotTheBacklog)
 // The bounded dial
 //----------------------------------------------------------------------------------------------------------------------
 
-#if defined(ASIO_HAS_LOCAL_SOCKETS)
+#if defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
 
 /// @test
 /// A dial that cannot complete gives up on its deadline. A socket file has no SYN budget to run
@@ -2309,7 +2316,7 @@ TEST(InfluxBoundedDialTest, AListenerThatNeverAcceptsCostsTheDeadlineAndNotTheDi
   std::ignore = listener.close(closing);
 }
 
-#endif  // defined(ASIO_HAS_LOCAL_SOCKETS)
+#endif  // defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
 
 //----------------------------------------------------------------------------------------------------------------------
 // The bounded stream write
