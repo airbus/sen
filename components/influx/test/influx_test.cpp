@@ -103,10 +103,10 @@ using sen::components::influx::sourceTime;
 using sen::components::influx::TCP;
 using sen::components::influx::Transport;
 using sen::components::influx::UDP;
-#if defined(ASIO_HAS_LOCAL_SOCKETS)
+#if defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
 using sen::components::influx::UnixDatagram;
 using sen::components::influx::UnixStream;
-#endif
+#endif  // defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
 
 /// A transport that keeps what it was asked to send, so a test can read the line protocol the
 /// database produced instead of a socket.
@@ -691,7 +691,7 @@ TEST(InfluxMessageBoundTest, TheBatchIsFlushedBeforeItPassesTheBound)
   }
 }
 
-#if defined(ASIO_HAS_LOCAL_SOCKETS)
+#if defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
 
 /// @test
 /// A Unix datagram socket carries a message to a listener bound to the same path. Telegraf is not
@@ -759,7 +759,7 @@ TEST(InfluxUnixTransportTest, AStreamArrivesWithItsSeparator)
   std::filesystem::remove(path);
 }
 
-#endif  // defined(ASIO_HAS_LOCAL_SOCKETS)
+#endif  // defined(ASIO_HAS_LOCAL_SOCKETS) && !defined(ASIO_WINDOWS)
 
 /// Serves one request on another thread. The transport waits for its answer before returning, so
 /// a test that served the request after writing would be waiting for itself.
