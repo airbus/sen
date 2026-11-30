@@ -215,6 +215,7 @@ struct TermComponent: public kernel::Component
                                  // raw mode and FTXUI's deferred signal handling never running.
                                  if ((app->hasExited() || app->shutdownRequested()) && !stopRequested)
                                  {
+                                   app->prepareShutdown();
                                    api.requestKernelStop(0);
                                    stopRequested = true;
                                  }
@@ -245,6 +246,10 @@ struct TermComponent: public kernel::Component
                                    app->appendInfo("Internal error while drawing, of an unknown type.");
                                  }
                                });
+
+    // Turn off mouse reporting before waiting on the clipboard worker and the capture readers, so mouse
+    // motion during teardown does not leave escape sequences queued for the parent shell.
+    app->prepareShutdown();
 
     // The clipboard worker goes first, and on Windows the order matters: it can be inside a
     // _popen("clip"), whose child holds a copy of the capture pipe's write end, and the Windows reader

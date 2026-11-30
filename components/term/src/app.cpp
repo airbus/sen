@@ -314,6 +314,9 @@ void App::requestShutdown() noexcept { shutdownRequested_ = true; }
 
 void App::init()
 {
+  captureTerminalState();
+  inputModesDisabled_ = false;
+
   screen_ = std::make_unique<ftxui::App>(ftxui::App::Fullscreen());
 
   ui_ = std::make_unique<UiState>(
@@ -337,6 +340,10 @@ void App::init()
   // the alternate signal stack a stack-overflow report depends on. Its handlers are kept; only the flag
   // goes back.
   std::ignore = restoreAltStackOnFatalHandlers();
+
+  // FTXUI's own reset writes to std::cout, which CoutRouter sends into the capture pipe from any
+  // other thread, and misses SIGHUP, SIGQUIT and SIGBUS. Guard the real tty directly.
+  installTerminalGuard();
 
   // Unverified on Windows. FTXUI 7.0.3 sets ENABLE_VIRTUAL_TERMINAL_INPUT, so the markers can arrive
   // and would reach the detector, but whether conhost or Windows Terminal emits them is unestablished
@@ -1471,8 +1478,8 @@ bool App::handleMouseEvent(ftxui::Event event)
   }
 
   // The wheel handlers below return true on purpose. FTXUI's selection is anchored to a screen
-  // rectangle rather than to content, so a selection kept across a scroll would stay put while the text
-  // slid under it. Returning true makes App::HandleSelection drop it.
+  // rectangle rather than to content, so a selection kept across a scroll would stay put while the
+  // text slid under it. Returning true makes App::HandleSelection drop it.
 
   if (mouse.button == ftxui::Mouse::WheelUp)
   {
@@ -1529,7 +1536,11 @@ void App::tick()
     if (++pasteModeTicks_ >= pasteModeReassertTicks)
     {
       pasteModeTicks_ = 0;
-      std::cout << enableBracketedPaste << std::flush;
+      if (!inputModesDisabled_)
+      {
+        reassertTerminalGuard();
+        std::cout << enableBracketedPaste << std::flush;
+      }
     }
 
     // The clipboard helper runs on its own thread, so its failure arrives after the copy was reported.
@@ -1576,7 +1587,23 @@ void App::tick()
   else
   {
     exited_ = true;
+    prepareShutdown();
   }
+}
+
+void App::prepareShutdown() noexcept
+{
+  if (!screen_ || inputModesDisabled_)
+  {
+    return;
+  }
+
+  inputModesDisabled_ = true;
+  if (!disableTerminalInputModes())
+  {
+    std::cout << disableBracketedPaste << std::flush;
+  }
+  flushTerminalInput();
 }
 
 void App::shutdown()
@@ -1588,9 +1615,10 @@ void App::shutdown()
     return;
   }
 
-  std::cout << disableBracketedPaste << std::flush;
+  prepareShutdown();
   loop_.reset();
   screen_.reset();
+  uninstallTerminalGuard();
 }
 
 void App::copyToClipboardAndReport(std::string text)
