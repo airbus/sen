@@ -202,6 +202,107 @@ struct App::UiState
     completionHintAction.clear();
   }
 
+  /// Cursor motion within the input line, stepping by codepoint or word rather than by byte so the
+  /// cursor never lands inside a multi-byte UTF-8 sequence.
+  bool handleInputMotion(const ftxui::Event& event)
+  {
+    const auto& buf = inputPane.getBuffer();
+    const auto pos = checkedConversion<std::size_t>(cursorPos);
+    auto setCursor = [this](std::size_t next) { cursorPos = checkedConversion<int>(next); };
+
+    if (event == ftxui::Event::ArrowLeft)
+    {
+      setCursor(prevCodepoint(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::ArrowRight)
+    {
+      setCursor(nextCodepoint(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::ArrowLeftCtrl)
+    {
+      setCursor(prevWord(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::ArrowRightCtrl)
+    {
+      setCursor(nextWord(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::Home || event == ftxui::Event::CtrlA)
+    {
+      cursorPos = 0;
+      return true;
+    }
+    if (event == ftxui::Event::End || event == ftxui::Event::CtrlE)
+    {
+      setCursor(buf.size());
+      return true;
+    }
+    return false;
+  }
+
+  /// Character, word and line-kill erasures on the input buffer. Every erase steps by codepoint so a
+  /// multi-byte character is never split into invalid UTF-8, and clears `inputTruncated` because erasing
+  /// means the user has looked at the line.
+  bool handleInputErase(const ftxui::Event& event)
+  {
+    auto& buf = inputPane.getBuffer();
+    const auto pos = checkedConversion<std::size_t>(cursorPos);
+    auto setCursor = [this](std::size_t next) { cursorPos = checkedConversion<int>(next); };
+
+    if (event == ftxui::Event::Backspace)
+    {
+      auto from = prevCodepoint(buf, pos);
+      buf.erase(from, pos - from);
+      setCursor(from);
+      inputTruncated = false;
+      return true;
+    }
+    if (event == ftxui::Event::Delete)
+    {
+      auto to = nextCodepoint(buf, pos);
+      buf.erase(pos, to - pos);
+      inputTruncated = false;
+      return true;
+    }
+    if (event == ftxui::Event::CtrlU)
+    {
+      buf.erase(0, pos);
+      setCursor(0);
+      inputTruncated = false;
+      clearCompletion();
+      return true;
+    }
+    if (event == ftxui::Event::CtrlK)
+    {
+      buf.erase(pos);
+      inputTruncated = false;
+      clearCompletion();
+      return true;
+    }
+    // Ctrl+W only. Ctrl+Backspace cannot be told apart here: FTXUI's parser sends every byte below 32 as
+    // a special and its uniformize table rewrites 0x08 to 0x7F, so Ctrl+Backspace arrives as
+    // Event::Backspace and the Ctrl+H spelling is unreachable.
+    if (event == ftxui::Event::CtrlW)
+    {
+      auto from = prevWord(buf, pos);
+      buf.erase(from, pos - from);
+      setCursor(from);
+      inputTruncated = false;
+      return true;
+    }
+    if (event == ftxui::Event::AltD)
+    {
+      auto to = nextWord(buf, pos);
+      buf.erase(pos, to - pos);
+      inputTruncated = false;
+      return true;
+    }
+    return false;
+  }
+
   int cursorPos = 0;
 
   UiState(InputPane::SubmitCallback onSubmit, const std::filesystem::path& historyFile): inputPane(std::move(onSubmit))
@@ -533,72 +634,12 @@ bool App::handleInputKey(const ftxui::Event& event)
     ui_->cursorPos = checkedConversion<int>(buf.size());
     return true;
   }
-  // Every motion and erase below steps by codepoint, not by byte: a byte at a time splits a
-  // multi-byte character and leaves the buffer invalid UTF-8, which then gets submitted.
-  auto cursor = [this]() { return checkedConversion<std::size_t>(ui_->cursorPos); };
-  auto setCursor = [this](std::size_t pos) { ui_->cursorPos = checkedConversion<int>(pos); };
 
-  if (event == ftxui::Event::ArrowLeft)
+  if (ui_->handleInputMotion(event) || ui_->handleInputErase(event))
   {
-    setCursor(prevCodepoint(buf, cursor()));
     return true;
   }
-  if (event == ftxui::Event::ArrowRight)
-  {
-    setCursor(nextCodepoint(buf, cursor()));
-    return true;
-  }
-  if (event == ftxui::Event::ArrowLeftCtrl)
-  {
-    setCursor(prevWord(buf, cursor()));
-    return true;
-  }
-  if (event == ftxui::Event::ArrowRightCtrl)
-  {
-    setCursor(nextWord(buf, cursor()));
-    return true;
-  }
-  if (event == ftxui::Event::Home || event == ftxui::Event::CtrlA)
-  {
-    ui_->cursorPos = 0;
-    return true;
-  }
-  if (event == ftxui::Event::End || event == ftxui::Event::CtrlE)
-  {
-    setCursor(buf.size());
-    return true;
-  }
-  if (event == ftxui::Event::Backspace)
-  {
-    auto from = prevCodepoint(buf, cursor());
-    buf.erase(from, cursor() - from);
-    setCursor(from);
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::Delete)
-  {
-    auto to = nextCodepoint(buf, cursor());
-    buf.erase(cursor(), to - cursor());
-    // Erasing means the user has looked at the line, so stop holding the submit back.
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::CtrlU)
-  {
-    buf.erase(0, cursor());
-    setCursor(0);
-    ui_->inputTruncated = false;
-    ui_->clearCompletion();
-    return true;
-  }
-  if (event == ftxui::Event::CtrlK)
-  {
-    buf.erase(cursor());
-    ui_->inputTruncated = false;
-    ui_->clearCompletion();
-    return true;
-  }
+
   // Recall by substring, so an earlier command can be found without pressing Up until it appears. The
   // query is whatever is already on the line, which needs no search prompt, and the typed line comes
   // back on ArrowDown.
@@ -616,24 +657,6 @@ bool App::handleInputKey(const ftxui::Event& event)
     return true;
   }
 
-  // Ctrl+W only. Ctrl+Backspace cannot be told apart here: FTXUI's parser sends every byte below 32 as a
-  // special and its uniformize table rewrites 0x08 to 0x7F, so Ctrl+Backspace arrives as
-  // Event::Backspace and the Ctrl+H spelling is unreachable.
-  if (event == ftxui::Event::CtrlW)
-  {
-    auto from = prevWord(buf, cursor());
-    buf.erase(from, cursor() - from);
-    setCursor(from);
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::AltD)
-  {
-    auto to = nextWord(buf, cursor());
-    buf.erase(cursor(), to - cursor());
-    ui_->inputTruncated = false;
-    return true;
-  }
   if (event.is_character())
   {
     // Pasted text arrives here one character at a time, so this is the only place it can be bounded.
