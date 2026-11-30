@@ -29,7 +29,8 @@ IoThread::IoThread(asio::io_context& io)
 IoThread::~IoThread()
 {
   // stop() only asks: a handler already running carries on, and the join is what waits for it.
-  // Work still queued is not run; it is destroyed later, when the context is.
+  // The backlog is left rather than drained, but a completion a Windows port has already handed
+  // over is dispatched without re-reading the flag, so the one in hand can still run.
   io_.stop();
 
   // Always joinable here, since the thread is built from a callable and this is neither copied nor

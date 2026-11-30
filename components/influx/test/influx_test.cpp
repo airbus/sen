@@ -1964,20 +1964,18 @@ TEST(InfluxIoThreadTest, AHandlerThatThrowsDoesNotTakeTheThreadWithIt)
 }
 
 /// @test
-/// The destructor leaves work that is still queued unrun, waits for the one already running, and
-/// returns. The elapsed time is asserted at both ends, since each bound alone is satisfied by a
-/// different broken destructor.
-TEST(InfluxIoThreadTest, DestructionLeavesQueuedWorkUnrunAndStillReturns)
+/// The destructor waits for the handler already running and then returns. Whether anything still
+/// queued runs is the scheduler's business and differs by platform, so what a shutdown must not
+/// wait for is asserted where the component bounds it, in
+/// InfluxSendingQueueTest.ShutdownWaitsForTheMessageInHandNotTheBacklog.
+TEST(InfluxIoThreadTest, DestructionWaitsForTheHandlerInFlightAndReturns)
 {
-  // The first handler holds the thread while the destructor waits for it. The second would hold it
-  // far longer, so the elapsed time tells waiting for one apart from draining both.
+  // Long enough that a destructor which did not wait is told apart from one that did.
   constexpr auto heldFor = std::chrono::milliseconds {300};
-  constexpr auto farLonger = std::chrono::milliseconds {2000};
 
   asio::io_context io;
   std::promise<void> entered;
   auto hasEntered = entered.get_future();
-  const auto queuedRan = std::make_shared<std::atomic<bool>>(false);
   // Shared rather than captured by reference, so a destructor that failed to wait leaves a test
   // that fails rather than one that writes to a dead frame.
   const auto ranToTheEnd = std::make_shared<std::atomic<bool>>(false);
@@ -1992,12 +1990,6 @@ TEST(InfluxIoThreadTest, DestructionLeavesQueuedWorkUnrunAndStillReturns)
                std::this_thread::sleep_for(heldFor);
                ranToTheEnd->store(true);
              });
-  asio::post(io,
-             [queuedRan, farLonger]()
-             {
-               queuedRan->store(true);
-               std::this_thread::sleep_for(farLonger);
-             });
 
   ASSERT_EQ(hasEntered.wait_for(ioThreadWait), std::future_status::ready);
 
@@ -2009,10 +2001,7 @@ TEST(InfluxIoThreadTest, DestructionLeavesQueuedWorkUnrunAndStillReturns)
   ASSERT_EQ(shutdown.wait_for(ioThreadWait), std::future_status::ready) << "the destructor did not return";
   const auto elapsed = std::chrono::steady_clock::now() - before;
 
-  EXPECT_FALSE(queuedRan->load()) << "the destructor ran work that was still queued";
-  EXPECT_LT(elapsed, farLonger) << "the destructor waited for work it was supposed to leave";
-  // Both bounds, because the upper one alone is satisfied by a destructor that waited for nothing:
-  // detaching rather than joining passes the two above at no elapsed time at all.
+  // A destructor that detached rather than joining returns at no elapsed time at all.
   EXPECT_GE(elapsed, heldFor) << "the destructor returned without waiting for the running handler";
   // The same property observed rather than timed, which no coincidence of scheduling can satisfy.
   EXPECT_TRUE(ranToTheEnd->load()) << "the destructor returned while a handler was still running";
