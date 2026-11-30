@@ -25,6 +25,26 @@ namespace sen::components::term
 /// alternate signal stack.
 int restoreAltStackOnFatalHandlers();
 
+/// Save the original termios, a duplicate of the real tty descriptor, and the displaced signal and
+/// terminate handlers before FTXUI or OutputCapture touch standard streams.
+void captureTerminalState();
+
+/// Install async-signal-safe handlers with SA_ONSTACK and a terminate hook that reset the saved tty
+/// directly before chaining to the previous handlers.
+void installTerminalGuard();
+
+/// Re-install the signal guard if FTXUI's SIGTSTP resume replaced the handlers.
+void reassertTerminalGuard();
+
+/// Turn off mouse tracking and bracketed paste on the saved tty.
+[[nodiscard]] bool disableTerminalInputModes() noexcept;
+
+/// Discard unread bytes queued on standard input.
+void flushTerminalInput() noexcept;
+
+/// Restore displaced handlers and saved termios, flush standard input, and close the saved tty descriptor.
+void uninstallTerminalGuard() noexcept;
+
 }  // namespace sen::components::term
 
 #endif  // SEN_COMPONENTS_TERM_SRC_SIGNAL_STACK_H
