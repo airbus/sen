@@ -314,6 +314,9 @@ void App::requestShutdown() noexcept { shutdownRequested_ = true; }
 
 void App::init()
 {
+  captureTerminalState();
+  inputModesDisabled_ = false;
+
   screen_ = std::make_unique<ftxui::App>(ftxui::App::Fullscreen());
 
   ui_ = std::make_unique<UiState>(
@@ -333,10 +336,10 @@ void App::init()
   auto eventHandler = createEventHandler(renderer);
   loop_ = std::make_unique<ftxui::Loop>(screen_.get(), eventHandler);
 
-  // FTXUI installed the fatal signal handlers when the Loop went up, without SA_ONSTACK, which drops
-  // the alternate signal stack a stack-overflow report depends on. Its handlers are kept; only the flag
-  // goes back.
+  // FTXUI installs fatal handlers without SA_ONSTACK and writes its reset to std::cout (which
+  // OutputCapture routes to a pipe for other threads). Keep SA_ONSTACK and guard the real tty.
   std::ignore = restoreAltStackOnFatalHandlers();
+  installTerminalGuard();
 
   // Unverified on Windows. FTXUI 7.0.3 sets ENABLE_VIRTUAL_TERMINAL_INPUT, so the markers can arrive
   // and would reach the detector, but whether conhost or Windows Terminal emits them is unestablished
@@ -1523,13 +1526,17 @@ void App::tick()
     }
 
     // Re-asserted rather than set once. FTXUI's SIGTSTP handling uninstalls and reinstalls the terminal
-    // around the stop, and its reinstall knows nothing about bracketed paste, so after Ctrl+Z and `fg`
-    // the mode would be off. Eight bytes a second is cheaper than detecting the resume.
+    // around the stop, and its reinstall knows nothing about bracketed paste or the signal guard, so
+    // after Ctrl+Z and `fg` both would be off. Eight bytes a second is cheaper than detecting the resume.
     constexpr unsigned pasteModeReassertTicks = 30;  // once a second at 30 Hz
     if (++pasteModeTicks_ >= pasteModeReassertTicks)
     {
       pasteModeTicks_ = 0;
-      std::cout << enableBracketedPaste << std::flush;
+      if (!inputModesDisabled_)
+      {
+        reassertTerminalGuard();
+        std::cout << enableBracketedPaste << std::flush;
+      }
     }
 
     // The clipboard helper runs on its own thread, so its failure arrives after the copy was reported.
@@ -1576,7 +1583,23 @@ void App::tick()
   else
   {
     exited_ = true;
+    prepareShutdown();
   }
+}
+
+void App::prepareShutdown() noexcept
+{
+  if (!screen_ || inputModesDisabled_)
+  {
+    return;
+  }
+
+  inputModesDisabled_ = true;
+  if (!disableTerminalInputModes())
+  {
+    std::cout << disableBracketedPaste << std::flush;
+  }
+  flushTerminalInput();
 }
 
 void App::shutdown()
@@ -1588,9 +1611,10 @@ void App::shutdown()
     return;
   }
 
-  std::cout << disableBracketedPaste << std::flush;
+  prepareShutdown();
   loop_.reset();
   screen_.reset();
+  uninstallTerminalGuard();
 }
 
 void App::copyToClipboardAndReport(std::string text)
