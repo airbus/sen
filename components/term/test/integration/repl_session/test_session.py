@@ -12,7 +12,10 @@ suite starts it. These do.
 """
 
 import argparse
+import os
+import signal
 import sys
+import termios
 import time
 import unittest
 from pathlib import Path
@@ -918,6 +921,68 @@ class TestTermSession(unittest.TestCase):
         self.term.send_keys(b"\r", settle=1.5)
         self.assertTrue(self.term.wait_for("recognized command", timeout=2.0))
         self.assertIn("'dummy' is not a recognized command", self.term.screen())
+
+    # ---------------------------------------------------------------------------------------------
+    # Terminal restoration on orderly and abrupt exit.
+    # ---------------------------------------------------------------------------------------------
+
+    def _assert_terminal_restored(self, term: TermTester, require_cursor_show: bool = False) -> None:
+        """Check that input modes were turned off, the alternate screen exited, and cooked mode restored."""
+        term.read_output(timeout=0.5)
+        raw = term.raw()
+        required = [
+            "\x1b[?2004l",
+            "\x1b[?1003l",
+            "\x1b[?1002l",
+            "\x1b[?1000l",
+            "\x1b[?1006l",
+            "\x1b[?1049l",
+        ]
+        if require_cursor_show:
+            required.append("\x1b[?25h")
+
+        for seq in required:
+            self.assertIn(seq, raw, f"missing terminal restore sequence {seq!r} on exit")
+
+        try:
+            lflag = termios.tcgetattr(term.fd)[3]
+        except termios.error:
+            return
+        self.assertNotEqual(lflag & termios.ICANON, 0, "ICANON was not restored on exit")
+        self.assertNotEqual(lflag & termios.ECHO, 0, "ECHO was not restored on exit")
+
+    def test_clean_exit_disables_mouse_tracking_and_restores_termios(self) -> None:
+        """A normal `exit` leaves mouse tracking off and restores cooked mode."""
+        self.assertEqual(termios.tcgetattr(self.term.fd)[3] & termios.ICANON, 0, "term did not enter raw mode")
+        self.term.forget()
+        self.term.send_command("exit", settle=0.2)
+        self.assertTrue(self.term.wait_for_exit(timeout=12.0), "term did not exit after 'exit'")
+        self._assert_terminal_restored(self.term)
+
+    def test_sigterm_shuts_down_and_restores_terminal_state(self) -> None:
+        """SIGTERM stops the kernel and restores the terminal."""
+        self.assertEqual(termios.tcgetattr(self.term.fd)[3] & termios.ICANON, 0, "term did not enter raw mode")
+        self.term.forget()
+        os.kill(self.term.pid, signal.SIGTERM)
+        self.assertTrue(self.term.wait_for_exit(timeout=12.0), "term did not exit after SIGTERM")
+        self._assert_terminal_restored(self.term)
+
+    def test_abrupt_sighup_restores_terminal_state(self) -> None:
+        """SIGHUP still restores the tty even though FTXUI does not handle it."""
+        term = self.term
+        if signal.getsignal(signal.SIGHUP) == signal.SIG_IGN:
+            self.term.stop()
+            prev = signal.signal(signal.SIGHUP, signal.SIG_DFL)
+            self.addCleanup(signal.signal, signal.SIGHUP, prev)
+            term = TermTester(self.cli_run_path, self.config_yaml)
+            self.addCleanup(term.stop)
+            term.start()
+
+        self.assertEqual(termios.tcgetattr(term.fd)[3] & termios.ICANON, 0, "term did not enter raw mode")
+        term.forget()
+        os.kill(term.pid, signal.SIGHUP)
+        self.assertTrue(term.wait_for_exit(timeout=8.0), "term did not exit after SIGHUP")
+        self._assert_terminal_restored(term, require_cursor_show=True)
 
 
 if __name__ == "__main__":
