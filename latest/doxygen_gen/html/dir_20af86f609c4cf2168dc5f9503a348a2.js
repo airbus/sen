@@ -2,6 +2,7 @@ var dir_20af86f609c4cf2168dc5f9503a348a2 =
 [
     [ "detail", "dir_0358c1470bddde3a803f4f58d7a17157.html", "dir_0358c1470bddde3a803f4f58d7a17157" ],
     [ "assert.h", "assert_8h.html", "assert_8h" ],
+    [ "base64.h", "base64_8h.html", "base64_8h" ],
     [ "bits.h", "bits_8h.html", "bits_8h" ],
     [ "checked_conversions.h", "checked__conversions_8h.html", "checked__conversions_8h" ],
     [ "class_helpers.h", "class__helpers_8h.html", "class__helpers_8h" ],

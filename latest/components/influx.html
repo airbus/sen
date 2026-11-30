@@ -872,6 +872,55 @@
       
     </span>
 </a>
+<nav aria-label="Running the Influx component" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#choosing-a-transport">
+<span class="md-ellipsis">
+      
+        Choosing a transport
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#what-a-slow-listener-costs">
+<span class="md-ellipsis">
+      
+        What a slow listener costs
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#bounding-a-datagram">
+<span class="md-ellipsis">
+      
+        Bounding a datagram
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#compressing-what-is-sent">
+<span class="md-ellipsis">
+      
+        Compressing what is sent
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#posting-over-http">
+<span class="md-ellipsis">
+      
+        Posting over HTTP
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
 </li>
 <li class="md-nav__item">
 <a class="md-nav__link" href="#data-model">
@@ -1713,42 +1762,337 @@ and commercial users.</p>
 <p>Once the data is stored in InfluxDB, you can access it anytime. Maybe you can find other uses, and
 connect other tools to do your analytics.</p>
 <p>The Sen <code>influx</code> <a href="../users_guide/glossary.html#component">component</a> sends the data to Telegraf over
-<abbr title="User Datagram Protocol">UDP</abbr> or <abbr title="Transmission Control Protocol">TCP</abbr>.</p>
+any of the schemes its listeners accept: <abbr title="Transmission Control Protocol">TCP</abbr>, <abbr title="User Datagram Protocol">UDP</abbr>, a Unix socket, or HTTP.</p>
 <h2 id="running-the-influx-component">Running the Influx component<a class="headerlink" href="#running-the-influx-component" title="Permanent link">¶</a></h2>
 <p>The configuration parameters are:</p>
 <div class="language-rust highlight"><span class="filename">Influx configuration options</span><pre><span></span><code><span id="__span-0-1"><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a><span class="n">package</span><span class="w"> </span><span class="n">sen</span><span class="p">.</span><span class="n">components</span><span class="p">.</span><span class="n">influx</span><span class="p">;</span>
 </span><span id="__span-0-2"><a href="#__codelineno-0-2" id="__codelineno-0-2" name="__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a href="#__codelineno-0-3" id="__codelineno-0-3" name="__codelineno-0-3"></a><span class="n">sequence</span><span class="o">&lt;</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">SelectionList</span><span class="p">;</span>
 </span><span id="__span-0-4"><a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a>
-</span><span id="__span-0-5"><a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="k">enum</span><span class="w"> </span><span class="nc">Protocol</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span>
-</span><span id="__span-0-6"><a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="p">{</span>
-</span><span id="__span-0-7"><a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">  </span><span class="n">udp</span><span class="p">,</span>
-</span><span id="__span-0-8"><a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">  </span><span class="n">tcp</span>
-</span><span id="__span-0-9"><a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a><span class="p">}</span>
-</span><span id="__span-0-10"><a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a>
-</span><span id="__span-0-11"><a href="#__codelineno-0-11" id="__codelineno-0-11" name="__codelineno-0-11"></a><span class="c1">// Overall component configuration</span>
-</span><span id="__span-0-12"><a href="#__codelineno-0-12" id="__codelineno-0-12" name="__codelineno-0-12"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Configuration</span>
-</span><span id="__span-0-13"><a href="#__codelineno-0-13" id="__codelineno-0-13" name="__codelineno-0-13"></a><span class="p">{</span>
-</span><span id="__span-0-14"><a href="#__codelineno-0-14" id="__codelineno-0-14" name="__codelineno-0-14"></a><span class="w">  </span><span class="n">samplingPeriod</span><span class="w">  </span><span class="p">:</span><span class="w"> </span><span class="nc">Duration</span><span class="p">,</span><span class="w">       </span><span class="c1">// sampling period for the recordings</span>
-</span><span id="__span-0-15"><a href="#__codelineno-0-15" id="__codelineno-0-15" name="__codelineno-0-15"></a><span class="w">  </span><span class="n">selections</span><span class="w">      </span><span class="p">:</span><span class="w"> </span><span class="nc">SelectionList</span><span class="p">,</span><span class="w">  </span><span class="c1">// objects to be monitored (using sql)</span>
-</span><span id="__span-0-16"><a href="#__codelineno-0-16" id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="w">  </span><span class="n">telegrafAddress</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span><span class="w">         </span><span class="c1">// ip or name of the Telegraf server</span>
-</span><span id="__span-0-17"><a href="#__codelineno-0-17" id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="w">  </span><span class="n">telegrafPort</span><span class="w">    </span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w">            </span><span class="c1">// port used by the Telegraf server</span>
-</span><span id="__span-0-18"><a href="#__codelineno-0-18" id="__codelineno-0-18" name="__codelineno-0-18"></a><span class="w">  </span><span class="n">protocol</span><span class="w">        </span><span class="p">:</span><span class="w"> </span><span class="nc">Protocol</span><span class="p">,</span><span class="w">       </span><span class="c1">// protocol used</span>
-</span><span id="__span-0-19"><a href="#__codelineno-0-19" id="__codelineno-0-19" name="__codelineno-0-19"></a><span class="w">  </span><span class="n">batchSize</span><span class="w">       </span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w">             </span><span class="c1">// points to batch before emission (0 means no batching)</span>
-</span><span id="__span-0-20"><a href="#__codelineno-0-20" id="__codelineno-0-20" name="__codelineno-0-20"></a><span class="p">}</span>
+</span><span id="__span-0-5"><a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="c1">// Each struct below names the service_address scheme Telegraf's socket listener must be given for</span>
+</span><span id="__span-0-6"><a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="c1">// it. Telegraf calls tcp and unix stream listeners and udp and unixgram packet listeners, and the</span>
+</span><span id="__span-0-7"><a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="c1">// difference decides how it frames what arrives; its tcp4/tcp6 and udp4/udp6 are the same two</span>
+</span><span id="__span-0-8"><a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="c1">// listeners with the resolver narrowed, which is the family field rather than a name of its own.</span>
+</span><span id="__span-0-9"><a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a>
+</span><span id="__span-0-10"><a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a><span class="c1">// Which address family a transport's name is resolved in. `any` takes whatever the resolver</span>
+</span><span id="__span-0-11"><a href="#__codelineno-0-11" id="__codelineno-0-11" name="__codelineno-0-11"></a><span class="c1">// answers, which is what Telegraf's own tcp and udp schemes do; v4 and v6 are its tcp4/tcp6 and</span>
+</span><span id="__span-0-12"><a href="#__codelineno-0-12" id="__codelineno-0-12" name="__codelineno-0-12"></a><span class="c1">// udp4/udp6. `any` MUST stay first: an absent field is value-initialised to the first enumerator,</span>
+</span><span id="__span-0-13"><a href="#__codelineno-0-13" id="__codelineno-0-13" name="__codelineno-0-13"></a><span class="c1">// so a configuration written before this field existed keeps the behaviour it had.</span>
+</span><span id="__span-0-14"><a href="#__codelineno-0-14" id="__codelineno-0-14" name="__codelineno-0-14"></a><span class="k">enum</span><span class="w"> </span><span class="nc">IpFamily</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span>
+</span><span id="__span-0-15"><a href="#__codelineno-0-15" id="__codelineno-0-15" name="__codelineno-0-15"></a><span class="p">{</span>
+</span><span id="__span-0-16"><a href="#__codelineno-0-16" id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="w">  </span><span class="n">any</span><span class="p">,</span><span class="w">  </span><span class="c1">// whatever the resolver answers, A or AAAA</span>
+</span><span id="__span-0-17"><a href="#__codelineno-0-17" id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="w">  </span><span class="n">v4</span><span class="p">,</span><span class="w">   </span><span class="c1">// A records only</span>
+</span><span id="__span-0-18"><a href="#__codelineno-0-18" id="__codelineno-0-18" name="__codelineno-0-18"></a><span class="w">  </span><span class="n">v6</span><span class="w">    </span><span class="c1">// AAAA records only</span>
+</span><span id="__span-0-19"><a href="#__codelineno-0-19" id="__codelineno-0-19" name="__codelineno-0-19"></a><span class="p">}</span>
+</span><span id="__span-0-20"><a href="#__codelineno-0-20" id="__codelineno-0-20" name="__codelineno-0-20"></a>
+</span><span id="__span-0-21"><a href="#__codelineno-0-21" id="__codelineno-0-21" name="__codelineno-0-21"></a><span class="c1">// Telegraf: service_address = "tcp://&lt;address&gt;:&lt;port&gt;", a stream listener. With family v4 or v6</span>
+</span><span id="__span-0-22"><a href="#__codelineno-0-22" id="__codelineno-0-22" name="__codelineno-0-22"></a><span class="c1">// this is Telegraf's tcp4 and tcp6: the digit in those scheme names is a resolver hint and not a</span>
+</span><span id="__span-0-23"><a href="#__codelineno-0-23" id="__codelineno-0-23" name="__codelineno-0-23"></a><span class="c1">// different protocol, which is why it is a field here rather than three names.</span>
+</span><span id="__span-0-24"><a href="#__codelineno-0-24" id="__codelineno-0-24" name="__codelineno-0-24"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Tcp</span>
+</span><span id="__span-0-25"><a href="#__codelineno-0-25" id="__codelineno-0-25" name="__codelineno-0-25"></a><span class="p">{</span>
+</span><span id="__span-0-26"><a href="#__codelineno-0-26" id="__codelineno-0-26" name="__codelineno-0-26"></a><span class="w">  </span><span class="n">address</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span><span class="w">   </span><span class="c1">// ip or name of the Telegraf server</span>
+</span><span id="__span-0-27"><a href="#__codelineno-0-27" id="__codelineno-0-27" name="__codelineno-0-27"></a><span class="w">  </span><span class="n">port</span><span class="w">    </span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w">      </span><span class="c1">// port the Telegraf server listens on</span>
+</span><span id="__span-0-28"><a href="#__codelineno-0-28" id="__codelineno-0-28" name="__codelineno-0-28"></a><span class="w">  </span><span class="n">family</span><span class="w">  </span><span class="p">:</span><span class="w"> </span><span class="nc">IpFamily</span><span class="w">  </span><span class="c1">// which address family to resolve the name in</span>
+</span><span id="__span-0-29"><a href="#__codelineno-0-29" id="__codelineno-0-29" name="__codelineno-0-29"></a><span class="p">}</span>
+</span><span id="__span-0-30"><a href="#__codelineno-0-30" id="__codelineno-0-30" name="__codelineno-0-30"></a>
+</span><span id="__span-0-31"><a href="#__codelineno-0-31" id="__codelineno-0-31" name="__codelineno-0-31"></a><span class="c1">// Telegraf: service_address = "udp://&lt;address&gt;:&lt;port&gt;", a packet listener, and its udp4 and udp6</span>
+</span><span id="__span-0-32"><a href="#__codelineno-0-32" id="__codelineno-0-32" name="__codelineno-0-32"></a><span class="c1">// through family. One datagram carries one message, so maxMessageSize bounds the batch in bytes as</span>
+</span><span id="__span-0-33"><a href="#__codelineno-0-33" id="__codelineno-0-33" name="__codelineno-0-33"></a><span class="c1">// well as batchSize bounds it in points. 65507 is all IPv4 can carry and 65527 all IPv6 can;</span>
+</span><span id="__span-0-34"><a href="#__codelineno-0-34" id="__codelineno-0-34" name="__codelineno-0-34"></a><span class="c1">// neither avoids fragmentation, which begins near 1472 bytes on a 1500-byte link. A multicast</span>
+</span><span id="__span-0-35"><a href="#__codelineno-0-35" id="__codelineno-0-35" name="__codelineno-0-35"></a><span class="c1">// group is given here as the address.</span>
+</span><span id="__span-0-36"><a href="#__codelineno-0-36" id="__codelineno-0-36" name="__codelineno-0-36"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Udp</span>
+</span><span id="__span-0-37"><a href="#__codelineno-0-37" id="__codelineno-0-37" name="__codelineno-0-37"></a><span class="p">{</span>
+</span><span id="__span-0-38"><a href="#__codelineno-0-38" id="__codelineno-0-38" name="__codelineno-0-38"></a><span class="w">  </span><span class="n">address</span><span class="w">        </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span>
+</span><span id="__span-0-39"><a href="#__codelineno-0-39" id="__codelineno-0-39" name="__codelineno-0-39"></a><span class="w">  </span><span class="n">port</span><span class="w">           </span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span>
+</span><span id="__span-0-40"><a href="#__codelineno-0-40" id="__codelineno-0-40" name="__codelineno-0-40"></a><span class="w">  </span><span class="n">maxMessageSize</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w">      </span><span class="c1">// bytes a datagram may carry, 0 for the protocol's own maximum</span>
+</span><span id="__span-0-41"><a href="#__codelineno-0-41" id="__codelineno-0-41" name="__codelineno-0-41"></a><span class="w">  </span><span class="n">family</span><span class="w">         </span><span class="p">:</span><span class="w"> </span><span class="nc">IpFamily</span><span class="w">  </span><span class="c1">// which address family to resolve the name in</span>
+</span><span id="__span-0-42"><a href="#__codelineno-0-42" id="__codelineno-0-42" name="__codelineno-0-42"></a><span class="p">}</span>
+</span><span id="__span-0-43"><a href="#__codelineno-0-43" id="__codelineno-0-43" name="__codelineno-0-43"></a>
+</span><span id="__span-0-44"><a href="#__codelineno-0-44" id="__codelineno-0-44" name="__codelineno-0-44"></a><span class="c1">// Telegraf: service_address = "unix:///&lt;path&gt;", a stream listener on a socket file. Built only</span>
+</span><span id="__span-0-45"><a href="#__codelineno-0-45" id="__codelineno-0-45" name="__codelineno-0-45"></a><span class="c1">// where asio provides local sockets, which excludes Windows, and refused at configuration time</span>
+</span><span id="__span-0-46"><a href="#__codelineno-0-46" id="__codelineno-0-46" name="__codelineno-0-46"></a><span class="c1">// elsewhere. Dials on its first send as Tcp does.</span>
+</span><span id="__span-0-47"><a href="#__codelineno-0-47" id="__codelineno-0-47" name="__codelineno-0-47"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Unix</span>
+</span><span id="__span-0-48"><a href="#__codelineno-0-48" id="__codelineno-0-48" name="__codelineno-0-48"></a><span class="p">{</span>
+</span><span id="__span-0-49"><a href="#__codelineno-0-49" id="__codelineno-0-49" name="__codelineno-0-49"></a><span class="w">  </span><span class="n">path</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="w">  </span><span class="c1">// socket file Telegraf listens on</span>
+</span><span id="__span-0-50"><a href="#__codelineno-0-50" id="__codelineno-0-50" name="__codelineno-0-50"></a><span class="p">}</span>
+</span><span id="__span-0-51"><a href="#__codelineno-0-51" id="__codelineno-0-51" name="__codelineno-0-51"></a>
+</span><span id="__span-0-52"><a href="#__codelineno-0-52" id="__codelineno-0-52" name="__codelineno-0-52"></a><span class="c1">// Telegraf: service_address = "unixgram:///&lt;path&gt;", a packet listener on a socket file. Built only</span>
+</span><span id="__span-0-53"><a href="#__codelineno-0-53" id="__codelineno-0-53" name="__codelineno-0-53"></a><span class="c1">// where asio provides local sockets, which excludes Windows, and refused at configuration time</span>
+</span><span id="__span-0-54"><a href="#__codelineno-0-54" id="__codelineno-0-54" name="__codelineno-0-54"></a><span class="c1">// elsewhere.</span>
+</span><span id="__span-0-55"><a href="#__codelineno-0-55" id="__codelineno-0-55" name="__codelineno-0-55"></a><span class="k">struct</span><span class="w"> </span><span class="nc">UnixGram</span>
+</span><span id="__span-0-56"><a href="#__codelineno-0-56" id="__codelineno-0-56" name="__codelineno-0-56"></a><span class="p">{</span>
+</span><span id="__span-0-57"><a href="#__codelineno-0-57" id="__codelineno-0-57" name="__codelineno-0-57"></a><span class="w">  </span><span class="n">path</span><span class="w">           </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span>
+</span><span id="__span-0-58"><a href="#__codelineno-0-58" id="__codelineno-0-58" name="__codelineno-0-58"></a><span class="w">  </span><span class="n">maxMessageSize</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w">      </span><span class="c1">// bytes a datagram may carry, 0 for the socket's own maximum</span>
+</span><span id="__span-0-59"><a href="#__codelineno-0-59" id="__codelineno-0-59" name="__codelineno-0-59"></a><span class="p">}</span>
+</span><span id="__span-0-60"><a href="#__codelineno-0-60" id="__codelineno-0-60" name="__codelineno-0-60"></a>
+</span><span id="__span-0-61"><a href="#__codelineno-0-61" id="__codelineno-0-61" name="__codelineno-0-61"></a><span class="c1">// Telegraf: [[inputs.influxdb_listener]] with service_address = "&lt;address&gt;:&lt;port&gt;", which serves</span>
+</span><span id="__span-0-62"><a href="#__codelineno-0-62" id="__codelineno-0-62" name="__codelineno-0-62"></a><span class="c1">// /write over HTTP. The body is framed by its length, so no separator or datagram bound applies,</span>
+</span><span id="__span-0-63"><a href="#__codelineno-0-63" id="__codelineno-0-63" name="__codelineno-0-63"></a><span class="c1">// and Telegraf answers 204 when it accepted the whole batch. A 400 usually means it kept the</span>
+</span><span id="__span-0-64"><a href="#__codelineno-0-64" id="__codelineno-0-64" name="__codelineno-0-64"></a><span class="c1">// well-formed lines and rejected the rest, so it is not a refusal; its reason text says which.</span>
+</span><span id="__span-0-65"><a href="#__codelineno-0-65" id="__codelineno-0-65" name="__codelineno-0-65"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Http</span>
+</span><span id="__span-0-66"><a href="#__codelineno-0-66" id="__codelineno-0-66" name="__codelineno-0-66"></a><span class="p">{</span>
+</span><span id="__span-0-67"><a href="#__codelineno-0-67" id="__codelineno-0-67" name="__codelineno-0-67"></a><span class="w">  </span><span class="n">address</span><span class="w">        </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span><span class="w">  </span><span class="c1">// ip or name of the Telegraf server</span>
+</span><span id="__span-0-68"><a href="#__codelineno-0-68" id="__codelineno-0-68" name="__codelineno-0-68"></a><span class="w">  </span><span class="n">port</span><span class="w">           </span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w">     </span><span class="c1">// port the Telegraf listener serves</span>
+</span><span id="__span-0-69"><a href="#__codelineno-0-69" id="__codelineno-0-69" name="__codelineno-0-69"></a><span class="w">  </span><span class="n">path</span><span class="w">           </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span><span class="w">  </span><span class="c1">// request target, "/write" unless Telegraf was given another</span>
+</span><span id="__span-0-70"><a href="#__codelineno-0-70" id="__codelineno-0-70" name="__codelineno-0-70"></a><span class="w">  </span><span class="n">maxMessageSize</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w">     </span><span class="c1">// bytes one request body may carry, 0 for Telegraf's own 32 MiB limit</span>
+</span><span id="__span-0-71"><a href="#__codelineno-0-71" id="__codelineno-0-71" name="__codelineno-0-71"></a><span class="w">  </span><span class="n">username</span><span class="w">       </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">,</span><span class="w">  </span><span class="c1">// basic authentication, when the listener asks for it; empty for none</span>
+</span><span id="__span-0-72"><a href="#__codelineno-0-72" id="__codelineno-0-72" name="__codelineno-0-72"></a><span class="w">  </span><span class="n">password</span><span class="w">       </span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="w">   </span><span class="c1">// sent with the username, so keep this file where a password may live</span>
+</span><span id="__span-0-73"><a href="#__codelineno-0-73" id="__codelineno-0-73" name="__codelineno-0-73"></a><span class="p">}</span>
+</span><span id="__span-0-74"><a href="#__codelineno-0-74" id="__codelineno-0-74" name="__codelineno-0-74"></a>
+</span><span id="__span-0-75"><a href="#__codelineno-0-75" id="__codelineno-0-75" name="__codelineno-0-75"></a><span class="c1">// Where the data is sent, and over what. Named spec because the component's own Transport is the</span>
+</span><span id="__span-0-76"><a href="#__codelineno-0-76" id="__codelineno-0-76" name="__codelineno-0-76"></a><span class="c1">// base class each of these builds.</span>
+</span><span id="__span-0-77"><a href="#__codelineno-0-77" id="__codelineno-0-77" name="__codelineno-0-77"></a><span class="n">variant</span><span class="w"> </span><span class="n">TransportSpec</span>
+</span><span id="__span-0-78"><a href="#__codelineno-0-78" id="__codelineno-0-78" name="__codelineno-0-78"></a><span class="p">{</span>
+</span><span id="__span-0-79"><a href="#__codelineno-0-79" id="__codelineno-0-79" name="__codelineno-0-79"></a><span class="w">  </span><span class="n">Tcp</span><span class="p">,</span>
+</span><span id="__span-0-80"><a href="#__codelineno-0-80" id="__codelineno-0-80" name="__codelineno-0-80"></a><span class="w">  </span><span class="n">Udp</span><span class="p">,</span>
+</span><span id="__span-0-81"><a href="#__codelineno-0-81" id="__codelineno-0-81" name="__codelineno-0-81"></a><span class="w">  </span><span class="n">Unix</span><span class="p">,</span>
+</span><span id="__span-0-82"><a href="#__codelineno-0-82" id="__codelineno-0-82" name="__codelineno-0-82"></a><span class="w">  </span><span class="n">UnixGram</span><span class="p">,</span>
+</span><span id="__span-0-83"><a href="#__codelineno-0-83" id="__codelineno-0-83" name="__codelineno-0-83"></a><span class="w">  </span><span class="n">Http</span>
+</span><span id="__span-0-84"><a href="#__codelineno-0-84" id="__codelineno-0-84" name="__codelineno-0-84"></a><span class="p">}</span>
+</span><span id="__span-0-85"><a href="#__codelineno-0-85" id="__codelineno-0-85" name="__codelineno-0-85"></a>
+</span><span id="__span-0-86"><a href="#__codelineno-0-86" id="__codelineno-0-86" name="__codelineno-0-86"></a><span class="k">struct</span><span class="w"> </span><span class="nc">NoCompression</span><span class="p">;</span>
+</span><span id="__span-0-87"><a href="#__codelineno-0-87" id="__codelineno-0-87" name="__codelineno-0-87"></a>
+</span><span id="__span-0-88"><a href="#__codelineno-0-88" id="__codelineno-0-88" name="__codelineno-0-88"></a><span class="c1">// GZip compression. Telegraf's socket listener decodes this only when its own</span>
+</span><span id="__span-0-89"><a href="#__codelineno-0-89" id="__codelineno-0-89" name="__codelineno-0-89"></a><span class="c1">// content_encoding is set to "gzip"; it defaults to "identity" and rejects a compressed payload.</span>
+</span><span id="__span-0-90"><a href="#__codelineno-0-90" id="__codelineno-0-90" name="__codelineno-0-90"></a><span class="k">struct</span><span class="w"> </span><span class="nc">GZip</span>
+</span><span id="__span-0-91"><a href="#__codelineno-0-91" id="__codelineno-0-91" name="__codelineno-0-91"></a><span class="p">{</span>
+</span><span id="__span-0-92"><a href="#__codelineno-0-92" id="__codelineno-0-92" name="__codelineno-0-92"></a><span class="w">  </span><span class="n">level</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w">  </span><span class="c1">// deflate level, -1 for zlib's default and 0 to 9 otherwise</span>
+</span><span id="__span-0-93"><a href="#__codelineno-0-93" id="__codelineno-0-93" name="__codelineno-0-93"></a><span class="p">}</span>
+</span><span id="__span-0-94"><a href="#__codelineno-0-94" id="__codelineno-0-94" name="__codelineno-0-94"></a>
+</span><span id="__span-0-95"><a href="#__codelineno-0-95" id="__codelineno-0-95" name="__codelineno-0-95"></a><span class="c1">// Type of compression applied</span>
+</span><span id="__span-0-96"><a href="#__codelineno-0-96" id="__codelineno-0-96" name="__codelineno-0-96"></a><span class="n">variant</span><span class="w"> </span><span class="n">Compression</span>
+</span><span id="__span-0-97"><a href="#__codelineno-0-97" id="__codelineno-0-97" name="__codelineno-0-97"></a><span class="p">{</span>
+</span><span id="__span-0-98"><a href="#__codelineno-0-98" id="__codelineno-0-98" name="__codelineno-0-98"></a><span class="w">  </span><span class="n">NoCompression</span><span class="p">,</span>
+</span><span id="__span-0-99"><a href="#__codelineno-0-99" id="__codelineno-0-99" name="__codelineno-0-99"></a><span class="w">  </span><span class="n">GZip</span>
+</span><span id="__span-0-100"><a href="#__codelineno-0-100" id="__codelineno-0-100" name="__codelineno-0-100"></a><span class="p">}</span>
+</span><span id="__span-0-101"><a href="#__codelineno-0-101" id="__codelineno-0-101" name="__codelineno-0-101"></a>
+</span><span id="__span-0-102"><a href="#__codelineno-0-102" id="__codelineno-0-102" name="__codelineno-0-102"></a><span class="c1">// The sending runs on a thread of its own, so a Telegraf that stops reading costs points rather</span>
+</span><span id="__span-0-103"><a href="#__codelineno-0-103" id="__codelineno-0-103" name="__codelineno-0-103"></a><span class="c1">// than recording cycles. queueLimit is what it may cost: once that many messages are waiting the</span>
+</span><span id="__span-0-104"><a href="#__codelineno-0-104" id="__codelineno-0-104" name="__codelineno-0-104"></a><span class="c1">// oldest is dropped, which is what Telegraf's own agent does with metric_buffer_limit and for the</span>
+</span><span id="__span-0-105"><a href="#__codelineno-0-105" id="__codelineno-0-105" name="__codelineno-0-105"></a><span class="c1">// same reason. It bounds messages, not bytes, so the memory is the limit times whatever a batch</span>
+</span><span id="__span-0-106"><a href="#__codelineno-0-106" id="__codelineno-0-106" name="__codelineno-0-106"></a><span class="c1">// came to; maxMessageSize caps that only on the transports that have it.</span>
+</span><span id="__span-0-107"><a href="#__codelineno-0-107" id="__codelineno-0-107" name="__codelineno-0-107"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Configuration</span>
+</span><span id="__span-0-108"><a href="#__codelineno-0-108" id="__codelineno-0-108" name="__codelineno-0-108"></a><span class="p">{</span>
+</span><span id="__span-0-109"><a href="#__codelineno-0-109" id="__codelineno-0-109" name="__codelineno-0-109"></a><span class="w">  </span><span class="n">samplingPeriod</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">Duration</span><span class="p">,</span><span class="w">       </span><span class="c1">// sampling period for the recordings</span>
+</span><span id="__span-0-110"><a href="#__codelineno-0-110" id="__codelineno-0-110" name="__codelineno-0-110"></a><span class="w">  </span><span class="n">selections</span><span class="w">     </span><span class="p">:</span><span class="w"> </span><span class="nc">SelectionList</span><span class="p">,</span><span class="w">  </span><span class="c1">// objects to be monitored (using sql)</span>
+</span><span id="__span-0-111"><a href="#__codelineno-0-111" id="__codelineno-0-111" name="__codelineno-0-111"></a><span class="w">  </span><span class="n">transport</span><span class="w">      </span><span class="p">:</span><span class="w"> </span><span class="nc">TransportSpec</span><span class="p">,</span><span class="w">  </span><span class="c1">// where the data is sent, and over what</span>
+</span><span id="__span-0-112"><a href="#__codelineno-0-112" id="__codelineno-0-112" name="__codelineno-0-112"></a><span class="w">  </span><span class="n">batchSize</span><span class="w">      </span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w">            </span><span class="c1">// points to batch before emission (0 means no batching)</span>
+</span><span id="__span-0-113"><a href="#__codelineno-0-113" id="__codelineno-0-113" name="__codelineno-0-113"></a><span class="w">  </span><span class="n">compression</span><span class="w">    </span><span class="p">:</span><span class="w"> </span><span class="nc">Compression</span><span class="p">,</span><span class="w">    </span><span class="c1">// to compress the data</span>
+</span><span id="__span-0-114"><a href="#__codelineno-0-114" id="__codelineno-0-114" name="__codelineno-0-114"></a><span class="w">  </span><span class="n">queueLimit</span><span class="w">     </span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w">             </span><span class="c1">// messages that may wait to be sent (0 for the default)</span>
+</span><span id="__span-0-115"><a href="#__codelineno-0-115" id="__codelineno-0-115" name="__codelineno-0-115"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>For example, you can run a Sen process and tell the <code>influx</code> component to forward all the objects in
 a given bus:</p>
 <div class="language-yaml highlight"><span class="filename">Example hello_influx.yaml</span><pre><span></span><code><span id="__span-1-1"><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nt">load</span><span class="p">:</span>
 </span><span id="__span-1-2"><a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">influx</span>
 </span><span id="__span-1-3"><a href="#__codelineno-1-3" id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-</span><span id="__span-1-4"><a href="#__codelineno-1-4" id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tcp</span>
-</span><span id="__span-1-5"><a href="#__codelineno-1-5" id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="w">    </span><span class="nt">telegrafAddress</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">127.0.0.1</span>
-</span><span id="__span-1-6"><a href="#__codelineno-1-6" id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">    </span><span class="nt">telegrafPort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8095</span>
-</span><span id="__span-1-7"><a href="#__codelineno-1-7" id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">    </span><span class="nt">batchSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
-</span><span id="__span-1-8"><a href="#__codelineno-1-8" id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">    </span><span class="nt">selections</span><span class="p">:</span>
-</span><span id="__span-1-9"><a href="#__codelineno-1-9" id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SELECT * FROM school.primary</span>
+</span><span id="__span-1-4"><a href="#__codelineno-1-4" id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="w">    </span><span class="nt">transport</span><span class="p">:</span>
+</span><span id="__span-1-5"><a href="#__codelineno-1-5" id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Tcp</span>
+</span><span id="__span-1-6"><a href="#__codelineno-1-6" id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-1-7"><a href="#__codelineno-1-7" id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">        </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">127.0.0.1</span>
+</span><span id="__span-1-8"><a href="#__codelineno-1-8" id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">        </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8095</span>
+</span><span id="__span-1-9"><a href="#__codelineno-1-9" id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">    </span><span class="nt">batchSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+</span><span id="__span-1-10"><a href="#__codelineno-1-10" id="__codelineno-1-10" name="__codelineno-1-10"></a><span class="w">    </span><span class="nt">selections</span><span class="p">:</span>
+</span><span id="__span-1-11"><a href="#__codelineno-1-11" id="__codelineno-1-11" name="__codelineno-1-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SELECT * FROM school.primary</span>
 </span></code></pre></div>
+<h3 id="choosing-a-transport">Choosing a transport<a class="headerlink" href="#choosing-a-transport" title="Permanent link">¶</a></h3>
+<p><code>transport</code> names one of the schemes Telegraf's socket listener accepts, with the parameters that
+scheme needs. Each one has to match the listener's own <code>service_address</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Telegraf's <code>service_address</code></th>
+<th><code>type</code></th>
+<th><code>family</code></th>
+<th>Kind</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tcp://&lt;address&gt;:&lt;port&gt;</code></td>
+<td><code>Tcp</code></td>
+<td><code>any</code></td>
+<td>stream</td>
+</tr>
+<tr>
+<td><code>tcp4://&lt;address&gt;:&lt;port&gt;</code></td>
+<td><code>Tcp</code></td>
+<td><code>v4</code></td>
+<td>stream</td>
+</tr>
+<tr>
+<td><code>tcp6://[&lt;address&gt;]:&lt;port&gt;</code></td>
+<td><code>Tcp</code></td>
+<td><code>v6</code></td>
+<td>stream</td>
+</tr>
+<tr>
+<td><code>udp://&lt;address&gt;:&lt;port&gt;</code></td>
+<td><code>Udp</code></td>
+<td><code>any</code></td>
+<td>packet</td>
+</tr>
+<tr>
+<td><code>udp4://&lt;address&gt;:&lt;port&gt;</code></td>
+<td><code>Udp</code></td>
+<td><code>v4</code></td>
+<td>packet</td>
+</tr>
+<tr>
+<td><code>udp6://[&lt;address&gt;]:&lt;port&gt;</code></td>
+<td><code>Udp</code></td>
+<td><code>v6</code></td>
+<td>packet</td>
+</tr>
+<tr>
+<td><code>unix:///&lt;path&gt;</code></td>
+<td><code>Unix</code></td>
+<td>—</td>
+<td>stream</td>
+</tr>
+<tr>
+<td><code>unixgram:///&lt;path&gt;</code></td>
+<td><code>UnixGram</code></td>
+<td>—</td>
+<td>packet</td>
+</tr>
+<tr>
+<td>a <code>influxdb_listener</code> input</td>
+<td><code>Http</code></td>
+<td>—</td>
+<td>request</td>
+</tr>
+</tbody>
+</table>
+<p>Telegraf spells the address family into the scheme name because a URL has one token to spend. Here
+it is a field, so there are five transports rather than nine. <code>family</code> defaults to <code>any</code>, which
+takes whichever family the resolver answers; <code>v4</code> and <code>v6</code> resolve in that family alone, so a name
+with records in both cannot connect over the other one.</p>
+<p><code>Http</code> is the one that does not go to <code>socket_listener</code>: it posts to Telegraf's <code>influxdb_listener</code>
+input, which is described under <a href="#posting-over-http">Posting over HTTP</a> below.</p>
+<p>A local Telegraf is reached more cheaply over a socket file than over the loopback interface:</p>
+<div class="language-yaml highlight"><span class="filename">Sending to a Telegraf on the same host</span><pre><span></span><code><span id="__span-2-1"><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a><span class="w">    </span><span class="nt">transport</span><span class="p">:</span>
+</span><span id="__span-2-2"><a href="#__codelineno-2-2" id="__codelineno-2-2" name="__codelineno-2-2"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Unix</span>
+</span><span id="__span-2-3"><a href="#__codelineno-2-3" id="__codelineno-2-3" name="__codelineno-2-3"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-2-4"><a href="#__codelineno-2-4" id="__codelineno-2-4" name="__codelineno-2-4"></a><span class="w">        </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/tmp/telegraf.sock</span>
+</span></code></pre></div>
+<p>Both socket-file transports are built only where asio provides local sockets, which excludes
+Windows. On a host without them the component refuses either one while it loads, with a message
+naming the alternatives, rather than appearing to record and sending nothing. On Windows, use
+<code>Tcp</code>, <code>Udp</code> or <code>Http</code>.</p>
+<p>Where they are built, <code>Unix</code> dials on its first send as <code>Tcp</code> does, so a Telegraf that has not
+created its socket yet is not an error. <code>UnixGram</code> opens its socket while the component loads.</p>
+<h3 id="what-a-slow-listener-costs">What a slow listener costs<a class="headerlink" href="#what-a-slow-listener-costs" title="Permanent link">¶</a></h3>
+<p>The sending runs on a thread of its own. A write puts the message on a queue and the recording cycle
+carries on, so a Telegraf that is slow, absent or no longer reading costs points rather than cycles.</p>
+<p>The stream transports put a deadline on each half of a send: a second to dial and five seconds to
+hand the message over. A dial that runs out is a listener still absent, and the message is dropped;
+a write that runs out has already put part of a record on the wire, so the connection is closed
+rather than continued or repeated. Both bounds exist because asio's synchronous calls have none,
+and because the thread doing the sending is joined at shutdown.</p>
+<p><code>queueLimit</code> is how many points it may cost: it bounds the messages waiting to be sent, and once
+that many are waiting the oldest is dropped to make room. That is the same trade Telegraf's own
+agent makes with <code>metric_buffer_limit</code>, and for the same reason — this data usually feeds a
+dashboard, where a gap in history matters less than points that are no longer current, and a
+listener that comes back gets current data instead of a long replay. The default is 10000 messages,
+as Telegraf's is.</p>
+<p>The first drop is reported, then every hundredth, with a running total; a line says so again once
+the queue has emptied. The limit counts messages and not bytes, so the memory it can cost is the
+limit times whatever a batch came to, which <code>maxMessageSize</code> caps only on the transports that take
+it.</p>
+<p>If the points leading up to a failure matter more than the most recent ones, this is the wrong trade
+and dropping the newest would be the right one. Say so and it is a small change.</p>
+<h3 id="bounding-a-datagram">Bounding a datagram<a class="headerlink" href="#bounding-a-datagram" title="Permanent link">¶</a></h3>
+<p>The packet transports take <code>maxMessageSize</code>, the bytes one datagram may carry. <code>0</code> leaves it to the
+protocol. A payload over the bound is cut at a line boundary and sent as several datagrams, which
+is what compression needs, since its size is only known once it has run.</p>
+<p>Without compression, a batch is also flushed before a line would carry it past the bound, so the
+cut rarely has anything to do. With compression the batch may hold sixteen times the bound before
+it is flushed: holding it to the bound itself would cap the <em>uncompressed</em> batch at the size of one
+datagram and waste most of the packet, because this line protocol compresses by more than ten
+times. So with <code>maxMessageSize: 1472</code> and compression on, up to about 23 kB of line protocol is
+held before anything leaves, which is what to reason about if you care how old the oldest point in
+a batch can be. Neither is a guarantee — a single line longer than the bound cannot be sent at all, and is
+reported and dropped — and with <code>batchSize: 0</code> there is no batch to flush.</p>
+<p>An IPv4 datagram carries at most 65507 bytes and an IPv6 one 65527, so a larger bound is reported.
+Neither figure avoids IP fragmentation, which begins near 1472 bytes on a 1500-byte link; set the
+bound near there if what you want is one packet per message on the wire.</p>
+<h3 id="compressing-what-is-sent">Compressing what is sent<a class="headerlink" href="#compressing-what-is-sent" title="Permanent link">¶</a></h3>
+<p>The <code>compression</code> option gzips each message before it leaves the component. It is a variant, so it
+is written with the alternative's name and its value:</p>
+<div class="language-yaml highlight"><span class="filename">Example hello_influx.yaml, with compression</span><pre><span></span><code><span id="__span-3-1"><a href="#__codelineno-3-1" id="__codelineno-3-1" name="__codelineno-3-1"></a><span class="nt">load</span><span class="p">:</span>
+</span><span id="__span-3-2"><a href="#__codelineno-3-2" id="__codelineno-3-2" name="__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">influx</span>
+</span><span id="__span-3-3"><a href="#__codelineno-3-3" id="__codelineno-3-3" name="__codelineno-3-3"></a><span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+</span><span id="__span-3-4"><a href="#__codelineno-3-4" id="__codelineno-3-4" name="__codelineno-3-4"></a><span class="w">    </span><span class="nt">transport</span><span class="p">:</span>
+</span><span id="__span-3-5"><a href="#__codelineno-3-5" id="__codelineno-3-5" name="__codelineno-3-5"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Tcp</span>
+</span><span id="__span-3-6"><a href="#__codelineno-3-6" id="__codelineno-3-6" name="__codelineno-3-6"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-3-7"><a href="#__codelineno-3-7" id="__codelineno-3-7" name="__codelineno-3-7"></a><span class="w">        </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">127.0.0.1</span>
+</span><span id="__span-3-8"><a href="#__codelineno-3-8" id="__codelineno-3-8" name="__codelineno-3-8"></a><span class="w">        </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8095</span>
+</span><span id="__span-3-9"><a href="#__codelineno-3-9" id="__codelineno-3-9" name="__codelineno-3-9"></a><span class="w">    </span><span class="nt">batchSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+</span><span id="__span-3-10"><a href="#__codelineno-3-10" id="__codelineno-3-10" name="__codelineno-3-10"></a><span class="w">    </span><span class="nt">compression</span><span class="p">:</span>
+</span><span id="__span-3-11"><a href="#__codelineno-3-11" id="__codelineno-3-11" name="__codelineno-3-11"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">GZip</span>
+</span><span id="__span-3-12"><a href="#__codelineno-3-12" id="__codelineno-3-12" name="__codelineno-3-12"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-3-13"><a href="#__codelineno-3-13" id="__codelineno-3-13" name="__codelineno-3-13"></a><span class="w">        </span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span>
+</span><span id="__span-3-14"><a href="#__codelineno-3-14" id="__codelineno-3-14" name="__codelineno-3-14"></a><span class="w">    </span><span class="nt">selections</span><span class="p">:</span>
+</span><span id="__span-3-15"><a href="#__codelineno-3-15" id="__codelineno-3-15" name="__codelineno-3-15"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SELECT * FROM school.primary</span>
+</span></code></pre></div>
+<p>The level is deflate's own: <code>-1</code> for zlib's default, and <code>0</code> to <code>9</code> otherwise. A level outside that
+range stops the component with a message naming it, rather than failing on every send.</p>
+<p>Telegraf decodes a compressed payload only when its own socket listener is told to expect one:</p>
+<div class="language-toml highlight"><span class="filename">Telegraf's side</span><pre><span></span><code><span id="__span-4-1"><a href="#__codelineno-4-1" id="__codelineno-4-1" name="__codelineno-4-1"></a><span class="k">[[inputs.socket_listener]]</span>
+</span><span id="__span-4-2"><a href="#__codelineno-4-2" id="__codelineno-4-2" name="__codelineno-4-2"></a><span class="w">  </span><span class="n">service_address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"tcp://:8095"</span>
+</span><span id="__span-4-3"><a href="#__codelineno-4-3" id="__codelineno-4-3" name="__codelineno-4-3"></a><span class="w">  </span><span class="n">content_encoding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"gzip"</span>
+</span></code></pre></div>
+<p><code>content_encoding</code> defaults to <code>identity</code>, so a listener left at the default refuses what this
+option sends. Telegraf decodes the stream before it splits it into lines, which is why each message
+still carries its line separator inside the compressed data.</p>
+<p>Compression applies per message, so <code>batchSize</code> decides how much goes into each gzip stream. One
+point per message compresses poorly; a batch of a few dozen lines is where it begins to pay.</p>
+<h3 id="posting-over-http">Posting over HTTP<a class="headerlink" href="#posting-over-http" title="Permanent link">¶</a></h3>
+<p><code>Http</code> posts each message to Telegraf's <code>influxdb_listener</code> input instead of a socket listener. It
+is the only transport whose answer says whether the batch was accepted; the socket transports
+cannot tell a refused batch from an accepted one.</p>
+<div class="language-yaml highlight"><span class="filename">Posting to an influxdb_listener</span><pre><span></span><code><span id="__span-5-1"><a href="#__codelineno-5-1" id="__codelineno-5-1" name="__codelineno-5-1"></a><span class="w">    </span><span class="nt">transport</span><span class="p">:</span>
+</span><span id="__span-5-2"><a href="#__codelineno-5-2" id="__codelineno-5-2" name="__codelineno-5-2"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Http</span>
+</span><span id="__span-5-3"><a href="#__codelineno-5-3" id="__codelineno-5-3" name="__codelineno-5-3"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-5-4"><a href="#__codelineno-5-4" id="__codelineno-5-4" name="__codelineno-5-4"></a><span class="w">        </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">127.0.0.1</span>
+</span><span id="__span-5-5"><a href="#__codelineno-5-5" id="__codelineno-5-5" name="__codelineno-5-5"></a><span class="w">        </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8186</span>
+</span><span id="__span-5-6"><a href="#__codelineno-5-6" id="__codelineno-5-6" name="__codelineno-5-6"></a><span class="w">        </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/write</span>
+</span><span id="__span-5-7"><a href="#__codelineno-5-7" id="__codelineno-5-7" name="__codelineno-5-7"></a><span class="w">        </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sen</span>
+</span><span id="__span-5-8"><a href="#__codelineno-5-8" id="__codelineno-5-8" name="__codelineno-5-8"></a><span class="w">        </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">a-secret</span>
+</span></code></pre></div>
+<div class="language-toml highlight"><span class="filename">Telegraf's side</span><pre><span></span><code><span id="__span-6-1"><a href="#__codelineno-6-1" id="__codelineno-6-1" name="__codelineno-6-1"></a><span class="k">[[inputs.influxdb_listener]]</span>
+</span><span id="__span-6-2"><a href="#__codelineno-6-2" id="__codelineno-6-2" name="__codelineno-6-2"></a><span class="w">  </span><span class="n">service_address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">":8186"</span>
+</span></code></pre></div>
+<p><code>username</code> and <code>password</code> are optional; given, they are sent as basic authentication. <code>path</code> is
+<code>/write</code> when left empty, which is what <code>influxdb_listener</code> serves.</p>
+<p>The limits are worth knowing before choosing it:</p>
+<ul>
+<li><strong>An answer is not a verdict.</strong> A 204 means the whole batch was taken. A 400 usually means the
+  well-formed lines were taken and the malformed ones were not, and a 503 that the batch was taken
+  up to the point the listener stopped — neither is a refusal, and only the reason text the
+  listener sends alongside separates them from one. A 413 or a 401 is a clean refusal.</li>
+<li><strong>No TLS.</strong> The request goes out in the clear, so basic authentication over an untrusted network
+  exposes the password. TLS would put OpenSSL into every consumer of Sen, which is a dependency Sen
+  deliberately does not carry.</li>
+<li><strong>No redirects.</strong> A 3xx answer is reported and the batch is dropped; point the configuration at
+  the listener itself.</li>
+<li><strong>Telegraf's own ceiling.</strong> <code>max_body_size</code> defaults to 32 MiB and a larger body is refused with
+  a 413. It bounds the bytes actually sent, so for a compressed batch it bounds the compressed
+  length, and this listener puts no limit on what those bytes expand to. <code>read_timeout</code> and
+  <code>write_timeout</code> both default to 10s. These are the listener's settings, not the component's.</li>
+<li><strong>An answer is waited for.</strong> Connecting, sending and reading the answer each run under a
+  one-second deadline. A send is four such operations, the connect, the request, the answer's
+  headers and its body, so one message occupies the sending thread for about five seconds against a
+  listener that accepts the connection and then says nothing. A batch that <code>maxMessageSize</code> splits
+  into several messages pays that per message.</li>
+</ul>
+<p>None of it reaches the recording cycle, which hands the message over and carries on. What a slow
+  or absent listener costs is points, bounded by <code>queueLimit</code>.
+- <strong>A batch is never sent twice.</strong> When the request went out whole and no answer came back, the
+  batch is dropped rather than resent, because Telegraf may already hold it. A duplicate is
+  invisible in InfluxDB, where the same series and timestamp overwrite each other, but not in a
+  Telegraf output that counts what it receives.</p>
 <h2 id="data-model">Data model<a class="headerlink" href="#data-model" title="Permanent link">¶</a></h2>
 <p>In InfluxDB, each data point contains the following elements:</p>
 <ul>
@@ -1766,7 +2110,7 @@ a given bus:</p>
 </li>
 </ul>
 <p>They use a "line protocol" that represents a data point in the following format:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a>measurement,tag1=val1,tag2=val2 field1="v1",field2=1i 0000000000000000000
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a href="#__codelineno-7-1" id="__codelineno-7-1" name="__codelineno-7-1"></a>measurement,tag1=val1,tag2=val2 field1="v1",field2=1i 0000000000000000000
 </span></code></pre></div>
 <h2 id="mapping-from-objects-to-time-series">Mapping from objects to time series<a class="headerlink" href="#mapping-from-objects-to-time-series" title="Permanent link">¶</a></h2>
 <p>Sen applies the following translation between its object model and Influx's protocol:</p>
@@ -1814,7 +2158,7 @@ and starts it, and walks through connecting Grafana to InfluxDB and building a f
 <span class="md-icon" title="Last update">
 <svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
 </span>
-<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 6, 2026 21:09:06 UTC">September 6, 2026</span>
+<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 12:23:43 UTC">November 30, 2026</span>
 </span>
 </aside>
 </article>

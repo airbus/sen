@@ -2,7 +2,7 @@
 
 = Model overview
 
-#prose("343 types in 14 packages. 14 classes in 12 independent hierarchies.")
+#prose("352 types in 14 packages. 14 classes in 12 independent hierarchies.")
 
 *Packages*
 
@@ -11,7 +11,7 @@
   ([#h(0pt)#text(fill: luma(120))[#"components"]], [—], [—], [—], [—], [—], [—], [—]),
   ([#h(10pt)#"ether"], [31], [—], [20], [1], [3], [4], [3]),
   ([#h(10pt)#"explorer"], [1], [—], [1], [—], [—], [—], [—]),
-  ([#h(10pt)#"influx"], [3], [—], [1], [1], [—], [1], [—]),
+  ([#h(10pt)#"influx"], [12], [—], [8], [1], [2], [1], [—]),
   ([#h(10pt)#"jsonrpc"], [41], [2], [17], [—], [1], [8], [13]),
   ([#h(10pt)#"logmaster"], [3], [2], [1], [—], [—], [—], [—]),
   ([#h(10pt)#"py"], [3], [1], [1], [—], [—], [1], [—]),
@@ -405,38 +405,145 @@
 
 == #"influx"
 
-#prose[3 types.]
+#prose[12 types.]
 
 #section("Fixed records", "structures")
 
 #summary(
-  (link(<t-sen-components-influx-Configuration>)[#"Configuration"], "Overall component configuration", <t-sen-components-influx-Configuration>),
+  (link(<t-sen-components-influx-Configuration>)[#"Configuration"], "The sending runs on a thread of its own, so a Telegraf that stops reading costs points rather than recording cycles. queueLimit is what it may cost: once that many messages are waiting the oldest is dropped, which is what Telegraf's own agent does with metric_buffer_limit and for the same reason. It bounds messages, not bytes, so the memory is the limit times whatever a batch came to; maxMessageSize caps that only on the transports that have it.", <t-sen-components-influx-Configuration>),
+  (link(<t-sen-components-influx-GZip>)[#"GZip"], "GZip compression. Telegraf's socket listener decodes this only when its own content_encoding is set to \"gzip\"; it defaults to \"identity\" and rejects a compressed payload.", <t-sen-components-influx-GZip>),
+  (link(<t-sen-components-influx-Http>)[#"Http"], "Telegraf: [[inputs.influxdb_listener]] with service_address = \"<address>:<port>\", which serves /write over HTTP. The body is framed by its length, so no separator or datagram bound applies, and Telegraf answers 204 when it accepted the whole batch. A 400 usually means it kept the well-formed lines and rejected the rest, so it is not a refusal; its reason text says which.", <t-sen-components-influx-Http>),
+  (link(<t-sen-components-influx-NoCompression>)[#"No​Compression"], "", <t-sen-components-influx-NoCompression>),
+  (link(<t-sen-components-influx-Tcp>)[#"Tcp"], "Telegraf: service_address = \"tcp://<address>:<port>\", a stream listener. With family v4 or v6 this is Telegraf's tcp4 and tcp6: the digit in those scheme names is a resolver hint and not a different protocol, which is why it is a field here rather than three names.", <t-sen-components-influx-Tcp>),
+  (link(<t-sen-components-influx-Udp>)[#"Udp"], "Telegraf: service_address = \"udp://<address>:<port>\", a packet listener, and its udp4 and udp6 through family. One datagram carries one message, so maxMessageSize bounds the batch in bytes as well as batchSize bounds it in points. 65507 is all IPv4 can carry and 65527 all IPv6 can; neither avoids fragmentation, which begins near 1472 bytes on a 1500-byte link. A multicast group is given here as the address.", <t-sen-components-influx-Udp>),
+  (link(<t-sen-components-influx-Unix>)[#"Unix"], "Telegraf: service_address = \"unix:///<path>\", a stream listener on a socket file. Built only where asio provides local sockets, which excludes Windows, and refused at configuration time elsewhere. Dials on its first send as Tcp does.", <t-sen-components-influx-Unix>),
+  (link(<t-sen-components-influx-UnixGram>)[#"Unix​Gram"], "Telegraf: service_address = \"unixgram:///<path>\", a packet listener on a socket file. Built only where asio provides local sockets, which excludes Windows, and refused at configuration time elsewhere.", <t-sen-components-influx-UnixGram>),
 )
 
 ==== #"Configuration" #chip("structures", "structure") <t-sen-components-influx-Configuration>
-#prose("Overall component configuration")
+#prose("The sending runs on a thread of its own, so a Telegraf that stops reading costs points rather than recording cycles. queueLimit is what it may cost: once that many messages are waiting the oldest is dropped, which is what Telegraf's own agent does with metric_buffer_limit and for the same reason. It bounds messages, not bytes, so the memory is the limit times whatever a batch came to; maxMessageSize caps that only on the transports that have it.")
 #sen-table(
   columns: (COL-NAME, COL-TYPE, 1fr),
   table.header([*Name*], [*Type*], [*Description*]),
   [#mono("sampling​Period")], link(<t-sen-Duration>)[#"sen.​Duration"], "sampling period for the recordings",
   [#mono("selections")], link(<t-sen-components-influx-SelectionList>)[#"Selection​List"], "objects to be monitored (using sql)",
-  [#mono("telegraf​Address")], link(<t-string>)[#"string"], "ip or name of the Telegraf server",
-  [#mono("telegraf​Port")], link(<t-u16>)[#"u16"], "port used by the Telegraf server",
-  [#mono("protocol")], link(<t-sen-components-influx-Protocol>)[#"Protocol"], "protocol used",
+  [#mono("transport")], link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"], "where the data is sent, and over what",
   [#mono("batch​Size")], link(<t-u32>)[#"u32"], "points to batch before emission (0 means no batching)",
+  [#mono("compression")], link(<t-sen-components-influx-Compression>)[#"Compression"], "to compress the data",
+  [#mono("queue​Limit")], link(<t-u32>)[#"u32"], "messages that may wait to be sent (0 for the default)",
 )
+
+==== #"GZip" #chip("structures", "structure") <t-sen-components-influx-GZip>
+#prose("GZip compression. Telegraf's socket listener decodes this only when its own content_encoding is set to \"gzip\"; it defaults to \"identity\" and rejects a compressed payload.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("level")], link(<t-i32>)[#"i32"], "deflate level, -1 for zlib's default and 0 to 9 otherwise",
+)
+#facts[Named by #link(<t-sen-components-influx-Compression>)[#"Compression"].]
+
+==== #"Http" #chip("structures", "structure") <t-sen-components-influx-Http>
+#prose("Telegraf: [[inputs.influxdb_listener]] with service_address = \"<address>:<port>\", which serves /write over HTTP. The body is framed by its length, so no separator or datagram bound applies, and Telegraf answers 204 when it accepted the whole batch. A 400 usually means it kept the well-formed lines and rejected the rest, so it is not a refusal; its reason text says which.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("address")], link(<t-string>)[#"string"], "ip or name of the Telegraf server",
+  [#mono("port")], link(<t-u16>)[#"u16"], "port the Telegraf listener serves",
+  [#mono("path")], link(<t-string>)[#"string"], "request target, \"/write\" unless Telegraf was given another",
+  [#mono("max​Message​Size")], link(<t-u32>)[#"u32"], "bytes one request body may carry, 0 for Telegraf's own 32 MiB limit",
+  [#mono("username")], link(<t-string>)[#"string"], "basic authentication, when the listener asks for it; empty for none",
+  [#mono("password")], link(<t-string>)[#"string"], "sent with the username, so keep this file where a password may live",
+)
+#facts[Named by #link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"].]
+
+==== #"NoCompression" #chip("structures", "structure") <t-sen-components-influx-NoCompression>
+#facts[Named by #link(<t-sen-components-influx-Compression>)[#"Compression"].]
+
+==== #"Tcp" #chip("structures", "structure") <t-sen-components-influx-Tcp>
+#prose("Telegraf: service_address = \"tcp://<address>:<port>\", a stream listener. With family v4 or v6 this is Telegraf's tcp4 and tcp6: the digit in those scheme names is a resolver hint and not a different protocol, which is why it is a field here rather than three names.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("address")], link(<t-string>)[#"string"], "ip or name of the Telegraf server",
+  [#mono("port")], link(<t-u16>)[#"u16"], "port the Telegraf server listens on",
+  [#mono("family")], link(<t-sen-components-influx-IpFamily>)[#"Ip​Family"], "which address family to resolve the name in",
+)
+#facts[Named by #link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"].]
+
+==== #"Udp" #chip("structures", "structure") <t-sen-components-influx-Udp>
+#prose("Telegraf: service_address = \"udp://<address>:<port>\", a packet listener, and its udp4 and udp6 through family. One datagram carries one message, so maxMessageSize bounds the batch in bytes as well as batchSize bounds it in points. 65507 is all IPv4 can carry and 65527 all IPv6 can; neither avoids fragmentation, which begins near 1472 bytes on a 1500-byte link. A multicast group is given here as the address.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("address")], link(<t-string>)[#"string"], "",
+  [#mono("port")], link(<t-u16>)[#"u16"], "",
+  [#mono("max​Message​Size")], link(<t-u32>)[#"u32"], "bytes a datagram may carry, 0 for the protocol's own maximum",
+  [#mono("family")], link(<t-sen-components-influx-IpFamily>)[#"Ip​Family"], "which address family to resolve the name in",
+)
+#facts[Named by #link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"].]
+
+==== #"Unix" #chip("structures", "structure") <t-sen-components-influx-Unix>
+#prose("Telegraf: service_address = \"unix:///<path>\", a stream listener on a socket file. Built only where asio provides local sockets, which excludes Windows, and refused at configuration time elsewhere. Dials on its first send as Tcp does.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("path")], link(<t-string>)[#"string"], "socket file Telegraf listens on",
+)
+#facts[Named by #link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"].]
+
+==== #"UnixGram" #chip("structures", "structure") <t-sen-components-influx-UnixGram>
+#prose("Telegraf: service_address = \"unixgram:///<path>\", a packet listener on a socket file. Built only where asio provides local sockets, which excludes Windows, and refused at configuration time elsewhere.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("path")], link(<t-string>)[#"string"], "",
+  [#mono("max​Message​Size")], link(<t-u32>)[#"u32"], "bytes a datagram may carry, 0 for the socket's own maximum",
+)
+#facts[Named by #link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"].]
 
 #section("Enumerations", "enumerations")
 
 #summary(
-  (link(<t-sen-components-influx-Protocol>)[#"Protocol"], "", <t-sen-components-influx-Protocol>),
+  (link(<t-sen-components-influx-IpFamily>)[#"Ip​Family"], "Which address family a transport's name is resolved in. `any` takes whatever the resolver answers, which is what Telegraf's own tcp and udp schemes do; v4 and v6 are its tcp4/tcp6 and udp4/udp6. `any` MUST stay first: an absent field is value-initialised to the first enumerator, so a configuration written before this field existed keeps the behaviour it had.", <t-sen-components-influx-IpFamily>),
 )
 
-==== #"Protocol" #chip("enumerations", "enumeration") <t-sen-components-influx-Protocol>
+==== #"IpFamily" #chip("enumerations", "enumeration") <t-sen-components-influx-IpFamily>
+#prose("Which address family a transport's name is resolved in. `any` takes whatever the resolver answers, which is what Telegraf's own tcp and udp schemes do; v4 and v6 are its tcp4/tcp6 and udp4/udp6. `any` MUST stay first: an absent field is value-initialised to the first enumerator, so a configuration written before this field existed keeps the behaviour it had.")
 #facts[Held as #mono("u8").]
 #enum-columns(3,
-  ("udp", [0]),
-  ("tcp", [1]),
+  ("any", [0]),
+  ("v4", [1]),
+  ("v6", [2]),
+)
+#facts[Named by #link(<t-sen-components-influx-Tcp>)[#"Tcp"], #link(<t-sen-components-influx-Udp>)[#"Udp"].]
+
+#section("Variant records", "variants")
+
+#summary(
+  (link(<t-sen-components-influx-Compression>)[#"Compression"], "Type of compression applied", <t-sen-components-influx-Compression>),
+  (link(<t-sen-components-influx-TransportSpec>)[#"Transport​Spec"], "Where the data is sent, and over what. Named spec because the component's own Transport is the base class each of these builds.", <t-sen-components-influx-TransportSpec>),
+)
+
+==== #"Compression" #chip("variants", "variant") <t-sen-components-influx-Compression>
+#prose("Type of compression applied")
+#sen-table(
+  columns: (COL-NAME, 1fr),
+  table.header([*Type*], [*Description*]),
+  link(<t-sen-components-influx-NoCompression>)[#"No​Compression"], "",
+  link(<t-sen-components-influx-GZip>)[#"GZip"], "",
+)
+#facts[Named by #link(<t-sen-components-influx-Configuration>)[#"Configuration"].]
+
+==== #"TransportSpec" #chip("variants", "variant") <t-sen-components-influx-TransportSpec>
+#prose("Where the data is sent, and over what. Named spec because the component's own Transport is the base class each of these builds.")
+#sen-table(
+  columns: (COL-NAME, 1fr),
+  table.header([*Type*], [*Description*]),
+  link(<t-sen-components-influx-Tcp>)[#"Tcp"], "",
+  link(<t-sen-components-influx-Udp>)[#"Udp"], "",
+  link(<t-sen-components-influx-Unix>)[#"Unix"], "",
+  link(<t-sen-components-influx-UnixGram>)[#"Unix​Gram"], "",
+  link(<t-sen-components-influx-Http>)[#"Http"], "",
 )
 #facts[Named by #link(<t-sen-components-influx-Configuration>)[#"Configuration"].]
 
@@ -3781,9 +3888,18 @@
   (link(<t-sen-components-ether-SessionPresenceBeam>)[#"components.​ether.​Session​Presence​Beam"], <t-sen-components-ether-SessionPresenceBeam>),
   (link(<t-sen-components-ether-TcpDiscovery>)[#"components.​ether.​Tcp​Discovery"], <t-sen-components-ether-TcpDiscovery>),
   (link(<t-sen-components-explorer-Configuration>)[#"components.​explorer.​Configuration"], <t-sen-components-explorer-Configuration>),
+  (link(<t-sen-components-influx-Compression>)[#"components.​influx.​Compression"], <t-sen-components-influx-Compression>),
   (link(<t-sen-components-influx-Configuration>)[#"components.​influx.​Configuration"], <t-sen-components-influx-Configuration>),
-  (link(<t-sen-components-influx-Protocol>)[#"components.​influx.​Protocol"], <t-sen-components-influx-Protocol>),
+  (link(<t-sen-components-influx-GZip>)[#"components.​influx.​GZip"], <t-sen-components-influx-GZip>),
+  (link(<t-sen-components-influx-Http>)[#"components.​influx.​Http"], <t-sen-components-influx-Http>),
+  (link(<t-sen-components-influx-IpFamily>)[#"components.​influx.​Ip​Family"], <t-sen-components-influx-IpFamily>),
+  (link(<t-sen-components-influx-NoCompression>)[#"components.​influx.​No​Compression"], <t-sen-components-influx-NoCompression>),
   (link(<t-sen-components-influx-SelectionList>)[#"components.​influx.​Selection​List"], <t-sen-components-influx-SelectionList>),
+  (link(<t-sen-components-influx-Tcp>)[#"components.​influx.​Tcp"], <t-sen-components-influx-Tcp>),
+  (link(<t-sen-components-influx-TransportSpec>)[#"components.​influx.​Transport​Spec"], <t-sen-components-influx-TransportSpec>),
+  (link(<t-sen-components-influx-Udp>)[#"components.​influx.​Udp"], <t-sen-components-influx-Udp>),
+  (link(<t-sen-components-influx-Unix>)[#"components.​influx.​Unix"], <t-sen-components-influx-Unix>),
+  (link(<t-sen-components-influx-UnixGram>)[#"components.​influx.​Unix​Gram"], <t-sen-components-influx-UnixGram>),
   (link(<t-sen-components-jsonrpc-AddedObjectEntry>)[#"components.​jsonrpc.​Added​Object​Entry"], <t-sen-components-jsonrpc-AddedObjectEntry>),
   (link(<t-sen-components-jsonrpc-AddedObjectList>)[#"components.​jsonrpc.​Added​Object​List"], <t-sen-components-jsonrpc-AddedObjectList>),
   (link(<t-sen-components-jsonrpc-Configuration>)[#"components.​jsonrpc.​Configuration"], <t-sen-components-jsonrpc-Configuration>),

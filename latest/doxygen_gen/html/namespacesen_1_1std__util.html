@@ -158,6 +158,8 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a2507f0e81600077ffe4d4486c747e539" id="r_a2507f0e81600077ffe4d4486c747e539"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a2507f0e81600077ffe4d4486c747e539">base64Encode</a> (std::string_view input)</td></tr>
+<tr class="memdesc:a2507f0e81600077ffe4d4486c747e539"><td class="mdescLeft">&#160;</td><td class="mdescRight">RFC 4648 base64, with padding.  <br /></td></tr>
 <tr class="memitem:acb24a1ebd1bfaa2e66f4037578c69be1" id="r_acb24a1ebd1bfaa2e66f4037578c69be1"><td class="memTemplParams" colspan="2">template&lt;class To, class From&gt; </td></tr>
 <tr class="memitem:acb24a1ebd1bfaa2e66f4037578c69be1 template"><td class="memItemLeft">std::enable_if_t&lt; sizeof(To)==sizeof(From) &amp;&amp;std::is_trivially_copyable_v&lt; From &gt; &amp;&amp;std::is_trivially_copyable_v&lt; To &gt;, To &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acb24a1ebd1bfaa2e66f4037578c69be1">bit_cast</a> (const From &amp;src) noexcept</td></tr>
 <tr class="memitem:a2022cb55a3d038ea47b50de0d4569178" id="r_a2022cb55a3d038ea47b50de0d4569178"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2022cb55a3d038ea47b50de0d4569178">reportToStandardError</a> (std::string_view message)</td></tr>
@@ -207,6 +209,34 @@ template&lt;typename... FwdArgs&gt; </div>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a2507f0e81600077ffe4d4486c747e539" name="a2507f0e81600077ffe4d4486c747e539"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2507f0e81600077ffe4d4486c747e539">&#9670;&#160;</a></span>base64Encode()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string sen::std_util::base64Encode </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>input</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>RFC 4648 base64, with padding. </p>
+<p>Here rather than in the one component that first needed it: the encoding is the same everywhere, and an HTTP Authorization header wants it as much as a terminal escape does. </p>
+
+</div>
+</div>
 <a id="acb24a1ebd1bfaa2e66f4037578c69be1" name="acb24a1ebd1bfaa2e66f4037578c69be1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acb24a1ebd1bfaa2e66f4037578c69be1">&#9670;&#160;</a></span>bit_cast()</h2>
 

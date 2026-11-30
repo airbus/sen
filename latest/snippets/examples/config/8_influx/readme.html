@@ -1494,19 +1494,19 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#2-log-into-grafana-and-set-the-password">
+<a class="md-nav__link" href="#2-look-at-the-data">
 <span class="md-ellipsis">
       
-        2. Log into Grafana and set the password
+        2. Look at the data
       
     </span>
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#3-add-new-data-source">
+<a class="md-nav__link" href="#3-change-how-sen-reaches-telegraf">
 <span class="md-ellipsis">
       
-        3. Add new data source
+        3. Change how Sen reaches Telegraf
       
     </span>
 </a>
@@ -1682,39 +1682,47 @@ connect to Telegraf and you can then connect to Grafana to see the data.</p>
 </span><span id="__span-0-2"><a href="#__codelineno-0-2" id="__codelineno-0-2" name="__codelineno-0-2"></a>./build.sh
 </span><span id="__span-0-3"><a href="#__codelineno-0-3" id="__codelineno-0-3" name="__codelineno-0-3"></a>./start.sh
 </span></code></pre></div>
-<h2 id="2-log-into-grafana-and-set-the-password">2. Log into Grafana and set the password<a class="headerlink" href="#2-log-into-grafana-and-set-the-password" title="Permanent link">¶</a></h2>
-<p>Upon deploying the Docker containers for <strong>Grafana, InfluxDB, and Telegraf</strong>, you'll need to
-configure the connection using Grafana's interface. This is a one-time setup.</p>
-<p>Open your web browser and navigate to 'http://localhost:3001' (or the appropriate URL for your
-deployment).</p>
-<p>Log-in using the default credentials:</p>
-<ul>
-<li>Username: <strong>'admin'</strong></li>
-<li>Password: <strong>'admin'</strong></li>
-</ul>
-<p>After logging-in, you'll be prompted to change your password. Follow the on-screen instructions to
-set a new password.</p>
-<h2 id="3-add-new-data-source">3. Add new data source<a class="headerlink" href="#3-add-new-data-source" title="Permanent link">¶</a></h2>
-<ol>
-<li>In the left sidebar, click on "Connections" -&gt; "Add new connection".</li>
-<li>Select "InfluxDB" from the list and click on "Add new data source"</li>
-<li>In the "HTTP" section, fill in the details as follows: URL: 'http://127.0.0.1:8086'</li>
-<li>In the <strong>"InfluxDB Details"</strong> section, fill the database wih "influx"</li>
-<li>Click "Save &amp; Test" to save the data source configuration.</li>
-<li>In a terminal, start the Sen instance with <code>sen run config/8_influx/1_influx_school_exp.yaml</code></li>
-</ol>
-<p>Finally, you will need to build your dashboard.</p>
-<ol>
-<li>Go to Home-&gt;Dashboards and click on Create Dashboard</li>
-<li>Click on "Add Visualization"</li>
-<li>Select InfluxDB as the datasource</li>
-<li>Configure your query by selecting the measurement to be school.Student.brainActivity</li>
-<li>In the "Group by", use "object:tag" (remove any other criteria)</li>
-<li>In the time range panel: in the "from" box enter now-1m. In the "to" box enter now.</li>
-<li>Save the dashboard</li>
-<li>Play around with other parameters and settings. Create more dashboards and experiment with
-   Grafana.</li>
-</ol>
+<h2 id="2-look-at-the-data">2. Look at the data<a class="headerlink" href="#2-look-at-the-data" title="Permanent link">¶</a></h2>
+<p>Open <code>http://localhost:3001</code> and log in with <strong>admin</strong> / <strong>admin</strong>.</p>
+<p>The InfluxDB data source and a dashboard named <strong>School</strong> are already there: the container carries
+them as Grafana provisioning files, so there is nothing to type in. Open Dashboards and then
+School, and start the Sen instance in a terminal:</p>
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-1-1"><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a>sen<span class="w"> </span>run<span class="w"> </span>config/8_influx/1_influx_school.yaml
+</span></code></pre></div>
+<p>The panel queries <code>school.Student.brainActivity</code>, grouped by the <code>object</code> tag, over the last
+minute. Data appears within a few seconds of the Sen process starting.</p>
+<p>If you would rather build it by hand, the provisioning files say what to enter:
+<code>docker/config/grafana/datasources/influxdb.yaml</code> holds the data source, and
+<code>docker/config/grafana/dashboards/school.json</code> the dashboard's query and time range.</p>
+<h2 id="3-change-how-sen-reaches-telegraf">3. Change how Sen reaches Telegraf<a class="headerlink" href="#3-change-how-sen-reaches-telegraf" title="Permanent link">¶</a></h2>
+<p><code>1_influx_school.yaml</code> sends line protocol over <abbr title="Transmission Control Protocol">TCP</abbr>. The <code>transport</code> option takes any of the
+schemes Telegraf's socket listener accepts, and both sides have to name the same one.
+<code>docker/config/telegraf.conf</code> holds the <abbr title="Transmission Control Protocol">TCP</abbr> listener this example uses, plus a commented line for
+gzip and a commented block for HTTP. Any other scheme means editing <code>service_address</code> there
+yourself — <code>udp://:8094</code> for a datagram listener, say — and changing the Sen side to match.
+<code>start.sh</code> mounts that file into the container, so <code>docker restart datavis</code> picks up an edit; the
+image does not need rebuilding.</p>
+<p>Compression, which needs <code>content_encoding = "gzip"</code> on the listener:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a><span class="w">    </span><span class="nt">compression</span><span class="p">:</span>
+</span><span id="__span-2-2"><a href="#__codelineno-2-2" id="__codelineno-2-2" name="__codelineno-2-2"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">GZip</span>
+</span><span id="__span-2-3"><a href="#__codelineno-2-3" id="__codelineno-2-3" name="__codelineno-2-3"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-2-4"><a href="#__codelineno-2-4" id="__codelineno-2-4" name="__codelineno-2-4"></a><span class="w">        </span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span>
+</span></code></pre></div>
+<p>HTTP, which needs the <code>[[inputs.influxdb_listener]]</code> block instead of the socket listener. It is
+the only option here that reports whether a batch was accepted:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a href="#__codelineno-3-1" id="__codelineno-3-1" name="__codelineno-3-1"></a><span class="w">    </span><span class="nt">transport</span><span class="p">:</span>
+</span><span id="__span-3-2"><a href="#__codelineno-3-2" id="__codelineno-3-2" name="__codelineno-3-2"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Http</span>
+</span><span id="__span-3-3"><a href="#__codelineno-3-3" id="__codelineno-3-3" name="__codelineno-3-3"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-3-4"><a href="#__codelineno-3-4" id="__codelineno-3-4" name="__codelineno-3-4"></a><span class="w">        </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">127.0.0.1</span>
+</span><span id="__span-3-5"><a href="#__codelineno-3-5" id="__codelineno-3-5" name="__codelineno-3-5"></a><span class="w">        </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8186</span>
+</span><span id="__span-3-6"><a href="#__codelineno-3-6" id="__codelineno-3-6" name="__codelineno-3-6"></a><span class="w">        </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/write</span>
+</span><span id="__span-3-7"><a href="#__codelineno-3-7" id="__codelineno-3-7" name="__codelineno-3-7"></a><span class="w">        </span><span class="nt">maxMessageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span></code></pre></div>
+<p><code>type: Unix</code> and <code>type: UnixGram</code> reach a Telegraf over a socket file instead of the network
+stack, but not this one: it runs in a container, and <code>start.sh</code> shares no directory a socket could
+live in. They are for a Telegraf running directly on the host.</p>
+<p>Then build your own dashboards: add visualizations, pick other measurements, and experiment with
+Grafana's query editor.</p>
 </article>
 </div>
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>

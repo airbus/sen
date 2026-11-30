@@ -1,5 +1,7 @@
 var NAVTREEINDEX11 =
 {
+"enum__type_8h_source.html":[3,0,0,0,0,0,0,3,7],
+"error__reporter_8h.html":[3,0,0,0,0,0,0,2,1],
 "error__reporter_8h_source.html":[3,0,0,0,0,0,0,2,1],
 "event__buffer_8h.html":[3,0,0,0,0,0,0,4,0,0],
 "event__buffer_8h_source.html":[3,0,0,0,0,0,0,4,0,0],
@@ -122,8 +124,8 @@ var NAVTREEINDEX11 =
 "globals_defs.html":[3,1,3],
 "globals_func.html":[3,1,1],
 "globals_type.html":[3,1,2],
-"gradient__noise_8h.html":[3,0,0,0,0,0,0,0,7],
-"gradient__noise_8h_source.html":[3,0,0,0,0,0,0,0,7],
+"gradient__noise_8h.html":[3,0,0,0,0,0,0,0,8],
+"gradient__noise_8h_source.html":[3,0,0,0,0,0,0,0,8],
 "group__base.html":[0,0,0],
 "group__core.html":[0,0],
 "group__db.html":[0,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX11 =
 "group__dr.html#ga74d14deb7ac8fcd675bf28bd829eddca":[0,2,0,46],
 "group__dr.html#ga8a639f780cda07b65f6d2b160303e7eb":[0,2,0,30],
 "group__dr.html#ga8af1abb8bdb5619962e509fcafa5a755":[0,2,0,54],
-"group__dr.html#ga900c66033d44710065dd7fcd99666464":[0,2,0,45],
-"group__dr.html#ga98b1dc5c40c8552f371e1f7a261fba42":[0,2,0,58],
-"group__dr.html#ga9a8ec2c2177a201b6e8694b9a2d7ae99":[0,2,0,21]
+"group__dr.html#ga900c66033d44710065dd7fcd99666464":[0,2,0,45]
 };
