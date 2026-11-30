@@ -292,7 +292,9 @@ EXPAND_ONLY_PREDEF     = YES
 SEARCH_INCLUDES        = YES
 INCLUDE_PATH           =
 INCLUDE_FILE_PATTERNS  =
-PREDEFINED             = SEN_ALWAYS_INLINE=inline
+PREDEFINED             = SEN_ALWAYS_INLINE=inline \
+                         "SEN_DEPRECATED(since)=" \
+                         "SEN_DEPRECATED_FOR(since, replacement)="
 EXPAND_AS_DEFINED      =
 SKIP_FUNCTION_MACROS   = YES
 
