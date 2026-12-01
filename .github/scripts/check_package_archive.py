@@ -50,6 +50,9 @@ REQUIRED_DIRECTORIES = (
 # caught.
 REQUIRED_LIBRARIES = ("core", "shell", "spdlog")
 
+# LGPL-2.1-only, shipped shared so a recipient can replace it. Only Linux links it.
+LINUX_ONLY_LIBRARIES = ("dwarf",)
+
 # Defines the installed cmake export has to carry, read out of the file rather than inferred from
 # its name. SPDLOG_SHARED_LIB selects which ABI mode spdlog's headers compile against, and on the
 # conan path the kernel's exported interface is the only thing that carries it: the find module
@@ -144,9 +147,10 @@ def missing_entries(entries: list[str], stem: str = "") -> list[str]:
     present = set(entries)
     missing = [name for name in REQUIRED_FILES if name not in present and f"{name}.exe" not in present]
     missing += [name for name in REQUIRED_DIRECTORIES if not any(entry.startswith(f"{name}/") for entry in entries)]
+    libraries = REQUIRED_LIBRARIES + (LINUX_ONLY_LIBRARIES if "-linux-" in stem else ())
     missing += [
         f"{name} (shared library)"
-        for name in REQUIRED_LIBRARIES
+        for name in libraries
         if not any(_is_shared_library(entry, name) for entry in entries)
     ]
     # MSVC keeps debug information outside the binary, so a Windows archive built for it and
@@ -198,12 +202,12 @@ def check_archive(archive: Path) -> list[str]:
 
     entries = list_entries(archive)
     problems.extend(f"missing entry: {entry}" for entry in missing_entries(entries, stem))
-    problems.extend(f"must not ship: {entry}" for entry in forbidden_entries(entries))
+    problems.extend(f"must not ship: {entry}" for entry in forbidden_entries(entries, stem))
     problems.extend(f"cmake export does not carry {define}" for define in missing_export_defines(archive, entries))
     return problems
 
 
-def forbidden_entries(entries: list[str]) -> list[str]:
+def forbidden_entries(entries: list[str], stem: str = "") -> list[str]:
     """Returns the entries that ship something the package is supposed not to contain.
 
     Absence is the claim here, which is why it needs checking where the claim is made: a
@@ -212,9 +216,12 @@ def forbidden_entries(entries: list[str]) -> list[str]:
     found = []
     for entry in entries:
         name = entry.rsplit("/", 1)[-1]
-        stem = name[: -len(".exe")] if name.lower().endswith(".exe") else name
-        if stem in FORBIDDEN_FILES:
+        bare = name[: -len(".exe")] if name.lower().endswith(".exe") else name
+        if bare in FORBIDDEN_FILES:
             found.append(entry)
+    # Windows links none of it, so an archive carrying it would ship a copyleft library unused.
+    if "-windows-" in stem:
+        found += [entry for entry in entries if _is_shared_library(entry, "dwarf")]
     return found
 
 
