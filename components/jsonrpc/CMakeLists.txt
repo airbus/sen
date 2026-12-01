@@ -54,6 +54,10 @@ sen_internal_configure_component(jsonrpc)
 
 sen_internal_install(jsonrpc)
 
+install(FILES stl/configuration.stl stl/jsonrpc.stl stl/static_file_server.stl
+        DESTINATION interfaces/stl/sen/components/jsonrpc
+)
+
 install(FILES ${PROJECT_SOURCE_DIR}/schemas/jsonrpc.json DESTINATION schemas)
 
 add_subdirectory(clients/typescript)
