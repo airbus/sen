@@ -36,7 +36,7 @@
     "@types/ws": "^8.5.13",
     "esbuild": "^0.25.0",
     "license-checker-rseidelsohn": "^4.4.2",
-    "typescript": "^5.7.0",
+    "typescript": "^7.0.2",
     "vitest": "^2.1.0"
   }
 }
