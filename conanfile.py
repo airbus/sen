@@ -177,10 +177,6 @@ class SenConan(ConanFile):
             # extension would change that, and the type casters for it are not installed.
             self.requires("pybind11/2.13.6", visible=False)
 
-        # rest-only
-        if self._is_component_enabled("rest"):
-            self.requires("llhttp/9.1.3", visible=False)
-
         # tracy-only
         if self._is_component_enabled("tracy"):
             self.requires("tracy/0.12.1", options={"delayed_init": True, "manual_lifetime": True}, visible=False)

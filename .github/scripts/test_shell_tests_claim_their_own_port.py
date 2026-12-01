@@ -19,7 +19,7 @@ refuses it, and the expansion would make a typed port field a string. Hence the 
 below.
 
 Scope, so it reads as a decision rather than an oversight: other configs still name a port and
-should. Those under `apps` and `components/rest/config` are a product's defaults. The kernel
+should. Those under `apps` are a product's defaults. The kernel
 integration groups carry RUN_SERIAL, so nothing runs beside them, and interest_filtering is
 labelled flaky, which `-LE flaky` keeps out of the parallel pass. These six had neither.
 """

@@ -69,7 +69,6 @@ describe("sen-mcp-gateway over stdio (ping)", () => {
     expect(uris).toContain("sen://docs/users-guide/mental-model");
     expect(uris).toContain("sen://docs/users-guide/sql");
     expect(uris).toContain("sen://docs/components/jsonrpc");
-    expect(uris).not.toContain("sen://docs/components/rest");
     const read = await client.readResource({ uri: "sen://docs/users-guide/sql" });
     expect(read.contents).toHaveLength(1);
     const first = read.contents[0] as { uri: string; mimeType: string; text: string };

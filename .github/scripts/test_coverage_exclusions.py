@@ -28,7 +28,6 @@ EXCLUDED = (
     "libs/core/src/sen_exported_types.cpp",
     "components/explorer/src/explorer.cpp",
     "components/shell/src/shell.cpp",
-    "components/rest/src/rest.cpp",
     "apps/cli_remote_shell/src/main.cpp",
     "examples/packages/hello/main.cpp",
     "examples/packages/kernel_cycle/main.cpp",
