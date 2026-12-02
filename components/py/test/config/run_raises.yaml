@@ -1,0 +1,6 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 10
+    module: run_raises
+    imports: [py_test_package]
