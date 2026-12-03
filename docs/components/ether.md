@@ -158,6 +158,17 @@ expected to use. A running process can be asked directly, through its kernel obj
 including the ephemeral ones the operating system picks at startup. When multicast is disabled no
 multicast bus is created, and the report follows.
 
+### Setting the multicast TTL
+
+Set `multicastTtl` to control the IP time-to-live of outgoing multicast packets, including both
+discovery and bus traffic. The value is an integer from 0 to 255. If omitted, Sen sets the TTL to 1. For example:
+
+```yaml
+load:
+  - name: ether
+    multicastTtl: 5
+```
+
 ### Setting the network interface
 
 You can set the `networkDevice` attribute to force Sen to use a particular network interface. If
