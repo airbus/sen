@@ -167,13 +167,61 @@ jobs:
               python -c "import shutil,sys; shutil.make_archive(*sys.argv[1:])" \
                   "$build/$name" "$format" "$build/symbols-staging" "$name"
           fi
+          # The document beside each archive. conan wrote the raw form during install; this
+          # resolves the licence expressions and hashes what the archive ships. The symbols
+          # archive gets none: it holds debug information, not a delivery of its own.
+
+          # typst renders the reader's half. It is in the CI image; a leg on the runner fetches
+          # the version the Dockerfile pins, so the two stay on one version.
+          if ! command -v typst > /dev/null 2>&1; then
+              typst_version=$(sed -n 's/^ARG TYPST_VERSION=//p' tools/ci/Dockerfile)
+              case "${RUNNER_OS:-}" in
+                  Windows) typst_asset="typst-x86_64-pc-windows-msvc" ;;
+                  *) echo "::error::no typst here and no release asset known for ${RUNNER_OS:-unknown}"; exit 1 ;;
+              esac
+              curl -fsSL --retry 3 --retry-delay 2 -o typst.zip \
+                  "https://github.com/typst/typst/releases/download/v${typst_version}/${typst_asset}.zip"
+              python -c "import zipfile; zipfile.ZipFile('typst.zip').extractall('typst-tool')"
+              PATH="$PWD/typst-tool/$typst_asset:$PATH"
+              export PATH
+          fi
+          typst --version
+
+          shopt -s nullglob
+          for archive in "$build"/sen-*.tar.gz "$build"/sen-*.zip; do
+              case "$archive" in
+                  *-symbols.tar.gz | *-symbols.zip) continue ;;
+              esac
+              python .github/scripts/sbom.py \
+                  --raw "$build/sbom/raw.cdx.json" \
+                  --linkage "$build/sbom/linkage.json" \
+                  --origins "$build/sbom/origins.json" \
+                  --licences "$build/sbom/licences" \
+                  --npm "$build/sbom/npm" \
+                  --archive "$archive" \
+                  --version "${{ github.ref_name }}"
+
+              # The .typ and the mark beside it stay under sbom/, which the upload glob does not
+              # reach: the release carries the document and its rendering, not their source.
+              stem=$(basename "$archive")
+              stem="${stem%.tar.gz}"
+              stem="${stem%.zip}"
+              python .github/scripts/render_sbom_document.py \
+                  --sbom "$build/$stem.cdx.json" \
+                  --output "$build/sbom/$stem.typ" \
+                  --licence-tree "$build/sbom/licences" \
+                  --notice-tree "$build/foss_licenses" \
+                  --logo docs/assets/images/logo_simple.svg
+              typst compile "$build/sbom/$stem.typ" "$build/$stem.pdf"
+          done
+
           # Only this step knows a symbols archive was asked for, so only it can assert one
           # arrived. Without the flag a short set passes every other check.
           expect=''
           if [ -n "$symbols" ]; then
               expect='--expect-symbols'
           fi
-          python .github/scripts/check_package_archive.py "$build" $expect
+          python .github/scripts/check_package_archive.py "$build" $expect --expect-sbom
           IN
 
       - name: Archive generated release package
