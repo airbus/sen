@@ -2,27 +2,27 @@
 
 = Model overview
 
-#prose("352 types in 14 packages. 14 classes in 12 independent hierarchies.")
+#prose("354 types in 14 packages. 14 classes in 12 independent hierarchies.")
 
 *Packages*
 
-#packages(8,
-  ([*Package*], [*Types*], [*Object classes*], [*Fixed records*], [*Enumerations*], [*Variant records*], [*Arrays*], [*Optionals*]),
-  ([#h(0pt)#text(fill: luma(120))[#"components"]], [—], [—], [—], [—], [—], [—], [—]),
-  ([#h(10pt)#"ether"], [31], [—], [20], [1], [3], [4], [3]),
-  ([#h(10pt)#"explorer"], [1], [—], [1], [—], [—], [—], [—]),
-  ([#h(10pt)#"influx"], [12], [—], [8], [1], [2], [1], [—]),
-  ([#h(10pt)#"jsonrpc"], [41], [2], [17], [—], [1], [8], [13]),
-  ([#h(10pt)#"logmaster"], [3], [2], [1], [—], [—], [—], [—]),
-  ([#h(10pt)#"py"], [3], [1], [1], [—], [—], [1], [—]),
-  ([#h(10pt)#"recorder"], [6], [1], [2], [1], [—], [2], [—]),
-  ([#h(10pt)#"replayer"], [4], [2], [1], [1], [—], [—], [—]),
-  ([#h(10pt)#"rest"], [37], [—], [20], [5], [—], [9], [3]),
-  ([#h(10pt)#"shell"], [27], [1], [20], [3], [1], [2], [—]),
-  ([#h(10pt)#"term"], [8], [1], [2], [2], [—], [3], [—]),
-  ([#h(0pt)#"db"], [3], [—], [3], [—], [—], [—], [—]),
-  ([#h(0pt)#"kernel"], [160], [4], [80], [23], [8], [37], [8]),
-  ([#h(10pt)#"log"], [16], [—], [11], [1], [1], [3], [—]),
+#packages(9,
+  ([*Package*], [*Types*], [*Object classes*], [*Fixed records*], [*Enumerations*], [*Variant records*], [*Arrays*], [*Quantities*], [*Optionals*]),
+  ([#h(0pt)#text(fill: luma(120))[#"components"]], [—], [—], [—], [—], [—], [—], [—], [—]),
+  ([#h(10pt)#"ether"], [33], [—], [20], [1], [3], [4], [1], [4]),
+  ([#h(10pt)#"explorer"], [1], [—], [1], [—], [—], [—], [—], [—]),
+  ([#h(10pt)#"influx"], [12], [—], [8], [1], [2], [1], [—], [—]),
+  ([#h(10pt)#"jsonrpc"], [41], [2], [17], [—], [1], [8], [—], [13]),
+  ([#h(10pt)#"logmaster"], [3], [2], [1], [—], [—], [—], [—], [—]),
+  ([#h(10pt)#"py"], [3], [1], [1], [—], [—], [1], [—], [—]),
+  ([#h(10pt)#"recorder"], [6], [1], [2], [1], [—], [2], [—], [—]),
+  ([#h(10pt)#"replayer"], [4], [2], [1], [1], [—], [—], [—], [—]),
+  ([#h(10pt)#"rest"], [37], [—], [20], [5], [—], [9], [—], [3]),
+  ([#h(10pt)#"shell"], [27], [1], [20], [3], [1], [2], [—], [—]),
+  ([#h(10pt)#"term"], [8], [1], [2], [2], [—], [3], [—], [—]),
+  ([#h(0pt)#"db"], [3], [—], [3], [—], [—], [—], [—], [—]),
+  ([#h(0pt)#"kernel"], [160], [4], [80], [23], [8], [37], [—], [8]),
+  ([#h(10pt)#"log"], [16], [—], [11], [1], [1], [3], [—], [—]),
 )
 
 *Class hierarchy across all packages*
@@ -63,7 +63,7 @@
 
 == #"ether"
 
-#prose[31 types.]
+#prose[33 types.]
 
 #section("Fixed records", "structures")
 
@@ -146,6 +146,7 @@
   [#mono("port​Config")], link(<t-sen-components-ether-PortConfig>)[#"Port​Config"], "If not present, all port bindings are Ephemeral",
   [#mono("run​Discovery​Hub")], link(<t-u16>)[#"u16"], "If present, run the TCP discovery hub on this port",
   [#mono("network​Device")], link(<t-string>)[#"string"], "If present, the network device to use",
+  [#mono("multicast​Ttl")], link(<t-sen-components-ether-MulticastTtl>)[#"Multicast​Ttl"], "Outgoing multicast TTL (0-255); absent defaults to 1",
 )
 
 ==== #"DiscoveryHubAddress" #chip("structures", "structure") <t-sen-components-ether-DiscoveryHubAddress>
@@ -368,11 +369,22 @@
 #declared[#kw[sequence]\<#link(<t-sen-components-ether-PortRange>)[#"Port​Range"]\> #"Port​Exclusions"#";"]
 #facts[Named by #link(<t-sen-components-ether-Configuration>)[#"Configuration"].]
 
+#section("Quantities", "quantities")
+
+#summary(
+  (link(<t-sen-components-ether-MulticastTtl>)[#"Multicast​Ttl"], "", <t-sen-components-ether-MulticastTtl>),
+)
+
+==== #"MulticastTtl" #chip("quantities", "quantity") <t-sen-components-ether-MulticastTtl>
+#declared[#kw[quantity]\<#link(<t-i64>)[#"i64"]\> #"Multicast​Ttl"#";"#text(fill: luma(140), "// min 0, max 255")]
+#facts[Named by #link(<t-sen-components-ether-Configuration>)[#"Configuration"].]
+
 #section("Optionals", "optionals")
 
 #summary(
   (link(<t-sen-components-ether-MaybeDeviceName>)[#"Maybe​Device​Name"], "", <t-sen-components-ether-MaybeDeviceName>),
   (link(<t-sen-components-ether-MaybeDiscoveryHubPort>)[#"Maybe​Discovery​Hub​Port"], "", <t-sen-components-ether-MaybeDiscoveryHubPort>),
+  (link(<t-sen-components-ether-MaybeMulticastTtl>)[#"Maybe​Multicast​Ttl"], "", <t-sen-components-ether-MaybeMulticastTtl>),
   (link(<t-sen-components-ether-MaybePortConfig>)[#"Maybe​Port​Config"], "", <t-sen-components-ether-MaybePortConfig>),
 )
 
@@ -381,6 +393,9 @@
 
 ==== #"MaybeDiscoveryHubPort" #chip("optionals", "optional") <t-sen-components-ether-MaybeDiscoveryHubPort>
 #declared[#kw[optional]\<#link(<t-u16>)[#"u16"]\> #"Maybe​Discovery​Hub​Port"#";"]
+
+==== #"MaybeMulticastTtl" #chip("optionals", "optional") <t-sen-components-ether-MaybeMulticastTtl>
+#declared[#kw[optional]\<#link(<t-sen-components-ether-MulticastTtl>)[#"Multicast​Ttl"]\> #"Maybe​Multicast​Ttl"#";"]
 
 ==== #"MaybePortConfig" #chip("optionals", "optional") <t-sen-components-ether-MaybePortConfig>
 #declared[#kw[optional]\<#link(<t-sen-components-ether-PortConfig>)[#"Port​Config"]\> #"Maybe​Port​Config"#";"]
@@ -3844,6 +3859,7 @@
   [#mono("f32") <t-f32>], "32 bit floating point number",
   [#mono("f64") <t-f64>], "64 bit floating point number",
   [#mono("i32") <t-i32>], "32 bit signed integer",
+  [#mono("i64") <t-i64>], "64 bit signed integer",
   [#mono("sen.Duration") <t-sen-Duration>], "a time duration",
   [#mono("sen.TimeStamp") <t-sen-TimeStamp>], "a point in time",
   [#mono("string") <t-string>], "unbounded string",
@@ -3870,11 +3886,13 @@
   (link(<t-sen-components-ether-Hello>)[#"components.​ether.​Hello"], <t-sen-components-ether-Hello>),
   (link(<t-sen-components-ether-MaybeDeviceName>)[#"components.​ether.​Maybe​Device​Name"], <t-sen-components-ether-MaybeDeviceName>),
   (link(<t-sen-components-ether-MaybeDiscoveryHubPort>)[#"components.​ether.​Maybe​Discovery​Hub​Port"], <t-sen-components-ether-MaybeDiscoveryHubPort>),
+  (link(<t-sen-components-ether-MaybeMulticastTtl>)[#"components.​ether.​Maybe​Multicast​Ttl"], <t-sen-components-ether-MaybeMulticastTtl>),
   (link(<t-sen-components-ether-MaybePortConfig>)[#"components.​ether.​Maybe​Port​Config"], <t-sen-components-ether-MaybePortConfig>),
   (link(<t-sen-components-ether-MulticastAddressExclusions>)[#"components.​ether.​Multicast​Address​Exclusions"], <t-sen-components-ether-MulticastAddressExclusions>),
   (link(<t-sen-components-ether-MulticastAddressRange>)[#"components.​ether.​Multicast​Address​Range"], <t-sen-components-ether-MulticastAddressRange>),
   (link(<t-sen-components-ether-MulticastDiscovery>)[#"components.​ether.​Multicast​Discovery"], <t-sen-components-ether-MulticastDiscovery>),
   (link(<t-sen-components-ether-MulticastRange>)[#"components.​ether.​Multicast​Range"], <t-sen-components-ether-MulticastRange>),
+  (link(<t-sen-components-ether-MulticastTtl>)[#"components.​ether.​Multicast​Ttl"], <t-sen-components-ether-MulticastTtl>),
   (link(<t-sen-components-ether-PinnedPort>)[#"components.​ether.​Pinned​Port"], <t-sen-components-ether-PinnedPort>),
   (link(<t-sen-components-ether-PortBinding>)[#"components.​ether.​Port​Binding"], <t-sen-components-ether-PortBinding>),
   (link(<t-sen-components-ether-PortConfig>)[#"components.​ether.​Port​Config"], <t-sen-components-ether-PortConfig>),

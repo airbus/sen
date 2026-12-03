@@ -137,6 +137,8 @@ struct BusConfig
 }
 
 optional<u16> MaybeDiscoveryHubPort;
+quantity<i64> MulticastTtl [min: 0, max: 255];
+optional<MulticastTtl> MaybeMulticastTtl;
 
 // Overall component configuration
 struct Configuration
@@ -149,5 +151,6 @@ struct Configuration
   portExclusions     : PortExclusions,         // Port ranges that this process must not use
   portConfig         : MaybePortConfig,        // If not present, all port bindings are Ephemeral
   runDiscoveryHub    : MaybeDiscoveryHubPort,  // If present, run the TCP discovery hub on this port
-  networkDevice      : MaybeDeviceName         // If present, the network device to use
+  networkDevice      : MaybeDeviceName,        // If present, the network device to use
+  multicastTtl       : MaybeMulticastTtl       // Outgoing multicast TTL (0-255); absent defaults to 1
 }

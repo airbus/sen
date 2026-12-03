@@ -1003,6 +1003,15 @@
 <nav aria-label="Controlling multicast" class="md-nav">
 <ul class="md-nav__list">
 <li class="md-nav__item">
+<a class="md-nav__link" href="#setting-the-multicast-ttl">
+<span class="md-ellipsis">
+      
+        Setting the multicast TTL
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#setting-the-network-interface">
 <span class="md-ellipsis">
       
@@ -1971,20 +1980,23 @@ discovery parameters, but here you can see the available options:</p>
 </span><span id="__span-1-137"><a href="#__codelineno-1-137" id="__codelineno-1-137" name="__codelineno-1-137"></a><span class="p">}</span>
 </span><span id="__span-1-138"><a href="#__codelineno-1-138" id="__codelineno-1-138" name="__codelineno-1-138"></a>
 </span><span id="__span-1-139"><a href="#__codelineno-1-139" id="__codelineno-1-139" name="__codelineno-1-139"></a><span class="n">optional</span><span class="o">&lt;</span><span class="kt">u16</span><span class="o">&gt;</span><span class="w"> </span><span class="n">MaybeDiscoveryHubPort</span><span class="p">;</span>
-</span><span id="__span-1-140"><a href="#__codelineno-1-140" id="__codelineno-1-140" name="__codelineno-1-140"></a>
-</span><span id="__span-1-141"><a href="#__codelineno-1-141" id="__codelineno-1-141" name="__codelineno-1-141"></a><span class="c1">// Overall component configuration</span>
-</span><span id="__span-1-142"><a href="#__codelineno-1-142" id="__codelineno-1-142" name="__codelineno-1-142"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Configuration</span>
-</span><span id="__span-1-143"><a href="#__codelineno-1-143" id="__codelineno-1-143" name="__codelineno-1-143"></a><span class="p">{</span>
-</span><span id="__span-1-144"><a href="#__codelineno-1-144" id="__codelineno-1-144" name="__codelineno-1-144"></a><span class="w">  </span><span class="n">discovery</span><span class="w">          </span><span class="p">:</span><span class="w"> </span><span class="nc">DiscoveryConfig</span><span class="p">,</span><span class="w">        </span><span class="c1">// Discovery-related parameters</span>
-</span><span id="__span-1-145"><a href="#__codelineno-1-145" id="__codelineno-1-145" name="__codelineno-1-145"></a><span class="w">  </span><span class="n">busOutQueue</span><span class="w">        </span><span class="p">:</span><span class="w"> </span><span class="nc">QueueConfig</span><span class="p">,</span><span class="w">            </span><span class="c1">// Queue for broadcasting to buses</span>
-</span><span id="__span-1-146"><a href="#__codelineno-1-146" id="__codelineno-1-146" name="__codelineno-1-146"></a><span class="w">  </span><span class="n">processUdpOutQueue</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">QueueConfig</span><span class="p">,</span><span class="w">            </span><span class="c1">// Queue for communicating with processes over UDP</span>
-</span><span id="__span-1-147"><a href="#__codelineno-1-147" id="__codelineno-1-147" name="__codelineno-1-147"></a><span class="w">  </span><span class="n">processTcpOutQueue</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">QueueConfig</span><span class="p">,</span><span class="w">            </span><span class="c1">// Queue for communicating with processes over TCP</span>
-</span><span id="__span-1-148"><a href="#__codelineno-1-148" id="__codelineno-1-148" name="__codelineno-1-148"></a><span class="w">  </span><span class="n">busConfig</span><span class="w">          </span><span class="p">:</span><span class="w"> </span><span class="nc">BusConfig</span><span class="p">,</span><span class="w">              </span><span class="c1">// Bus transport configuration</span>
-</span><span id="__span-1-149"><a href="#__codelineno-1-149" id="__codelineno-1-149" name="__codelineno-1-149"></a><span class="w">  </span><span class="n">portExclusions</span><span class="w">     </span><span class="p">:</span><span class="w"> </span><span class="nc">PortExclusions</span><span class="p">,</span><span class="w">         </span><span class="c1">// Port ranges that this process must not use</span>
-</span><span id="__span-1-150"><a href="#__codelineno-1-150" id="__codelineno-1-150" name="__codelineno-1-150"></a><span class="w">  </span><span class="n">portConfig</span><span class="w">         </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybePortConfig</span><span class="p">,</span><span class="w">        </span><span class="c1">// If not present, all port bindings are Ephemeral</span>
-</span><span id="__span-1-151"><a href="#__codelineno-1-151" id="__codelineno-1-151" name="__codelineno-1-151"></a><span class="w">  </span><span class="n">runDiscoveryHub</span><span class="w">    </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybeDiscoveryHubPort</span><span class="p">,</span><span class="w">  </span><span class="c1">// If present, run the TCP discovery hub on this port</span>
-</span><span id="__span-1-152"><a href="#__codelineno-1-152" id="__codelineno-1-152" name="__codelineno-1-152"></a><span class="w">  </span><span class="n">networkDevice</span><span class="w">      </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybeDeviceName</span><span class="w">         </span><span class="c1">// If present, the network device to use</span>
-</span><span id="__span-1-153"><a href="#__codelineno-1-153" id="__codelineno-1-153" name="__codelineno-1-153"></a><span class="p">}</span>
+</span><span id="__span-1-140"><a href="#__codelineno-1-140" id="__codelineno-1-140" name="__codelineno-1-140"></a><span class="n">quantity</span><span class="o">&lt;</span><span class="kt">i64</span><span class="o">&gt;</span><span class="w"> </span><span class="n">MulticastTtl</span><span class="w"> </span><span class="p">[</span><span class="n">min</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="p">:</span><span class="w"> </span><span class="mi">255</span><span class="p">];</span>
+</span><span id="__span-1-141"><a href="#__codelineno-1-141" id="__codelineno-1-141" name="__codelineno-1-141"></a><span class="n">optional</span><span class="o">&lt;</span><span class="n">MulticastTtl</span><span class="o">&gt;</span><span class="w"> </span><span class="n">MaybeMulticastTtl</span><span class="p">;</span>
+</span><span id="__span-1-142"><a href="#__codelineno-1-142" id="__codelineno-1-142" name="__codelineno-1-142"></a>
+</span><span id="__span-1-143"><a href="#__codelineno-1-143" id="__codelineno-1-143" name="__codelineno-1-143"></a><span class="c1">// Overall component configuration</span>
+</span><span id="__span-1-144"><a href="#__codelineno-1-144" id="__codelineno-1-144" name="__codelineno-1-144"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Configuration</span>
+</span><span id="__span-1-145"><a href="#__codelineno-1-145" id="__codelineno-1-145" name="__codelineno-1-145"></a><span class="p">{</span>
+</span><span id="__span-1-146"><a href="#__codelineno-1-146" id="__codelineno-1-146" name="__codelineno-1-146"></a><span class="w">  </span><span class="n">discovery</span><span class="w">          </span><span class="p">:</span><span class="w"> </span><span class="nc">DiscoveryConfig</span><span class="p">,</span><span class="w">        </span><span class="c1">// Discovery-related parameters</span>
+</span><span id="__span-1-147"><a href="#__codelineno-1-147" id="__codelineno-1-147" name="__codelineno-1-147"></a><span class="w">  </span><span class="n">busOutQueue</span><span class="w">        </span><span class="p">:</span><span class="w"> </span><span class="nc">QueueConfig</span><span class="p">,</span><span class="w">            </span><span class="c1">// Queue for broadcasting to buses</span>
+</span><span id="__span-1-148"><a href="#__codelineno-1-148" id="__codelineno-1-148" name="__codelineno-1-148"></a><span class="w">  </span><span class="n">processUdpOutQueue</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">QueueConfig</span><span class="p">,</span><span class="w">            </span><span class="c1">// Queue for communicating with processes over UDP</span>
+</span><span id="__span-1-149"><a href="#__codelineno-1-149" id="__codelineno-1-149" name="__codelineno-1-149"></a><span class="w">  </span><span class="n">processTcpOutQueue</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="nc">QueueConfig</span><span class="p">,</span><span class="w">            </span><span class="c1">// Queue for communicating with processes over TCP</span>
+</span><span id="__span-1-150"><a href="#__codelineno-1-150" id="__codelineno-1-150" name="__codelineno-1-150"></a><span class="w">  </span><span class="n">busConfig</span><span class="w">          </span><span class="p">:</span><span class="w"> </span><span class="nc">BusConfig</span><span class="p">,</span><span class="w">              </span><span class="c1">// Bus transport configuration</span>
+</span><span id="__span-1-151"><a href="#__codelineno-1-151" id="__codelineno-1-151" name="__codelineno-1-151"></a><span class="w">  </span><span class="n">portExclusions</span><span class="w">     </span><span class="p">:</span><span class="w"> </span><span class="nc">PortExclusions</span><span class="p">,</span><span class="w">         </span><span class="c1">// Port ranges that this process must not use</span>
+</span><span id="__span-1-152"><a href="#__codelineno-1-152" id="__codelineno-1-152" name="__codelineno-1-152"></a><span class="w">  </span><span class="n">portConfig</span><span class="w">         </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybePortConfig</span><span class="p">,</span><span class="w">        </span><span class="c1">// If not present, all port bindings are Ephemeral</span>
+</span><span id="__span-1-153"><a href="#__codelineno-1-153" id="__codelineno-1-153" name="__codelineno-1-153"></a><span class="w">  </span><span class="n">runDiscoveryHub</span><span class="w">    </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybeDiscoveryHubPort</span><span class="p">,</span><span class="w">  </span><span class="c1">// If present, run the TCP discovery hub on this port</span>
+</span><span id="__span-1-154"><a href="#__codelineno-1-154" id="__codelineno-1-154" name="__codelineno-1-154"></a><span class="w">  </span><span class="n">networkDevice</span><span class="w">      </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybeDeviceName</span><span class="p">,</span><span class="w">        </span><span class="c1">// If present, the network device to use</span>
+</span><span id="__span-1-155"><a href="#__codelineno-1-155" id="__codelineno-1-155" name="__codelineno-1-155"></a><span class="w">  </span><span class="n">multicastTtl</span><span class="w">       </span><span class="p">:</span><span class="w"> </span><span class="nc">MaybeMulticastTtl</span><span class="w">       </span><span class="c1">// Outgoing multicast TTL (0-255); absent defaults to 1</span>
+</span><span id="__span-1-156"><a href="#__codelineno-1-156" id="__codelineno-1-156" name="__codelineno-1-156"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>If you arrive from another distributed system, the word you are reaching for here is <em>peer</em>. Sen
 calls it a <strong>remote kernel</strong>: the kernel in another process that this one has found, one per
@@ -2090,6 +2102,13 @@ expected to use. A running process can be asked directly, through its kernel obj
 <code>KernelApi.getRuntimeNetworkFootprint()</code> returns the buses it has open and the ports it has bound,
 including the ephemeral ones the operating system picks at startup. When multicast is disabled no
 multicast bus is created, and the report follows.</p>
+<h3 id="setting-the-multicast-ttl">Setting the multicast TTL<a class="headerlink" href="#setting-the-multicast-ttl" title="Permanent link">¶</a></h3>
+<p>Set <code>multicastTtl</code> to control the IP time-to-live of outgoing multicast packets, including both
+discovery and bus traffic. The value is an integer from 0 to 255. If omitted, Sen sets the TTL to 1. For example:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a href="#__codelineno-6-1" id="__codelineno-6-1" name="__codelineno-6-1"></a><span class="nt">load</span><span class="p">:</span>
+</span><span id="__span-6-2"><a href="#__codelineno-6-2" id="__codelineno-6-2" name="__codelineno-6-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
+</span><span id="__span-6-3"><a href="#__codelineno-6-3" id="__codelineno-6-3" name="__codelineno-6-3"></a><span class="w">    </span><span class="nt">multicastTtl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+</span></code></pre></div>
 <h3 id="setting-the-network-interface">Setting the network interface<a class="headerlink" href="#setting-the-network-interface" title="Permanent link">¶</a></h3>
 <p>You can set the <code>networkDevice</code> attribute to force Sen to use a particular network interface. If
 set, the ether component will route all the traffic through it. To know which devices can be used,
@@ -2139,25 +2158,25 @@ and keep the bus count well below the point where Sen starts warning about colli
 </table>
 <p>Additional address ranges can be excluded with <code>busConfig.multicastExclusions</code>. Bear in mind that the
 exclusions take part in the derivation, so every application sharing a bus needs the same ones.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a href="#__codelineno-6-1" id="__codelineno-6-1" name="__codelineno-6-1"></a><span class="nt">load</span><span class="p">:</span>
-</span><span id="__span-6-2"><a href="#__codelineno-6-2" id="__codelineno-6-2" name="__codelineno-6-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
-</span><span id="__span-6-3"><a href="#__codelineno-6-3" id="__codelineno-6-3" name="__codelineno-6-3"></a><span class="w">    </span><span class="nt">busConfig</span><span class="p">:</span>
-</span><span id="__span-6-4"><a href="#__codelineno-6-4" id="__codelineno-6-4" name="__codelineno-6-4"></a><span class="w">      </span><span class="nt">multicastExclusions</span><span class="p">:</span>
-</span><span id="__span-6-5"><a href="#__codelineno-6-5" id="__codelineno-6-5" name="__codelineno-6-5"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.0.0</span>
-</span><span id="__span-6-6"><a href="#__codelineno-6-6" id="__codelineno-6-6" name="__codelineno-6-6"></a><span class="w">          </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.99.255</span>
-</span><span id="__span-6-7"><a href="#__codelineno-6-7" id="__codelineno-6-7" name="__codelineno-6-7"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.200.0</span>
-</span><span id="__span-6-8"><a href="#__codelineno-6-8" id="__codelineno-6-8" name="__codelineno-6-8"></a><span class="w">          </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.255.255</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a href="#__codelineno-7-1" id="__codelineno-7-1" name="__codelineno-7-1"></a><span class="nt">load</span><span class="p">:</span>
+</span><span id="__span-7-2"><a href="#__codelineno-7-2" id="__codelineno-7-2" name="__codelineno-7-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
+</span><span id="__span-7-3"><a href="#__codelineno-7-3" id="__codelineno-7-3" name="__codelineno-7-3"></a><span class="w">    </span><span class="nt">busConfig</span><span class="p">:</span>
+</span><span id="__span-7-4"><a href="#__codelineno-7-4" id="__codelineno-7-4" name="__codelineno-7-4"></a><span class="w">      </span><span class="nt">multicastExclusions</span><span class="p">:</span>
+</span><span id="__span-7-5"><a href="#__codelineno-7-5" id="__codelineno-7-5" name="__codelineno-7-5"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.0.0</span>
+</span><span id="__span-7-6"><a href="#__codelineno-7-6" id="__codelineno-7-6" name="__codelineno-7-6"></a><span class="w">          </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.99.255</span>
+</span><span id="__span-7-7"><a href="#__codelineno-7-7" id="__codelineno-7-7" name="__codelineno-7-7"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.200.0</span>
+</span><span id="__span-7-8"><a href="#__codelineno-7-8" id="__codelineno-7-8" name="__codelineno-7-8"></a><span class="w">          </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">239.192.255.255</span>
 </span></code></pre></div>
 <h3 id="excluding-ports">Excluding ports<a class="headerlink" href="#excluding-ports" title="Permanent link">¶</a></h3>
 <p><code>portExclusions</code> lists inclusive port ranges this process must not use. Sen also asks the operating
 system which ports it has reserved and avoids those as well; where it cannot ask -- a container
 without <code>/proc/sys/net/ipv4/ip_local_port_range</code>, or Windows without WMI -- it logs a warning and
 continues with only the ranges configured here.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a href="#__codelineno-7-1" id="__codelineno-7-1" name="__codelineno-7-1"></a><span class="nt">load</span><span class="p">:</span>
-</span><span id="__span-7-2"><a href="#__codelineno-7-2" id="__codelineno-7-2" name="__codelineno-7-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
-</span><span id="__span-7-3"><a href="#__codelineno-7-3" id="__codelineno-7-3" name="__codelineno-7-3"></a><span class="w">    </span><span class="nt">portExclusions</span><span class="p">:</span>
-</span><span id="__span-7-4"><a href="#__codelineno-7-4" id="__codelineno-7-4" name="__codelineno-7-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
-</span><span id="__span-7-5"><a href="#__codelineno-7-5" id="__codelineno-7-5" name="__codelineno-7-5"></a><span class="w">        </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a href="#__codelineno-8-1" id="__codelineno-8-1" name="__codelineno-8-1"></a><span class="nt">load</span><span class="p">:</span>
+</span><span id="__span-8-2"><a href="#__codelineno-8-2" id="__codelineno-8-2" name="__codelineno-8-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
+</span><span id="__span-8-3"><a href="#__codelineno-8-3" id="__codelineno-8-3" name="__codelineno-8-3"></a><span class="w">    </span><span class="nt">portExclusions</span><span class="p">:</span>
+</span><span id="__span-8-4"><a href="#__codelineno-8-4" id="__codelineno-8-4" name="__codelineno-8-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+</span><span id="__span-8-5"><a href="#__codelineno-8-5" id="__codelineno-8-5" name="__codelineno-8-5"></a><span class="w">        </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span>
 </span></code></pre></div>
 <h3 id="disabling-multicast-for-bus-traffic">Disabling multicast for bus traffic<a class="headerlink" href="#disabling-multicast-for-bus-traffic" title="Permanent link">¶</a></h3>
 <p>You can force Sen to use <abbr title="Transmission Control Protocol">TCP</abbr>. The <code>busConfig.multicastDisabled</code> configuration parameter can be used
@@ -2182,34 +2201,34 @@ section) and enable the <strong><abbr title="Transmission Control Protocol">TCP<
 <p>The <abbr title="Transmission Control Protocol">TCP</abbr> discovery hub is a process that Sen applications connect to in order to discover each other.
 You only need one.</p>
 <p>Tell the ether component to run one, and give it a port.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a href="#__codelineno-8-1" id="__codelineno-8-1" name="__codelineno-8-1"></a><span class="nt">load</span><span class="p">:</span>
-</span><span id="__span-8-2"><a href="#__codelineno-8-2" id="__codelineno-8-2" name="__codelineno-8-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
-</span><span id="__span-8-3"><a href="#__codelineno-8-3" id="__codelineno-8-3" name="__codelineno-8-3"></a><span class="w">    </span><span class="nt">runDiscoveryHub</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">     </span><span class="c1"># if you set this, we will run a discovery hub at this port</span>
-</span></code></pre></div>
-<p>If you want to fully disable multicast you would need something like this:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-9-1"><a href="#__codelineno-9-1" id="__codelineno-9-1" name="__codelineno-9-1"></a><span class="nt">load</span><span class="p">:</span>
 </span><span id="__span-9-2"><a href="#__codelineno-9-2" id="__codelineno-9-2" name="__codelineno-9-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
-</span><span id="__span-9-3"><a href="#__codelineno-9-3" id="__codelineno-9-3" name="__codelineno-9-3"></a><span class="w">    </span><span class="nt">busConfig</span><span class="p">:</span>
-</span><span id="__span-9-4"><a href="#__codelineno-9-4" id="__codelineno-9-4" name="__codelineno-9-4"></a><span class="w">      </span><span class="nt">multicastDisabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">  </span><span class="c1"># no multicast bus traffic</span>
-</span><span id="__span-9-5"><a href="#__codelineno-9-5" id="__codelineno-9-5" name="__codelineno-9-5"></a><span class="w">    </span><span class="nt">runDiscoveryHub</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">     </span><span class="c1"># if you set this, we will run a discovery hub at this port</span>
-</span><span id="__span-9-6"><a href="#__codelineno-9-6" id="__codelineno-9-6" name="__codelineno-9-6"></a><span class="w">    </span><span class="nt">discovery</span><span class="p">:</span>
-</span><span id="__span-9-7"><a href="#__codelineno-9-7" id="__codelineno-9-7" name="__codelineno-9-7"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TcpDiscovery</span>
-</span><span id="__span-9-8"><a href="#__codelineno-9-8" id="__codelineno-9-8" name="__codelineno-9-8"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
-</span><span id="__span-9-9"><a href="#__codelineno-9-9" id="__codelineno-9-9" name="__codelineno-9-9"></a><span class="w">        </span><span class="nt">hubAddress</span><span class="p">:</span>
-</span><span id="__span-9-10"><a href="#__codelineno-9-10" id="__codelineno-9-10" name="__codelineno-9-10"></a><span class="w">          </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">localhost</span>
-</span><span id="__span-9-11"><a href="#__codelineno-9-11" id="__codelineno-9-11" name="__codelineno-9-11"></a><span class="w">          </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">           </span><span class="c1"># has to match with the port where the hub will be running</span>
+</span><span id="__span-9-3"><a href="#__codelineno-9-3" id="__codelineno-9-3" name="__codelineno-9-3"></a><span class="w">    </span><span class="nt">runDiscoveryHub</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">     </span><span class="c1"># if you set this, we will run a discovery hub at this port</span>
 </span></code></pre></div>
-<p>Point the discovery configuration at it:</p>
+<p>If you want to fully disable multicast you would need something like this:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-10-1"><a href="#__codelineno-10-1" id="__codelineno-10-1" name="__codelineno-10-1"></a><span class="nt">load</span><span class="p">:</span>
 </span><span id="__span-10-2"><a href="#__codelineno-10-2" id="__codelineno-10-2" name="__codelineno-10-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
 </span><span id="__span-10-3"><a href="#__codelineno-10-3" id="__codelineno-10-3" name="__codelineno-10-3"></a><span class="w">    </span><span class="nt">busConfig</span><span class="p">:</span>
 </span><span id="__span-10-4"><a href="#__codelineno-10-4" id="__codelineno-10-4" name="__codelineno-10-4"></a><span class="w">      </span><span class="nt">multicastDisabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">  </span><span class="c1"># no multicast bus traffic</span>
-</span><span id="__span-10-5"><a href="#__codelineno-10-5" id="__codelineno-10-5" name="__codelineno-10-5"></a><span class="w">    </span><span class="nt">discovery</span><span class="p">:</span>
-</span><span id="__span-10-6"><a href="#__codelineno-10-6" id="__codelineno-10-6" name="__codelineno-10-6"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TcpDiscovery</span>
-</span><span id="__span-10-7"><a href="#__codelineno-10-7" id="__codelineno-10-7" name="__codelineno-10-7"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
-</span><span id="__span-10-8"><a href="#__codelineno-10-8" id="__codelineno-10-8" name="__codelineno-10-8"></a><span class="w">        </span><span class="nt">hubAddress</span><span class="p">:</span>
-</span><span id="__span-10-9"><a href="#__codelineno-10-9" id="__codelineno-10-9" name="__codelineno-10-9"></a><span class="w">          </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">theComputer</span><span class="w">  </span><span class="c1"># this can also be an IPv4 address</span>
-</span><span id="__span-10-10"><a href="#__codelineno-10-10" id="__codelineno-10-10" name="__codelineno-10-10"></a><span class="w">          </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">        </span><span class="c1"># has to match with the port where the hub will be running</span>
+</span><span id="__span-10-5"><a href="#__codelineno-10-5" id="__codelineno-10-5" name="__codelineno-10-5"></a><span class="w">    </span><span class="nt">runDiscoveryHub</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">     </span><span class="c1"># if you set this, we will run a discovery hub at this port</span>
+</span><span id="__span-10-6"><a href="#__codelineno-10-6" id="__codelineno-10-6" name="__codelineno-10-6"></a><span class="w">    </span><span class="nt">discovery</span><span class="p">:</span>
+</span><span id="__span-10-7"><a href="#__codelineno-10-7" id="__codelineno-10-7" name="__codelineno-10-7"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TcpDiscovery</span>
+</span><span id="__span-10-8"><a href="#__codelineno-10-8" id="__codelineno-10-8" name="__codelineno-10-8"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-10-9"><a href="#__codelineno-10-9" id="__codelineno-10-9" name="__codelineno-10-9"></a><span class="w">        </span><span class="nt">hubAddress</span><span class="p">:</span>
+</span><span id="__span-10-10"><a href="#__codelineno-10-10" id="__codelineno-10-10" name="__codelineno-10-10"></a><span class="w">          </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">localhost</span>
+</span><span id="__span-10-11"><a href="#__codelineno-10-11" id="__codelineno-10-11" name="__codelineno-10-11"></a><span class="w">          </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">           </span><span class="c1"># has to match with the port where the hub will be running</span>
+</span></code></pre></div>
+<p>Point the discovery configuration at it:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a href="#__codelineno-11-1" id="__codelineno-11-1" name="__codelineno-11-1"></a><span class="nt">load</span><span class="p">:</span>
+</span><span id="__span-11-2"><a href="#__codelineno-11-2" id="__codelineno-11-2" name="__codelineno-11-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ether</span>
+</span><span id="__span-11-3"><a href="#__codelineno-11-3" id="__codelineno-11-3" name="__codelineno-11-3"></a><span class="w">    </span><span class="nt">busConfig</span><span class="p">:</span>
+</span><span id="__span-11-4"><a href="#__codelineno-11-4" id="__codelineno-11-4" name="__codelineno-11-4"></a><span class="w">      </span><span class="nt">multicastDisabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">  </span><span class="c1"># no multicast bus traffic</span>
+</span><span id="__span-11-5"><a href="#__codelineno-11-5" id="__codelineno-11-5" name="__codelineno-11-5"></a><span class="w">    </span><span class="nt">discovery</span><span class="p">:</span>
+</span><span id="__span-11-6"><a href="#__codelineno-11-6" id="__codelineno-11-6" name="__codelineno-11-6"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TcpDiscovery</span>
+</span><span id="__span-11-7"><a href="#__codelineno-11-7" id="__codelineno-11-7" name="__codelineno-11-7"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span>
+</span><span id="__span-11-8"><a href="#__codelineno-11-8" id="__codelineno-11-8" name="__codelineno-11-8"></a><span class="w">        </span><span class="nt">hubAddress</span><span class="p">:</span>
+</span><span id="__span-11-9"><a href="#__codelineno-11-9" id="__codelineno-11-9" name="__codelineno-11-9"></a><span class="w">          </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">theComputer</span><span class="w">  </span><span class="c1"># this can also be an IPv4 address</span>
+</span><span id="__span-11-10"><a href="#__codelineno-11-10" id="__codelineno-11-10" name="__codelineno-11-10"></a><span class="w">          </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64222</span><span class="w">        </span><span class="c1"># has to match with the port where the hub will be running</span>
 </span></code></pre></div>
 <h3 id="configuring-the-discovery-expiration-time">Configuring the discovery expiration time<a class="headerlink" href="#configuring-the-discovery-expiration-time" title="Permanent link">¶</a></h3>
 <p>Different ether instances find each other using a beamer that broadcasts beam messages periodically.
@@ -2237,25 +2256,25 @@ them to at least 8MB before pushing large amounts of <abbr title="User Datagram 
 starting point rather than a ceiling, and can go higher.</p>
 <h3 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">¶</a></h3>
 <p>Check the current <abbr title="User Datagram Protocol">UDP</abbr>/IP receive buffer limit &amp; default by typing the following commands:</p>
-<div class="language-shell highlight"><pre><span></span><code><span id="__span-11-1"><a href="#__codelineno-11-1" id="__codelineno-11-1" name="__codelineno-11-1"></a>sysctl<span class="w"> </span>net.core.rmem_max
-</span><span id="__span-11-2"><a href="#__codelineno-11-2" id="__codelineno-11-2" name="__codelineno-11-2"></a>sysctl<span class="w"> </span>net.core.rmem_default
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-12-1"><a href="#__codelineno-12-1" id="__codelineno-12-1" name="__codelineno-12-1"></a>sysctl<span class="w"> </span>net.core.rmem_max
+</span><span id="__span-12-2"><a href="#__codelineno-12-2" id="__codelineno-12-2" name="__codelineno-12-2"></a>sysctl<span class="w"> </span>net.core.rmem_default
 </span></code></pre></div>
 <p>If the values are less than 8388608 bytes you should add the following lines to the /etc/sysctl.conf
 file:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a href="#__codelineno-12-1" id="__codelineno-12-1" name="__codelineno-12-1"></a>net.core.rmem_max=8388608
-</span><span id="__span-12-2"><a href="#__codelineno-12-2" id="__codelineno-12-2" name="__codelineno-12-2"></a>net.core.rmem_default=8388608
+<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a href="#__codelineno-13-1" id="__codelineno-13-1" name="__codelineno-13-1"></a>net.core.rmem_max=8388608
+</span><span id="__span-13-2"><a href="#__codelineno-13-2" id="__codelineno-13-2" name="__codelineno-13-2"></a>net.core.rmem_default=8388608
 </span></code></pre></div>
 <p>Changes to /etc/sysctl.conf do not take effect until reboot. To update the values immediately, type
 the following commands as root:</p>
-<div class="language-shell highlight"><pre><span></span><code><span id="__span-13-1"><a href="#__codelineno-13-1" id="__codelineno-13-1" name="__codelineno-13-1"></a>sysctl<span class="w"> </span>-w<span class="w"> </span>net.core.rmem_max<span class="o">=</span><span class="m">8388608</span>
-</span><span id="__span-13-2"><a href="#__codelineno-13-2" id="__codelineno-13-2" name="__codelineno-13-2"></a>sysctl<span class="w"> </span>-w<span class="w"> </span>net.core.rmem_default<span class="o">=</span><span class="m">8388608</span>
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-14-1"><a href="#__codelineno-14-1" id="__codelineno-14-1" name="__codelineno-14-1"></a>sysctl<span class="w"> </span>-w<span class="w"> </span>net.core.rmem_max<span class="o">=</span><span class="m">8388608</span>
+</span><span id="__span-14-2"><a href="#__codelineno-14-2" id="__codelineno-14-2" name="__codelineno-14-2"></a>sysctl<span class="w"> </span>-w<span class="w"> </span>net.core.rmem_default<span class="o">=</span><span class="m">8388608</span>
 </span></code></pre></div>
 <aside class="md-source-file">
 <span class="md-source-file__fact">
 <span class="md-icon" title="Last update">
 <svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
 </span>
-<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 29, 2026 10:03:17 UTC">September 29, 2026</span>
+<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 3, 2026 15:58:22 UTC">December 3, 2026</span>
 </span>
 </aside>
 </article>
