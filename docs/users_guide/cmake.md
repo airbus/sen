@@ -232,9 +232,9 @@ For example,
 ```cmake
 sen_generate_cpp(
     TARGET
-        terminal_lib
+        my_lib
     STL_FILES
-        stl/remote_shell.stl
+        stl/my_types.stl
 )
 ```
 

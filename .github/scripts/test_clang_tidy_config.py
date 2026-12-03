@@ -62,7 +62,7 @@ def test_a_clean_config_reports_nothing():
 # Paths as clang-tidy sees them: ours under the checkout, dependencies under conan's cache.
 OURS = (
     "/ws/libs/core/include/sen/core/base/hash32.h",
-    "/ws/components/shell/include/shell.h",
+    "/ws/components/term/src/app.h",
     "/ws/apps/cli_sen/main.h",
     "/ws/test/support/helper.h",
 )

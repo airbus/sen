@@ -145,7 +145,7 @@ void configureFileToArray(CLI::App& app)
   configure(app.add_subcommand("fileToArray", "Alias for 'file-to-array'")->group(""));
 }
 
-void configureShortcut(CLI::App& app, const char* preset, int argc, char* argv[])
+CLI::App* configureShortcut(CLI::App& app, const char* preset, int argc, char* argv[])
 {
   std::string description;
   description.append("Shortcut to run the sen ");
@@ -176,42 +176,18 @@ void configureShortcut(CLI::App& app, const char* preset, int argc, char* argv[]
       runChildProcess(
         bin.string().c_str(), static_cast<int>(ourArgv.size()), const_cast<char**>(ourArgv.data()));  // NOLINT
     });
+
+  return cmd;
 }
 
 void configureShortcuts(CLI::App& app, int argc, char* argv[])
 {
   configureShortcut(app, "term", argc, argv);
-  configureShortcut(app, "shell", argc, argv);
+  // Hidden alias; kept for backward compatibility with the removed shell component.
+  configureShortcut(app, "shell", argc, argv)->group("");
   configureShortcut(app, "explorer", argc, argv);
   configureShortcut(app, "web-explorer", argc, argv);
   configureShortcut(app, "replay", argc, argv);
-
-  // remote shell
-  {
-    std::string description = "Shortcut to connect to a remote sen shell";
-
-    auto cmd = app.add_subcommand("rshell", description);
-    cmd->allow_extras();
-    cmd->set_help_flag();
-
-    std::vector<const char*> ourArgv;
-    ourArgv.reserve(argc + 2U);
-    ourArgv.push_back(argv[0]);  // NOLINT
-    ourArgv.push_back("rshell");
-
-    // add the remaining arguments
-    for (int i = 2; i < argc; ++i)
-    {
-      ourArgv.push_back(argv[i]);  // NOLINT
-    }
-
-    cmd->callback(
-      [=]()
-      {
-        runChildProcess(
-          "cli_remote_shell", static_cast<int>(ourArgv.size()), const_cast<char**>(ourArgv.data()));  // NOLINT
-      });
-  }
 }
 
 int runApp(int argc, char* argv[])

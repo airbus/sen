@@ -22,7 +22,7 @@ COMPONENTS = tuple(sorted(p.parent.name for p in (Path(__file__).parent / "compo
 
 # Components enabled by `mode=basic`. `mode=full` enables every COMPONENT;
 # `mode=barebones` enables none.
-_BASIC_COMPONENTS = frozenset({"shell", "term", "ether"})
+_BASIC_COMPONENTS = frozenset({"term", "ether"})
 
 
 class SenConan(ConanFile):
@@ -49,7 +49,7 @@ class SenConan(ConanFile):
     # Conan-level component selection is `mode` only - per-component would explode
     # package_id. CMake-level `-DSEN_BUILD_<COMP>=OFF` is the per-component override.
     options = {
-        "mode": ["barebones", "basic", "full"],  # barebones: no components, basic: shell + ether
+        "mode": ["barebones", "basic", "full"],  # barebones: no components, basic: term + ether
         "with_examples": [True, False],
         "with_tests": [True, False],
         "with_clang_tidy": [True, False],

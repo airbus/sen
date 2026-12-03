@@ -130,7 +130,7 @@ them to have precisely timed updates. The default values are the following:
   does not require high precision wake-up times, so the default sleep policy for it is
   `SystemSleep`.
 - **Loaded components** (ether, explorer, influx, jsonrpc, logmaster, py, recorder, replayer, rest,
-  shell, tracy, webexplorer): None of them requires a high precision for its updates, therefore
+  term, tracy, webexplorer): None of them requires a high precision for its updates, therefore
   their default sleep policy is `SystemSleep`.
 - **Built Components**: Components build by Sen on behalf of users default to the `PrecisionSleep`
   policy.

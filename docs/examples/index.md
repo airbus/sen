@@ -22,7 +22,7 @@ directory names rather than a sequence, so there are gaps where an example was r
 | #   | Example                                                      | What you learn                                             |
 | --- | ------------------------------------------------------------ | ---------------------------------------------------------- |
 | 0   | [Counter](../snippets/examples/config/0_counter/readme.md)         | The introductory package built in Getting Started          |
-| 1   | [Calculators](../snippets/examples/config/1_calculators/readme.md) | Basic package, multiple implementations, shell interaction |
+| 1   | [Calculators](../snippets/examples/config/1_calculators/readme.md) | Basic package, multiple implementations, term interaction |
 | 2   | [Inheritance](../snippets/examples/config/2_inheritance/readme.md) | STL inheritance, template injection                        |
 | 3   | [Aircraft](../snippets/examples/config/3_aircraft/readme.md)       | HLA FOMs, `update()` loop, virtual time                    |
 | 4   | [School](../snippets/examples/config/4_school/readme.md)           | Object discovery, events, multi-component                  |

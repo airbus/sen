@@ -28,7 +28,7 @@ It is one of the ways to talk to a running Sen process from the outside:
 
 | Surface | Transport | Best for |
 |---|---|---|
-| `shell` | TCP, text protocol | Quick interactive poking from a terminal |
+| `term` | Interactive TUI (in-process or over `ether`) | Quick interactive poking from a terminal |
 | `jsonrpc` | WebSocket + JSON-RPC 2.0 | Long-lived programmatic sessions, streaming notifications |
 
 The wire grammar is defined by the component's STL

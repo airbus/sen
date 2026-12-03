@@ -47,7 +47,7 @@ It is, however, the LLM-facing piece of the same external-access story as `jsonr
 
 | Surface | Transport | Best for |
 |---|---|---|
-| `shell` | Local TCP, text protocol | Quick interactive poking from a terminal |
+| `term` | Interactive TUI (in-process or over `ether`) | Quick interactive poking from a terminal |
 | `jsonrpc` | WebSocket + JSON-RPC 2.0 | Long-lived programmatic sessions, streaming notifications |
 | `mcp_gateway` (this app) | MCP over stdio, fronts `jsonrpc` | Letting an LLM agent observe and drive Sen |
 
@@ -242,10 +242,8 @@ no-recording when it should still drive the kernel but never run Python.
 Read-only withdraws `invokeMethod` outright rather than allowing methods marked `constant`,
 because that attribute does not carry the meaning the decision needs. `constant` promises a
 method does not modify its own object; it promises nothing about what else the method does.
-Sen's own shell declares `fn shutdown() [const]`, correctly, since it touches no member of the
-Shell object, and calling it stops the kernel. An agent in read-only mode keeps the
-reads it needs: `getTypes`, `getType`, `listObjects`, `getProperty` and `getObjectsState` are
-tools in their own right and are unaffected.
+An agent in read-only mode keeps the reads it needs: `getTypes`, `getType`, `listObjects`,
+`getProperty` and `getObjectsState` are tools in their own right and are unaffected.
 
 ### Running in a container
 

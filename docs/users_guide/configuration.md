@@ -252,7 +252,7 @@ top-level configuration file rather than to the file doing the including.
 
 ```yaml title="my_setup.yaml"
 include:
-  - shell.yaml
+  - term.yaml
   - ether.yaml
 
 build:

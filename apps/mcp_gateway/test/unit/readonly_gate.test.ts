@@ -46,8 +46,8 @@ describe("read-only mode and the recording tools", () => {
 });
 
 describe("read-only mode and invokeMethod", () => {
-  // `constant` says a method does not modify its own object, not that calling it is harmless:
-  // Sen's shell declares `fn shutdown() [const]` and it stops the kernel. So the tool is
+  // `constant` says a method does not modify its own object, not that calling it is harmless
+  // (a `[const]` method can still have some effects). So the tool is
   // withdrawn rather than filtered per method, and this pins that it really leaves the surface.
   it("withdraws invokeMethod when writes are refused", () => {
     const allowed = makeKernelTools(makeContext(false).ctx).map((tool) => tool.name);

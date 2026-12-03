@@ -142,7 +142,6 @@ add_subdirectory(libs/util)
 add_subdirectory(libs/gen)
 
 # components
-add_subdirectory(components/shell)
 add_subdirectory(components/term)
 add_subdirectory(components/ether)
 add_subdirectory(components/recorder)
@@ -169,7 +168,6 @@ add_subdirectory(apps/cli_run)
 add_subdirectory(apps/cli_gen)
 add_subdirectory(apps/cli_archive)
 add_subdirectory(apps/cli_package)
-add_subdirectory(apps/cli_remote_shell)
 add_subdirectory(apps/mcp_gateway)
 
 # examples

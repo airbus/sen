@@ -15,7 +15,7 @@ file(
 
 # Walk yaml_path's top-level `load:` block and (recursively) the files referenced by its
 # `include:` block, collecting each `- name: <X>` at the load list's outer indent. Names
-# at deeper indents (e.g. shell.query items) are skipped. Cycle-safe via visited set.
+# at deeper indents (e.g. term.query items) are skipped. Cycle-safe via visited set.
 function(
   _sen_collect_load_components
   yaml_path

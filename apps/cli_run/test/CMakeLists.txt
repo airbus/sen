@@ -38,7 +38,11 @@ add_sen_smoke_test(
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} REQ_DEPS cli_run
 )
 set_tests_properties(
-  cli_run_help_lists_the_footprint_options PROPERTIES PASS_REGULAR_EXPRESSION "--print-network-footprint"
+  cli_run_help_lists_the_footprint_options
+  PROPERTIES PASS_REGULAR_EXPRESSION
+             "--print-network-footprint"
+             FAIL_REGULAR_EXPRESSION
+             "shell"
 )
 
 add_sen_smoke_test(
@@ -51,7 +55,7 @@ set_tests_properties(
   # CLI11 checks IsMember on --preset, so makeBootloader's own "invalid preset" throw is unreachable
   # from the command line. What a user sees is this, which names the presets that do exist.
   cli_run_refuses_a_preset_it_does_not_have
-  PROPERTIES PASS_REGULAR_EXPRESSION "not in [{]shell,term,replay,explorer,web-explorer[}]"
+  PROPERTIES PASS_REGULAR_EXPRESSION "not in [{]term,replay,explorer,web-explorer[}]"
 )
 
 add_sen_smoke_test(
@@ -138,6 +142,7 @@ set_tests_properties(
 # Each preset is a configuration compiled into the binary, and nothing read any of them back. A
 # preset that stopped parsing would ship broken and be found by a user. Printing the footprint
 # loads the configuration and starts nothing, so this holds for the ones that want a terminal too.
+# shell is kept for retro-compatibility as an alias.
 foreach(
   _preset
   shell

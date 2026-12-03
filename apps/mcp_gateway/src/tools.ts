@@ -145,8 +145,7 @@ function requireObject(handle: InterestHandle, interestName: string, objectName:
 }
 
 // invokeMethod is withdrawn in read-only mode, not filtered by method: `[const]` promises a
-// method does not modify its own object, not that it has no effect. The shell's
-// `fn shutdown() [const]` stops the kernel.
+// method does not modify its own object, not that calling it has no effects.
 export function makeKernelTools(ctx: GatewayContext): Tool[] {
   const tools: Tool[] = [
   {

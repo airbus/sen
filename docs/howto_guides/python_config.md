@@ -125,8 +125,8 @@ myObject = {
     'prop2': asdict(data2),
 }
 
-shell = {
-    'name': 'shell',
+term = {
+    'name': 'term',
     'group': 2
 }
 
@@ -144,7 +144,7 @@ myComponent = {
 }
 
 with open('config.yaml', 'w') as out:
-    yaml.safe_dump({'load': [shell, ether], 'build': [myComponent]}, out, sort_keys=False)
+    yaml.safe_dump({'load': [term, ether], 'build': [myComponent]}, out, sort_keys=False)
 ```
 
 Running that script writes the configuration Sen consumes:

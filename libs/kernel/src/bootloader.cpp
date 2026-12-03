@@ -297,6 +297,52 @@ void combineRepeatedElements(c4::yml::NodeRef node, c4::yml::Tree* tree, std::st
   }
 }
 
+/// Rewrites legacy `shell` component entries in `load:` to `term`, mapping compatible options.
+void rewriteLegacyShellInYaml(c4::yml::NodeRef root)
+{
+  if (!root.valid() || !root.is_map())
+  {
+    return;
+  }
+
+  auto loadNode = root.find_child("load");
+  if (!loadNode.valid() || !loadNode.is_seq())
+  {
+    return;
+  }
+
+  for (auto elem: loadNode)
+  {
+    if (!elem.valid() || !elem.is_map() || !elem.has_child("name"))
+    {
+      continue;
+    }
+
+    auto nameNode = elem["name"];
+    if (!nameNode.is_keyval() || nameNode.val() != "shell")
+    {
+      continue;
+    }
+
+    nameNode.set_val("term");
+
+    if (elem.has_child("timeStyle"))
+    {
+      if (auto timeStyleNode = elem["timeStyle"]; timeStyleNode.is_keyval())
+      {
+        if (timeStyleNode.val() == "timestampUTC")
+        {
+          timeStyleNode.set_val("utc");
+        }
+        else if (timeStyleNode.val() == "timestampLocal")
+        {
+          timeStyleNode.set_val("local");
+        }
+      }
+    }
+  }
+}
+
 [[nodiscard]] c4::yml::Tree loadYamlFromString(const std::string& content, const std::filesystem::path& path)
 {
   const std::string expandedContent = impl::replaceEnvPattern(content);
@@ -333,6 +379,15 @@ void combineRepeatedElements(c4::yml::NodeRef node, c4::yml::Tree* tree, std::st
   if (hasIncludes)
   {
     root.rootref().remove_child("include");
+  }
+
+  // resolve anchors and aliases on configuration file before rewriting or combining entries
+  root.resolve();
+
+  rewriteLegacyShellInYaml(root.rootref());
+
+  if (hasIncludes)
+  {
     combineRepeatedElements(root.rootref(), &root, "name");
   }
 
@@ -395,9 +450,6 @@ VarMap getConfigAsVarFromYaml(const std::filesystem::path& path, bool printFinal
 VarMap getConfigAsVarFromYaml(const std::string& content, const std::filesystem::path& path, bool printFinalConfig)
 {
   auto root = loadYamlFromString(content, path);
-
-  // resolve anchors and aliases on configuration file
-  root.resolve();
 
   if (printFinalConfig)
   {

@@ -91,8 +91,7 @@ an acronym nor an abbreviation, but a noun.
   access.
 - [*Python interpreter*](components/py.md) that can be instantiated. You can script your components
   and tests.
-- [*Shell*](components/shell.md) for CLI interaction, with auto-completion, introspection, and
-  remote connectivity.
+- [*Term*](components/term.md) for terminal interaction, with auto-completion, introspection, and guided argument entry.
 - [*Grafana visualization*](components/influx.md) via the InfluxDB component.
 - [*Explorer GUI*](components/explorer.md) to inspect and interact with your system (objects,
   events, sessions, plots).
