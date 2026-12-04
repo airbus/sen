@@ -6,6 +6,7 @@
 # ======================================================================================================================
 """Module to define how to setup conan packages for Sen."""
 
+import json
 from os import getenv
 from os.path import exists, join
 from pathlib import Path
@@ -14,7 +15,8 @@ from conan import ConanFile
 from conan.errors import ConanInvalidConfiguration
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
 from conan.tools.env import VirtualRunEnv
-from conan.tools.files import copy
+from conan.tools.files import copy, save
+from conan.tools.sbom import cyclonedx_1_6
 from conan.tools.scm.git import Git
 from conan.tools.system.package_manager import Apt, Dnf, Yum, Zypper
 
@@ -127,7 +129,10 @@ class SenConan(ConanFile):
         self.requires("nlohmann_json/3.11.3", visible=False)
         self.requires("pugixml/1.14", visible=False)
         self.requires("rapidyaml/0.5.0", visible=False)
-        self.requires("cpptrace/1.0.4", visible=False)
+        # libdwarf is LGPL-2.1-only: shared keeps it replaceable, which is what section 6 asks.
+        # Windows reads symbols through dbghelp and links none of it.
+        shared_libdwarf = None if self.settings.os == "Windows" else {"libdwarf/*:shared": True}
+        self.requires("cpptrace/1.0.4", options=shared_libdwarf, visible=False)
 
         # Crashpad writes the minidump out of process. Sentry's fork is the maintained packaging.
         # Sen never uploads a report, so the handler's TLS support is off -- that option exists only
@@ -179,10 +184,6 @@ class SenConan(ConanFile):
             # so a consumer never compiles against it. Exchanging Sen objects with a consumer's own
             # extension would change that, and the type casters for it are not installed.
             self.requires("pybind11/2.13.6", visible=False)
-
-        # rest-only
-        if self._is_component_enabled("rest"):
-            self.requires("llhttp/9.1.3", visible=False)
 
         # tracy-only
         if self._is_component_enabled("tracy"):
@@ -338,6 +339,8 @@ class SenConan(ConanFile):
         # Runtime Conan dep licenses, grouped under the docs page section header. Skip
         # tool/test requires -- they never ship.
         tps_lic_path = join(self.build_folder, "foss_licenses", "C++ (Conan)")
+        linkage = {}
+        origins = {}
         for require, dep in self.dependencies.items():
             if require.build or require.test:
                 continue
@@ -346,6 +349,40 @@ class SenConan(ConanFile):
                 continue
             target_path = join(tps_lic_path, dep.ref.name)
             copy(self, "licenses/*", dep.package_folder, target_path, keep_path=False)
+
+            # A second copy, keeping the layout. The flattened one above cannot tell a licence
+            # that governs the package from a REUSE pool under `licenses/LICENSES`, and the SBOM
+            # check reads that difference to decide which components need a licence ruling.
+            copy(
+                self,
+                "licenses/*",
+                dep.package_folder,
+                join(self.build_folder, "sbom", "licences", dep.ref.name),
+                keep_path=True,
+            )
+
+            # The generator's document carries no package type, and a copyleft obligation turns on
+            # whether the code is part of our binaries. The release job states it.
+            linkage[dep.ref.name] = str(dep.package_type)
+
+            # Which files this dependency installs, so the release document takes a shipped
+            # file's licence from the component it came from. Recorded, not matched by name: the
+            # recipe is `libdwarf` where the file is `libdwarf.so.2` or `dwarf.dll`.
+            shipped = set()
+            for directory in ("bin", "lib"):
+                root = Path(dep.package_folder) / directory
+                if root.is_dir():
+                    shipped.update(entry.name for entry in root.rglob("*") if not entry.is_dir())
+            origins[dep.ref.name] = {"version": str(dep.ref.version), "files": sorted(shipped)}
+
+        # The graph is resolved here and the document needs no build, so it costs nothing. This is
+        # the raw form: the release job resolves the licence expressions and adds the hashes.
+        raw_sbom = join(self.build_folder, "sbom", "raw.cdx.json")
+        save(self, raw_sbom, json.dumps(cyclonedx_1_6(self), indent=2, sort_keys=True))
+        linkage_file = join(self.build_folder, "sbom", "linkage.json")
+        save(self, linkage_file, json.dumps(linkage, indent=2, sort_keys=True))
+        origins_file = join(self.build_folder, "sbom", "origins.json")
+        save(self, origins_file, json.dumps(origins, indent=2, sort_keys=True))
 
         tc.generate()
 

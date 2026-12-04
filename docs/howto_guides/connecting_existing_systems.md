@@ -237,7 +237,7 @@ shapes below instead, ordered by how far they sit from the kernel:
 |---|---|---|
 | **Native** | Hand-written bindings for one language and one domain | Exactly what you want; you maintain it, and it does not follow your model automatically |
 | **Introspection-based, in-process** | Runs inside a kernel and uses Sen's runtime type information, so it needs no per-type code. Sen's Python support works this way | Wide coverage for little code; runs inside a component, so it is bound by that component's cycle |
-| **External, over a protocol** | Any language with a client for one of Sen's protocol components (`jsonrpc`, `rest`, or another) | No C++ and no Sen build. It can still be generic over your model, since the protocol carries type information, and it can hold connections to several kernels at once. It is not a participant on the bus |
+| **External, over a protocol** | Any language with a client for one of Sen's protocol components (`jsonrpc`, or another) | No C++ and no Sen build. It can still be generic over your model, since the protocol carries type information, and it can hold connections to several kernels at once. It is not a participant on the bus |
 
 On the last row: `jsonrpc` is *a* protocol Sen speaks, not *the* way out. Nothing in
 the design privileges it. A protocol component is just a component, so if gRPC or

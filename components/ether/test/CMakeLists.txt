@@ -13,6 +13,7 @@ add_sen_unit_test_suite(
   network_footprint_test.cpp
   beam_framing_test.cpp
   port_binding_test.cpp
+  multicast_socket_test.cpp
   LINK_DEPS
   sen::core
   asio::asio
@@ -38,6 +39,11 @@ set_target_properties(
 # The accepted spellings are true/yes/a non-zero number against false/no/zero, so each test uses a
 # different spelling from its pair.
 set(_ether_config ${CMAKE_CURRENT_SOURCE_DIR}/config/ether.yaml)
+
+add_sen_run_smoke_test(
+  ether_multicast_ttl DESCRIPTION "Reads the multicast TTL from YAML."
+  CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/config/multicast_ttl.yaml
+)
 
 add_sen_run_smoke_test(
   ether_env_disables_bus_multicast DESCRIPTION
