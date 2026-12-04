@@ -86,7 +86,7 @@ public:
 
 public:
   Part(const std::string& name, bool onlyRealTime)
-    : object(std::make_shared<Stepper>(name, sen::VarMap {})), realTimeOnly(onlyRealTime)
+    : object(std::make_shared<Stepper>(name, sen::VarMap {})), realTimeOnly_(onlyRealTime)
   {
     onInit(
       [this](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
@@ -99,7 +99,7 @@ public:
 
   ~Part() override = default;
 
-  [[nodiscard]] bool isRealTimeOnly() const noexcept override { return realTimeOnly; }
+  [[nodiscard]] bool isRealTimeOnly() const noexcept override { return realTimeOnly_; }
 
   void addTo(sen::kernel::KernelConfig& config, const std::string& name, u32 group)
   {
@@ -111,10 +111,12 @@ public:
   }
 
 public:
-  std::shared_ptr<Stepper> object;
-  std::shared_ptr<sen::ObjectSource> source;
-  std::atomic<int> steps {0};
-  bool realTimeOnly;
+  std::shared_ptr<Stepper> object;            // NOLINT(misc-non-private-member-variables-in-classes)
+  std::shared_ptr<sen::ObjectSource> source;  // NOLINT(misc-non-private-member-variables-in-classes)
+  std::atomic<int> steps {0};                 // NOLINT(misc-non-private-member-variables-in-classes)
+
+private:
+  bool realTimeOnly_;
 };
 
 /// @test
