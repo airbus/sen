@@ -119,8 +119,11 @@ endif()
 
 # The build id ties a crash report to the binary that produced it. Set here because the linkers
 # emit one by default and a default can change. MSVC and Apple use identifiers of their own.
+# -z,noexecstack overrides GNU ld's fallback of marking PT_GNU_STACK as RWE whenever a static
+# dependency ships an assembly object without .note.GNU-stack; newer glibc versions refuse to
+# dlopen shared objects that request an executable stack.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  add_link_options(-Wl,--build-id=sha1)
+  add_link_options(-Wl,--build-id=sha1 -Wl,-z,noexecstack)
 endif()
 
 include(util/sen_internal_utils)
