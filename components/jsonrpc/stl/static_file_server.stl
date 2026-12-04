@@ -8,9 +8,9 @@ package sen.components.jsonrpc;
 // extension-based inference happens server-side).
 struct StaticFile
 {
-  path        : string,           // path within the bundle, e.g. "assets/main.js"
-  contentType : string,           // MIME type, e.g. "text/html"
-  contents : sen.kernel.Buffer  // raw file bytes
+  path        : string,            // path within the bundle, e.g. "assets/main.js"
+  contentType : string,            // MIME type, e.g. "text/html"
+  contents    : sen.kernel.Buffer  // raw file bytes
 }
 sequence<StaticFile> StaticFileList;
 
@@ -22,7 +22,7 @@ struct StaticBundle
 {
   urlPrefix     : string,         // URL prefix, e.g. "/explorer"; must start with "/"
   indexFileName : string,         // SPA fallback, e.g. "index.html"; must match a `path` in `files`
-  files : StaticFileList  // file set
+  files         : StaticFileList  // file set
 }
 
 // Summary record returned by `listRegisteredBundles`. Excludes the file bytes; just enough to
@@ -41,6 +41,9 @@ sequence<RegisteredBundleInfo> RegisteredBundleInfoList;
 // JsonRpcServer instances. The component publishes exactly one instance.
 class StaticFileServer
 {
+  // TCP port the server is bound to (0 when no server is attached).
+  var port : u16 [static];
+
   // Currently-registered bundles. Externally read-only; the component mutates this whenever a
   // bundle is registered or unregistered. Subscribe to receive notifications on every change.
   var registeredBundles : RegisteredBundleInfoList [confirmed];

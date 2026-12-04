@@ -496,8 +496,7 @@ all. The exemption is written narrowly on purpose: `ci(deps)` is not
 
 Exceptions are always written down where they apply: `.hadolint.yaml`
 (DL3008, see the image section), `.pymarkdown.yaml` (MD046, upstream
-crash), `.ruff.toml` per-file ignores (tutorial scripts),
-`.gitleaksignore` (documentation placeholders).
+crash), `.ruff.toml` per-file ignores (tutorial scripts).
 
 ## Maintenance
 

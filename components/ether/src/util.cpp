@@ -74,6 +74,20 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
   // we use any interface by default
   asio::ip::address_v4 interfaceAddress = asio::ip::address_v4::any();
 
+  {
+    asio::error_code error;
+    const auto ttl = config.multicastTtl.value_or(MulticastTtl {1});
+    std::ignore = socket.set_option(asio::ip::multicast::hops(static_cast<int>(ttl.get())), error);
+    if (error)
+    {
+      logger->error("could not set multicast TTL for socket to {}:{} : {}",
+                    multicastEndpoint.address().to_string(),
+                    multicastEndpoint.port(),
+                    error.message());
+      throw std::runtime_error(error.message());
+    }
+  }
+
   // receive messages from other processes in this host. This will create some unwanted
   // traffic from ourselves, but it's a trade-off to be able to communicate using this channel.
   //

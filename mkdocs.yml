@@ -171,8 +171,6 @@ plugins:
       exclude:
         - snippets/*
         - licenses/licensed_code_in_sen.md
-  - redoc-tag:
-      height: 100vh
 hooks:
   - docs/hooks.py
 
@@ -230,7 +228,6 @@ nav:
       - Replayer: components/replaying.md
       - Ether: components/ether.md
       - Log master: components/logmaster.md
-      - REST: components/rest.md
       - JSON-RPC: components/jsonrpc.md
       - JSON-RPC TypeScript client: components/jsonrpc_ts_client.md
       - MCP Gateway: components/mcp_gateway.md
@@ -277,8 +274,6 @@ nav:
       - Using Python: snippets/examples/config/10_python/readme.md
       - Request/response servers: snippets/examples/config/9_hla_servers/readme.md
       - JSON-RPC: snippets/examples/config/14_jsonrpc/readme.md
-      - JavaScript REST client: snippets/examples/apps/rest_web_client/readme.md
-      - Python REST client: snippets/examples/apps/rest_python_client/readme.md
       - HTML reference: examples/generated_reference.md
       - Typeset reference (PDF): examples/generated_document.md
       - UML generation: examples/generated_uml.md
