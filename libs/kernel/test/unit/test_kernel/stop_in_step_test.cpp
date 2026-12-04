@@ -19,6 +19,7 @@
 #include "sen/kernel/test_kernel.h"
 
 // generated code
+#include "stl/sen/kernel/basic_types.stl.h"
 #include "stl/sen/kernel/kernel_objects.stl.h"
 #include "test_kernel/stl/my_class.stl.h"
 
@@ -28,8 +29,8 @@
 // std
 #include <atomic>
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -84,8 +85,8 @@ public:
   SEN_NOCOPY_NOMOVE(Part)
 
 public:
-  Part(const std::string& name, bool realTimeOnly)
-    : object(std::make_shared<Stepper>(name, sen::VarMap {})), realTimeOnly_(realTimeOnly)
+  Part(const std::string& name, bool onlyRealTime)
+    : object(std::make_shared<Stepper>(name, sen::VarMap {})), realTimeOnly(onlyRealTime)
   {
     onInit(
       [this](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
@@ -98,7 +99,7 @@ public:
 
   ~Part() override = default;
 
-  [[nodiscard]] bool isRealTimeOnly() const noexcept override { return realTimeOnly_; }
+  [[nodiscard]] bool isRealTimeOnly() const noexcept override { return realTimeOnly; }
 
   void addTo(sen::kernel::KernelConfig& config, const std::string& name, u32 group)
   {
@@ -113,9 +114,7 @@ public:
   std::shared_ptr<Stepper> object;
   std::shared_ptr<sen::ObjectSource> source;
   std::atomic<int> steps {0};
-
-private:
-  bool realTimeOnly_;
+  bool realTimeOnly;
 };
 
 /// @test
@@ -234,15 +233,10 @@ TEST(AStopAskedInAStep, waitsForTheStepAndEndsIt)
   {
     // The threads cannot be joined, so this ends the binary here. The counters say which hang it is:
     // steps at stopStep with the stop asked is this test's, less means the run never got there.
-    std::fprintf(stderr,
-                 "the kernel did not stop within %llds of a stop asked inside a step"
-                 " (asker steps %d, slow steps %d, stop asked %d, flush sent %d)\n",
-                 static_cast<long long>(enough.count()),
-                 asker.steps.load(),
-                 slow.steps.load(),
-                 static_cast<int>(stopAsked.load()),
-                 static_cast<int>(flushSent.load()));
-    std::fflush(stderr);
+    std::cerr << "the kernel did not stop within " << enough.count() << "s of a stop asked inside a step"
+              << " (asker steps " << asker.steps.load() << ", slow steps " << slow.steps.load() << ", stop asked "
+              << static_cast<int>(stopAsked.load()) << ", flush sent " << static_cast<int>(flushSent.load()) << ")\n"
+              << std::flush;
     std::_Exit(EXIT_FAILURE);
   }
   runner.join();
