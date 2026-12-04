@@ -17,7 +17,14 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from check_package_archive import REQUIRED_DIRECTORIES, REQUIRED_FILES, check_archive, main
+from check_package_archive import (
+    LINUX_ONLY_LIBRARIES,
+    REQUIRED_DIRECTORIES,
+    REQUIRED_FILES,
+    REQUIRED_LIBRARIES,
+    check_archive,
+    main,
+)
 
 LINUX_NAME = "sen-0.6.0-x86_64-linux-gnu-12.4.0-release"
 WINDOWS_NAME = "sen-0.6.0-amd64-windows-msvc-19.44.35228.0-release"
@@ -29,6 +36,7 @@ LINUX_MEMBERS = (
     "lib/libcore.so.0.0.0",
     "lib/libshell.so",
     "lib/libspdlog.so.1.17",
+    "lib/libdwarf.so.2",
     "lib/cmake/sen/sen_targets.cmake",
     "lib/cmake/sen/sen-config-version.cmake",
     "lib/cmake/sen/util/sen_utils.cmake",
@@ -37,15 +45,17 @@ LINUX_MEMBERS = (
 )
 
 # Windows spells the same archive differently: an .exe, and DLLs -- which are runtime
-# artefacts, so they ship beside the executables rather than in the library directory.
+# artefacts, so they ship beside the executables rather than in the library directory. libdwarf
+# maps to nothing: Windows ships no copy.
 WINDOWS_SPELLINGS = {
     "bin/sen": "bin/sen.exe",
     "lib/libcore.so.0.0.0": "bin/core.dll",
     "lib/libshell.so": "bin/shell.dll",
     "lib/libspdlog.so.1.17": "bin/spdlog.dll",
+    "lib/libdwarf.so.2": None,
 }
 
-WINDOWS_MEMBERS = tuple(WINDOWS_SPELLINGS.get(member, member) for member in LINUX_MEMBERS)
+WINDOWS_MEMBERS = tuple(filter(None, (WINDOWS_SPELLINGS.get(member, member) for member in LINUX_MEMBERS)))
 
 # The shape cmake writes, with the kernel's exported defines. Written out rather than taken from the
 # checker's constant, for the reason in the module docstring.
@@ -102,6 +112,18 @@ def test_each_required_file_is_pinned(tmp_path, dropped):
     """Dropping any required file is reported, not just one of them."""
     members = [member for member in LINUX_MEMBERS if member != dropped]
     assert check_archive(write_archive(tmp_path, LINUX_NAME, members)) == [f"missing entry: {dropped}"]
+
+
+@pytest.mark.parametrize("dropped", REQUIRED_LIBRARIES + LINUX_ONLY_LIBRARIES)
+def test_each_required_library_is_pinned(tmp_path, dropped):
+    """Dropping any required shared library is reported, not just one of them.
+
+    Only entries under the loader's directories are removed, so dropping `core` does not also take
+    the header tree with it and report two problems where one is under test.
+    """
+    members = [m for m in LINUX_MEMBERS if not (m.startswith(("lib/", "bin/")) and dropped in m)]
+    problems = check_archive(write_archive(tmp_path, LINUX_NAME, members))
+    assert problems == [f"missing entry: {dropped} (shared library)"]
 
 
 @pytest.mark.parametrize("dropped", REQUIRED_DIRECTORIES)
@@ -178,6 +200,20 @@ def test_a_symlinked_executable_ships(tmp_path):
                 tar.add(export if member.endswith("sen_targets.cmake") else payload, f"{LINUX_NAME}/{member}")
 
     assert check_archive(archive) == []
+
+
+def test_only_linux_is_asked_for_libdwarf(tmp_path):
+    """Linux must carry libdwarf; the Windows archive is complete without it."""
+    members = [member for member in LINUX_MEMBERS if "dwarf" not in member]
+    assert check_archive(write_archive(tmp_path, LINUX_NAME, members)) == ["missing entry: dwarf (shared library)"]
+    archive = write_archive(tmp_path, WINDOWS_NAME, WINDOWS_MEMBERS, ".zip")
+    assert check_archive(archive) == []
+
+
+def test_a_windows_archive_must_not_ship_libdwarf(tmp_path):
+    """Windows links none of it, so the archive must not carry it."""
+    archive = write_archive(tmp_path, WINDOWS_NAME, WINDOWS_MEMBERS + ("bin/dwarf.dll",), ".zip")
+    assert check_archive(archive) == ["must not ship: bin/dwarf.dll"]
 
 
 def test_archive_without_shared_libraries_is_rejected(tmp_path):

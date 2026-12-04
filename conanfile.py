@@ -127,7 +127,10 @@ class SenConan(ConanFile):
         self.requires("nlohmann_json/3.11.3", visible=False)
         self.requires("pugixml/1.14", visible=False)
         self.requires("rapidyaml/0.5.0", visible=False)
-        self.requires("cpptrace/1.0.4", visible=False)
+        # libdwarf is LGPL-2.1-only: shared keeps it replaceable, which is what section 6 asks.
+        # Windows reads symbols through dbghelp and links none of it.
+        shared_libdwarf = None if self.settings.os == "Windows" else {"libdwarf/*:shared": True}
+        self.requires("cpptrace/1.0.4", options=shared_libdwarf, visible=False)
 
         # Crashpad writes the minidump out of process. Sentry's fork is the maintained packaging.
         # Sen never uploads a report, so the handler's TLS support is off -- that option exists only
