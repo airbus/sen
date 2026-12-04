@@ -13,6 +13,8 @@ name silently leaves the release with no artifacts at all.
 """
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 import tarfile
@@ -62,6 +64,19 @@ REQUIRED_EXPORT_DEFINES = ("SPDLOG_SHARED_LIB",)
 # The export file the defines live in, matched by its tail so that both install layouts answer:
 # lib/cmake/sen on main, cmake/sen on release/0.7.x.
 EXPORT_FILE = "sen_targets.cmake"
+
+# The document the release publishes beside each archive, and the properties BSI asks of its
+# primary component. `sbom.py` writes them; this is the other end of that contract.
+SBOM_SUFFIX = ".cdx.json"
+# The rendering of that document, for a reader. BSI section 4 asks for JSON or XML, so the PDF
+# accompanies the document and does not replace it.
+SBOM_RENDERED_SUFFIX = ".pdf"
+BSI_PROPERTY_NAMES = (
+    "bsi:component:filename",
+    "bsi:component:executable",
+    "bsi:component:archive",
+    "bsi:component:structured",
+)
 
 # The kernel links Crashpad's handler library and forks itself to run it, so no separate
 # handler program is installed. A test pins that in the build tree; the archive is assembled
@@ -193,7 +208,7 @@ def _is_shared_library(entry: str, name: str) -> bool:
     return False
 
 
-def check_archive(archive: Path) -> list[str]:
+def check_archive(archive: Path, expect_sbom: bool = False) -> list[str]:
     """Returns the problems found in the archive, empty when it is complete."""
     problems = []
     stem = archive_stem(archive)
@@ -204,6 +219,94 @@ def check_archive(archive: Path) -> list[str]:
     problems.extend(f"missing entry: {entry}" for entry in missing_entries(entries, stem))
     problems.extend(f"must not ship: {entry}" for entry in forbidden_entries(entries, stem))
     problems.extend(f"cmake export does not carry {define}" for define in missing_export_defines(archive, entries))
+    # A symbols archive is debug information for the release beside it rather than a delivery of
+    # its own, so nothing publishes a document for it. One found beside it is still checked.
+    if (expect_sbom and not stem.endswith("-symbols")) or sbom_path(archive).is_file():
+        problems.extend(sbom_problems(archive))
+        rendered = sbom_rendered_path(archive)
+        if not rendered.is_file():
+            problems.append(f"no rendered document beside the archive: {rendered.name}")
+    return problems
+
+
+def sbom_path(archive: Path) -> Path:
+    """The document that belongs beside this archive."""
+    return archive.with_name(archive_stem(archive) + SBOM_SUFFIX)
+
+
+def sbom_rendered_path(archive: Path) -> Path:
+    """The rendering of that document, which belongs beside it."""
+    return archive.with_name(archive_stem(archive) + SBOM_RENDERED_SUFFIX)
+
+
+def licence_problems(components: list[dict]) -> list[str]:
+    """What these components' licences fail to say.
+
+    BSI 5.2.2 asks a distribution licence of every component, so an absent one is a gap rather
+    than a silence, and several entries read as a conjunction where one expression says what the
+    recipe meant.
+    """
+    problems = []
+    for component in components:
+        licences = component.get("licenses") or []
+        name = component.get("name", "an unnamed component")
+        if not licences:
+            problems.append(f"sbom states no licence for {name}")
+        if any(licence.get("expression") == "NOASSERTION" for licence in licences):
+            problems.append(f"sbom leaves the licence of {name} unruled")
+        if len(licences) > 1:
+            problems.append(f"sbom gives {name} several licences where one expression says what they mean")
+    return problems
+
+
+def sbom_problems(archive: Path) -> list[str]:
+    """Returns the problems in the document beside the archive, empty when it is sound.
+
+    The document states the archive's hash, so it cannot live inside the archive: putting it there
+    would change the hash it states. Beside it is also where a consumer looks.
+
+    Schema validation is not here. It needs the three CycloneDX schema files, and this repository
+    vendors no third-party data yet, so that is a decision rather than an omission.
+    """
+    document = sbom_path(archive)
+    if not document.is_file():
+        return [f"no sbom beside the archive: {document.name}"]
+    try:
+        bom = json.loads(document.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as problem:
+        return [f"sbom is not readable json: {problem}"]
+
+    problems = []
+    primary = bom.get("metadata", {}).get("component") or {}
+    stated = [
+        digest.get("content")
+        for reference in primary.get("externalReferences", [])
+        for digest in reference.get("hashes", [])
+        if digest.get("alg") == "SHA-512"
+    ]
+    if hashlib.sha512(archive.read_bytes()).hexdigest() not in stated:
+        problems.append(f"sbom does not state the SHA-512 of {archive.name}")
+
+    carried = {prop.get("name") for prop in primary.get("properties", [])}
+    problems.extend(f"sbom primary component lacks {name}" for name in BSI_PROPERTY_NAMES if name not in carried)
+
+    shipped = primary.get("components", [])
+    problems.extend(licence_problems(bom.get("components", []) + shipped))
+
+    # BSI asks every component to state its dependencies and how complete that list is. An
+    # absent entry states nothing; the completeness of an archive's contents goes in a composition.
+    graph = {dependency.get("ref") for dependency in bom.get("dependencies", [])}
+    covered = {
+        reference
+        for composition in bom.get("compositions", [])
+        for reference in composition.get("assemblies", []) + composition.get("dependencies", [])
+    }
+    for component in shipped:
+        name = component.get("name", "an unnamed component")
+        if component.get("bom-ref") not in graph:
+            problems.append(f"sbom does not state the dependencies of {name}")
+        if component.get("bom-ref") not in covered:
+            problems.append(f"sbom does not state the completeness of {name}")
     return problems
 
 
@@ -237,13 +340,18 @@ def main() -> int:
         action="store_true",
         help="Require a symbols archive. Without it the checker validates whatever it finds, so a short set passes.",
     )
+    parser.add_argument(
+        "--expect-sbom",
+        action="store_true",
+        help="Require the document beside each archive. Without it one is checked only where it is found.",
+    )
     args = parser.parse_args()
 
     archives = sorted(Path(args.build_dir).glob("sen-*.tar.gz")) + sorted(Path(args.build_dir).glob("sen-*.zip"))
     if not archives:
         raise SystemExit(f"Error: no archive found in {args.build_dir}")
 
-    problems = [problem for archive in archives for problem in check_archive(archive)]
+    problems = [problem for archive in archives for problem in check_archive(archive, args.expect_sbom)]
     if args.expect_symbols and not any(archive_stem(archive).endswith("-symbols") for archive in archives):
         problems.append(
             "no symbols archive: the build was asked for debug information and produced "

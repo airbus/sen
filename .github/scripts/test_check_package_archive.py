@@ -11,6 +11,8 @@ the checker's own constants: a fixture built from REQUIRED_FILES cannot
 disagree with it, and would pass even if an entry were dropped.
 """
 
+import hashlib
+import json
 import sys
 import tarfile
 import zipfile
@@ -18,12 +20,15 @@ from pathlib import Path
 
 import pytest
 from check_package_archive import (
+    BSI_PROPERTY_NAMES,
     LINUX_ONLY_LIBRARIES,
     REQUIRED_DIRECTORIES,
     REQUIRED_FILES,
     REQUIRED_LIBRARIES,
     check_archive,
     main,
+    sbom_path,
+    sbom_rendered_path,
 )
 
 LINUX_NAME = "sen-0.6.0-x86_64-linux-gnu-12.4.0-release"
@@ -354,3 +359,196 @@ def test_a_leg_that_asks_for_nothing_still_passes_alone(tmp_path, monkeypatch):
     """Legs that never request symbols are unaffected by the flag's absence."""
     write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
     assert run_main(monkeypatch, tmp_path) == 0
+
+
+def write_sbom(archive: Path, **changes) -> Path:
+    """Writes the document that belongs beside an archive, sound unless a change says otherwise.
+
+    The hash is taken from the archive on disk rather than written out, because the check compares
+    the two: a literal would only ever test the literal.
+    """
+    primary = {
+        "name": "sen",
+        "properties": [{"name": name, "value": "whatever"} for name in BSI_PROPERTY_NAMES],
+        "externalReferences": [
+            {
+                "type": "distribution",
+                "url": f"./{archive.name}",
+                "hashes": [{"alg": "SHA-512", "content": hashlib.sha512(archive.read_bytes()).hexdigest()}],
+            }
+        ],
+    }
+    bom = {
+        "specVersion": "1.6",
+        "metadata": {"component": primary},
+        "components": [{"name": "spdlog", "licenses": [{"expression": "MIT"}]}],
+    }
+    if "properties" in changes:
+        primary["properties"] = changes["properties"]
+    if "components" in changes:
+        bom["components"] = changes["components"]
+    if "shipped" in changes:
+        primary["components"] = changes["shipped"]
+    for key in ("dependencies", "compositions"):
+        if key in changes:
+            bom[key] = changes[key]
+    document = sbom_path(archive)
+    document.write_text(changes.get("text", json.dumps(bom, indent=2)), encoding="utf-8")
+    # The rendering is the other half of the pair, so the sound case has to write both. Its
+    # content is never read: what is checked is that a release carries one.
+    if changes.get("rendered", True):
+        sbom_rendered_path(archive).write_bytes(b"%PDF-1.7 not really a rendering")
+    return document
+
+
+def test_an_archive_with_a_sound_document_beside_it_passes(tmp_path):
+    """The pair the release publishes reports nothing."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(archive)
+    assert check_archive(archive, expect_sbom=True) == []
+
+
+def test_a_missing_document_is_reported_only_where_one_is_required(tmp_path):
+    """Legs that publish no document are unaffected; a release leg that lost one is not."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    assert check_archive(archive) == []
+    assert check_archive(archive, expect_sbom=True) == [
+        f"no sbom beside the archive: {sbom_path(archive).name}",
+        f"no rendered document beside the archive: {sbom_rendered_path(archive).name}",
+    ]
+
+
+def test_a_document_whose_hash_does_not_match_is_rejected(tmp_path):
+    """An archive rebuilt after the document was written no longer matches it."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(archive)
+    archive.write_bytes(archive.read_bytes() + b"rebuilt")
+    assert check_archive(archive, expect_sbom=True) == [f"sbom does not state the SHA-512 of {archive.name}"]
+
+
+def test_a_document_that_is_not_json_is_rejected(tmp_path):
+    """A truncated or half-written document fails rather than passing unread."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(archive, text="{ this is not json")
+    problems = check_archive(archive, expect_sbom=True)
+    assert len(problems) == 1
+    assert problems[0].startswith("sbom is not readable json")
+
+
+def test_each_bsi_property_is_pinned(tmp_path):
+    """Dropping any one of the four BSI properties is reported, not just one of them."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    for dropped in BSI_PROPERTY_NAMES:
+        kept = [{"name": name, "value": "whatever"} for name in BSI_PROPERTY_NAMES if name != dropped]
+        write_sbom(archive, properties=kept)
+        assert check_archive(archive, expect_sbom=True) == [f"sbom primary component lacks {dropped}"]
+
+
+def test_an_unruled_licence_does_not_reach_a_release(tmp_path):
+    """NOASSERTION is what the document carries when nobody ruled, and it must not publish."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(archive, components=[{"name": "c4core", "licenses": [{"expression": "NOASSERTION"}]}])
+    assert check_archive(archive, expect_sbom=True) == ["sbom leaves the licence of c4core unruled"]
+
+
+def test_several_licences_on_one_component_are_rejected(tmp_path):
+    """Several entries mean every one of them applies, which misstates a choice."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    licences = [{"license": {"id": "BSD-2-Clause"}}, {"license": {"id": "BSL-1.0"}}]
+    write_sbom(archive, components=[{"name": "concurrentqueue", "licenses": licences}])
+    problems = check_archive(archive, expect_sbom=True)
+    assert problems == ["sbom gives concurrentqueue several licences where one expression says what they mean"]
+
+
+def test_expect_sbom_rejects_a_release_leg_that_published_none(tmp_path, monkeypatch, capsys):
+    """The flag is what distinguishes a release leg from one that packages nothing to publish."""
+    write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    assert run_main(monkeypatch, tmp_path, "--expect-sbom") == 1
+    assert "no sbom beside the archive" in capsys.readouterr().out
+
+
+def test_expect_sbom_accepts_the_pair(tmp_path, monkeypatch):
+    """The same leg with the document beside the archive is complete."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(archive)
+    assert run_main(monkeypatch, tmp_path, "--expect-sbom") == 0
+
+
+def test_a_symbols_archive_is_not_asked_for_a_document(tmp_path):
+    """It holds debug information for the release beside it, so the release job publishes none."""
+    archive = write_archive(tmp_path, SYMBOLS_STEM, SYMBOLS_MEMBERS)
+    assert check_archive(archive, expect_sbom=True) == []
+
+
+def test_the_release_archive_beside_it_is_still_asked_for_one(tmp_path, monkeypatch, capsys):
+    """The exemption is the symbols archive's alone: the pair must not excuse the release."""
+    write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_archive(tmp_path, SYMBOLS_STEM, SYMBOLS_MEMBERS)
+    assert run_main(monkeypatch, tmp_path, "--expect-symbols", "--expect-sbom") == 1
+    printed = capsys.readouterr().out
+    assert f"no sbom beside the archive: {LINUX_NAME}.cdx.json" in printed
+    assert SYMBOLS_STEM not in printed
+
+
+def test_a_document_found_beside_a_symbols_archive_is_still_checked(tmp_path):
+    """Nothing writes one, and an unreadable one left there is a stale pair rather than a pass."""
+    archive = write_archive(tmp_path, SYMBOLS_STEM, SYMBOLS_MEMBERS)
+    write_sbom(archive, text="{ this is not json")
+    problems = check_archive(archive, expect_sbom=True)
+    assert len(problems) == 1
+    assert problems[0].startswith("sbom is not readable json")
+
+
+SHIPPED = [{"name": "bin/sen", "bom-ref": "pkg:conan/sen@0.6.0#bin/sen", "licenses": [{"expression": "Apache-2.0"}]}]
+
+
+def test_a_shipped_file_that_states_no_dependencies_is_reported(tmp_path):
+    """BSI's mapping reads an absent entry as nothing stated, not as nothing depended on."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(
+        archive,
+        shipped=SHIPPED,
+        dependencies=[],
+        compositions=[{"aggregate": "incomplete", "assemblies": [SHIPPED[0]["bom-ref"]]}],
+    )
+    assert check_archive(archive, expect_sbom=True) == ["sbom does not state the dependencies of bin/sen"]
+
+
+def test_a_shipped_file_whose_completeness_is_unstated_is_reported(tmp_path):
+    """The completeness of what an archive contains belongs in a composition."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(
+        archive,
+        shipped=SHIPPED,
+        dependencies=[{"ref": SHIPPED[0]["bom-ref"], "dependsOn": []}],
+        compositions=[],
+    )
+    assert check_archive(archive, expect_sbom=True) == ["sbom does not state the completeness of bin/sen"]
+
+
+def test_a_shipped_file_left_unruled_does_not_reach_a_release(tmp_path):
+    """The licence checks reach the nested components too, not only the dependencies."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    unruled = [dict(SHIPPED[0], licenses=[{"expression": "NOASSERTION"}])]
+    write_sbom(
+        archive,
+        shipped=unruled,
+        dependencies=[{"ref": SHIPPED[0]["bom-ref"], "dependsOn": []}],
+        compositions=[{"aggregate": "incomplete", "assemblies": [SHIPPED[0]["bom-ref"]]}],
+    )
+    assert check_archive(archive, expect_sbom=True) == ["sbom leaves the licence of bin/sen unruled"]
+
+
+def test_a_document_without_its_rendering_is_reported(tmp_path):
+    """The feature produces both halves, so a release missing the PDF is incomplete."""
+    archive = write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
+    write_sbom(archive, rendered=False)
+    assert check_archive(archive, expect_sbom=True) == [
+        f"no rendered document beside the archive: {sbom_rendered_path(archive).name}"
+    ]
+
+
+def test_a_symbols_archive_is_asked_for_neither_half(tmp_path):
+    """It carries debug information for the release beside it and publishes no documents."""
+    archive = write_archive(tmp_path, SYMBOLS_STEM, SYMBOLS_MEMBERS)
+    assert check_archive(archive, expect_sbom=True) == []

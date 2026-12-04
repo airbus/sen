@@ -117,6 +117,8 @@ if(SEN_BUILD_TESTS)
 endif()
 
 sen_internal_bake_npm_licenses(
+  SBOM_PARENT
+  webexplorer
   TARGET
   "Web Explorer (npm)"
   SOURCE_DIR
