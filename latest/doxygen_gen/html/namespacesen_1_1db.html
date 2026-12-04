@@ -221,17 +221,17 @@ Functions</h2></td></tr>
 <tr class="memitem:a8d1f0d80a3b341f507970f84023cfc3b" id="r_a8d1f0d80a3b341f507970f84023cfc3b"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
 <tr class="memitem:a8d1f0d80a3b341f507970f84023cfc3b template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8d1f0d80a3b341f507970f84023cfc3b">write</a> (T &amp;&amp;data, FILE *file)</td></tr>
 <tr class="memitem:a9853f38fa52481f9e5e6dff0e935b5a7" id="r_a9853f38fa52481f9e5e6dff0e935b5a7"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
-<tr class="memitem:a9853f38fa52481f9e5e6dff0e935b5a7 template"><td class="memItemLeft">std::shared_ptr&lt; ResizableHeapBlock &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9853f38fa52481f9e5e6dff0e935b5a7">writeSizeAndDataToBuffer</a> (const T &amp;data)</td></tr>
+<tr class="memitem:a9853f38fa52481f9e5e6dff0e935b5a7 template"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="classsen_1_1_resizable_heap_block.html">ResizableHeapBlock</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9853f38fa52481f9e5e6dff0e935b5a7">writeSizeAndDataToBuffer</a> (const T &amp;data)</td></tr>
 <tr class="memitem:ac6c0cf97a19aae2ce3007cc8d1bd7afd" id="r_ac6c0cf97a19aae2ce3007cc8d1bd7afd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac6c0cf97a19aae2ce3007cc8d1bd7afd">writeToCompressedBuffer</a> (const std::vector&lt; uint8_t &gt; &amp;memBuf, kernel::Buffer &amp;lz4Buf)</td></tr>
 <tr class="memitem:a379dd686ff2456fda1ba2aea7005129d" id="r_a379dd686ff2456fda1ba2aea7005129d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a379dd686ff2456fda1ba2aea7005129d">uncompressBuffer</a> (const std::vector&lt; uint8_t &gt; &amp;lz4Buf, std::vector&lt; uint8_t &gt; &amp;memBuf, std::size_t decompressedSize)</td></tr>
 <tr class="memitem:a655a32f9ac062ad2c211e2553c8c6095" id="r_a655a32f9ac062ad2c211e2553c8c6095"><td class="memItemLeft">FILE *&#160;</td><td class="memItemRight"><a class="el" href="#a655a32f9ac062ad2c211e2553c8c6095">openFile</a> (const std::filesystem::path &amp;path)</td></tr>
-<tr class="memitem:a2df88d8740b1b0ba009646df3a2da80b" id="r_a2df88d8740b1b0ba009646df3a2da80b"><td class="memItemLeft">const ::sen::ClassType *&#160;</td><td class="memItemRight"><a class="el" href="#a2df88d8740b1b0ba009646df3a2da80b">searchOwner</a> (const ::sen::ClassType *classType, const <a class="el" href="classsen_1_1_property.html">::sen::Property</a> *property) noexcept</td></tr>
+<tr class="memitem:a2df88d8740b1b0ba009646df3a2da80b" id="r_a2df88d8740b1b0ba009646df3a2da80b"><td class="memItemLeft">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a2df88d8740b1b0ba009646df3a2da80b">searchOwner</a> (const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *classType, const <a class="el" href="classsen_1_1_property.html">::sen::Property</a> *property) noexcept</td></tr>
 <tr class="memdesc:a2df88d8740b1b0ba009646df3a2da80b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the class in the hierarchy of classes that owns the property. Returns nullptr if not found.  <br /></td></tr>
-<tr class="memitem:a7355622c6e4db343d9e4fec7a54e3142" id="r_a7355622c6e4db343d9e4fec7a54e3142"><td class="memItemLeft">const ::sen::ClassType *&#160;</td><td class="memItemRight"><a class="el" href="#a7355622c6e4db343d9e4fec7a54e3142">searchOwner</a> (const ::sen::ClassType *classType, const <a class="el" href="classsen_1_1_event.html">::sen::Event</a> *event) noexcept</td></tr>
+<tr class="memitem:a7355622c6e4db343d9e4fec7a54e3142" id="r_a7355622c6e4db343d9e4fec7a54e3142"><td class="memItemLeft">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a7355622c6e4db343d9e4fec7a54e3142">searchOwner</a> (const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *classType, const <a class="el" href="classsen_1_1_event.html">::sen::Event</a> *event) noexcept</td></tr>
 <tr class="memdesc:a7355622c6e4db343d9e4fec7a54e3142"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the class in the hierarchy of classes to which the event is mapped. Returns nullptr if not found.  <br /></td></tr>
-<tr class="memitem:afe41aeda8f864e40b1c832be59cc4ef8" id="r_afe41aeda8f864e40b1c832be59cc4ef8"><td class="memItemLeft"><a class="el" href="structsen_1_1_member_hash.html">MemberHash</a>&#160;</td><td class="memItemRight"><a class="el" href="#afe41aeda8f864e40b1c832be59cc4ef8">computePlatformDependentPropertyId</a> (const ::sen::ClassType *classType, const <a class="el" href="classsen_1_1_property.html">::sen::Property</a> *property)</td></tr>
+<tr class="memitem:afe41aeda8f864e40b1c832be59cc4ef8" id="r_afe41aeda8f864e40b1c832be59cc4ef8"><td class="memItemLeft"><a class="el" href="structsen_1_1_member_hash.html">MemberHash</a>&#160;</td><td class="memItemRight"><a class="el" href="#afe41aeda8f864e40b1c832be59cc4ef8">computePlatformDependentPropertyId</a> (const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *classType, const <a class="el" href="classsen_1_1_property.html">::sen::Property</a> *property)</td></tr>
 <tr class="memdesc:afe41aeda8f864e40b1c832be59cc4ef8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the old version (platform-dependent) of the property id. Used for retro-compatibility.  <br /></td></tr>
-<tr class="memitem:a7ed274ac193ad6445b6194c27190a421" id="r_a7ed274ac193ad6445b6194c27190a421"><td class="memItemLeft"><a class="el" href="structsen_1_1_member_hash.html">MemberHash</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7ed274ac193ad6445b6194c27190a421">computePlatformDependentEventId</a> (const ::sen::ClassType *classType, const <a class="el" href="classsen_1_1_event.html">::sen::Event</a> *event)</td></tr>
+<tr class="memitem:a7ed274ac193ad6445b6194c27190a421" id="r_a7ed274ac193ad6445b6194c27190a421"><td class="memItemLeft"><a class="el" href="structsen_1_1_member_hash.html">MemberHash</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7ed274ac193ad6445b6194c27190a421">computePlatformDependentEventId</a> (const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *classType, const <a class="el" href="classsen_1_1_event.html">::sen::Event</a> *event)</td></tr>
 <tr class="memdesc:a7ed274ac193ad6445b6194c27190a421"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the old version (platform-dependent) of the event id. Used for retro-compatibility.  <br /></td></tr>
 <tr class="memitem:a1a0a9a45dc1019c6846ae764b0ca6a1e" id="r_a1a0a9a45dc1019c6846ae764b0ca6a1e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1a0a9a45dc1019c6846ae764b0ca6a1e">doWrite</a> (const <a class="el" href="classsen_1_1_span.html">Span</a>&lt; const uint8_t &gt; &amp;span, FILE *file)</td></tr>
 </table><table class="memberdecls">
@@ -388,7 +388,7 @@ template&lt;typename T&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::shared_ptr&lt; ResizableHeapBlock &gt; sen::db::writeSizeAndDataToBuffer </td>
+          <td class="memname">std::shared_ptr&lt; <a class="el" href="classsen_1_1_resizable_heap_block.html">ResizableHeapBlock</a> &gt; sen::db::writeSizeAndDataToBuffer </td>
           <td>(</td>
           <td class="paramtype">const T &amp;</td>          <td class="paramname"><span class="paramname"><em>data</em></span></td><td>)</td>
           <td></td>
@@ -485,9 +485,9 @@ template&lt;typename T&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">const ::sen::ClassType * sen::db::searchOwner </td>
+          <td class="memname">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> * sen::db::searchOwner </td>
           <td>(</td>
-          <td class="paramtype">const ::sen::ClassType *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
+          <td class="paramtype">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -516,9 +516,9 @@ template&lt;typename T&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">const ::sen::ClassType * sen::db::searchOwner </td>
+          <td class="memname">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> * sen::db::searchOwner </td>
           <td>(</td>
-          <td class="paramtype">const ::sen::ClassType *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
+          <td class="paramtype">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -549,7 +549,7 @@ template&lt;typename T&gt; </div>
         <tr>
           <td class="memname"><a class="el" href="structsen_1_1_member_hash.html">MemberHash</a> sen::db::computePlatformDependentPropertyId </td>
           <td>(</td>
-          <td class="paramtype">const ::sen::ClassType *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
+          <td class="paramtype">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -580,7 +580,7 @@ template&lt;typename T&gt; </div>
         <tr>
           <td class="memname"><a class="el" href="structsen_1_1_member_hash.html">MemberHash</a> sen::db::computePlatformDependentEventId </td>
           <td>(</td>
-          <td class="paramtype">const ::sen::ClassType *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
+          <td class="paramtype">const <a class="el" href="classsen_1_1_class_type.html">::sen::ClassType</a> *</td>          <td class="paramname"><span class="paramname"><em>classType</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>

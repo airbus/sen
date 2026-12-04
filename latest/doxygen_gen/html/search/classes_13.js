@@ -23,7 +23,7 @@ var searchData=
   ['typegroups_20',['TypeGroups',['../namespacesen_1_1gen_1_1detail.html#structsen_1_1gen_1_1detail_1_1_type_groups',1,'sen::gen::detail']]],
   ['typehandle_21',['TypeHandle',['../classsen_1_1_type_handle.html',1,'sen']]],
   ['typehandle_3c_20const_20t_20_3e_22',['TypeHandle&lt; const T &gt;',['../classsen_1_1_type_handle.html',1,'sen']]],
-  ['typehandle_3c_20const_20t_20_3e_3c_20classtype_20_3e_23',['TypeHandle&lt; const T &gt;&lt; ClassType &gt;',['../classsen_1_1_type_handle.html',1,'sen']]],
+  ['typehandle_3c_20const_20t_20_3e_3c_20sen_3a_3aclasstype_20_3e_23',['TypeHandle&lt; const T &gt;&lt; sen::ClassType &gt;',['../classsen_1_1_type_handle.html',1,'sen']]],
   ['typehandle_3c_20const_20t_20_3e_3c_20sen_3a_3aintegraltype_20_3e_24',['TypeHandle&lt; const T &gt;&lt; sen::IntegralType &gt;',['../classsen_1_1_type_handle.html',1,'sen']]],
   ['typehandle_3c_20const_20t_20_3e_3c_20sen_3a_3anumerictype_20_3e_25',['TypeHandle&lt; const T &gt;&lt; sen::NumericType &gt;',['../classsen_1_1_type_handle.html',1,'sen']]],
   ['typematchissue_26',['TypeMatchIssue',['../group__type__utils.html#structsen_1_1_type_match_issue',1,'sen']]],

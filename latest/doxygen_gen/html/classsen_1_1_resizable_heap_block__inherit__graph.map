@@ -1,0 +1,5 @@
+<map id="sen::ResizableHeapBlock" name="sen::ResizableHeapBlock">
+<area shape="rect" id="Node000001" title="A resizable memory block that resides on the heap." alt="" coords="5,368,171,553"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_memory_block.html" title="A memory block." alt="" coords="13,5,163,320"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="91,334,91,368,85,368,85,334"/>
+</map>

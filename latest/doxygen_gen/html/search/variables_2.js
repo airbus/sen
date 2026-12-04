@@ -21,7 +21,8 @@ var searchData=
   ['condition_18',['condition',['../group__lang.html#a9f4c9073b6c0f2d8dbdf5654b74fe81d',1,'sen::lang::QueryStatement']]],
   ['config_19',['config',['../group__kernel.html#a74a2d2999fde071a12d6cb38657089a9',1,'sen::kernel::ComponentContext::config'],['../classsen_1_1kernel_1_1_kernel_config.html#ad56040ca97a801245f5c0a1c9fb62290',1,'sen::kernel::KernelConfig::ComponentPluginToLoad::config'],['../classsen_1_1kernel_1_1_kernel_config.html#a0021c4e13485ae88d1552cd6ec160739',1,'sen::kernel::KernelConfig::ComponentToLoad::config'],['../classsen_1_1kernel_1_1_kernel_config.html#aeb78ba409c0578dd18752923581be3e9',1,'sen::kernel::KernelConfig::PipelineToLoad::config']]],
   ['constness_20',['constness',['../structsen_1_1_method_spec.html#aca2ac2c113ef530027050a4cf02b484b',1,'sen::MethodSpec']]],
-  ['creationtime_21',['creationTime',['../group__obj.html#a1eabe91da969f9d2f9ba8781ee790980',1,'sen::EventInfo']]],
-  ['currentobjects_22',['currentObjects',['../structsen_1_1_object_filter_1_1_object_set.html#ae3d542cc47ace04c36f5a600a84a5f6f',1,'sen::ObjectFilter::ObjectSet']]],
-  ['cycletime_23',['cycleTime',['../namespacesen_1_1kernel.html#a6722e28466d9c7aea22f3bf5f954dd38',1,'sen::kernel::ComponentMonitoringInfo']]]
+  ['constructor_21',['constructor',['../group__types.html#a27ae7cf3c359d5f51fafa06f4e15ed3f',1,'sen::ClassSpec']]],
+  ['creationtime_22',['creationTime',['../group__obj.html#a1eabe91da969f9d2f9ba8781ee790980',1,'sen::EventInfo']]],
+  ['currentobjects_23',['currentObjects',['../structsen_1_1_object_filter_1_1_object_set.html#ae3d542cc47ace04c36f5a600a84a5f6f',1,'sen::ObjectFilter::ObjectSet']]],
+  ['cycletime_24',['cycleTime',['../namespacesen_1_1kernel.html#a6722e28466d9c7aea22f3bf5f954dd38',1,'sen::kernel::ComponentMonitoringInfo']]]
 ];

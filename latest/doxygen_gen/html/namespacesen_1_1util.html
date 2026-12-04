@@ -225,9 +225,9 @@ Functions</h2></td></tr>
 <tr class="memitem:a48191025bc17f2c739af1e1f6332d27b" id="r_a48191025bc17f2c739af1e1f6332d27b"><td class="memTemplParams" colspan="2">template&lt;typename ContainerType&gt; </td></tr>
 <tr class="memitem:a48191025bc17f2c739af1e1f6332d27b template"><td class="memItemLeft">auto&#160;</td><td class="memItemRight"><a class="el" href="#a48191025bc17f2c739af1e1f6332d27b">makeRange</a> (ContainerType &amp;container)</td></tr>
 <tr class="memdesc:a48191025bc17f2c739af1e1f6332d27b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create a simple range for the given container.  <br /></td></tr>
-<tr class="memitem:a4d94d0e2f28dc33d5babf59a2d8adae8" id="r_a4d94d0e2f28dc33d5babf59a2d8adae8"><td class="memTemplParams" colspan="2">template&lt;template&lt; typename &gt; typename LockType, typename IteratorType, typename MutexType&gt; </td></tr>
-<tr class="memitem:a4d94d0e2f28dc33d5babf59a2d8adae8 template"><td class="memItemLeft">auto&#160;</td><td class="memItemRight"><a class="el" href="#a4d94d0e2f28dc33d5babf59a2d8adae8">makeLockedRange</a> (IteratorType begin, IteratorType end, MutexType &amp;m)</td></tr>
-<tr class="memdesc:a4d94d0e2f28dc33d5babf59a2d8adae8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create a <a class="el" href="classsen_1_1util_1_1_locked_range_adapter.html" title="A range adapter to combine a range with lock.">LockedRangeAdapter</a> for the given iterator pair and lock the given mutex.  <br /></td></tr>
+<tr class="memitem:a97a0497ebef751eb9cf006281ce99189" id="r_a97a0497ebef751eb9cf006281ce99189"><td class="memTemplParams" colspan="2">template&lt;template&lt; typename &gt; typename LockType, typename IteratorType, typename MutexType&gt; </td></tr>
+<tr class="memitem:a97a0497ebef751eb9cf006281ce99189 template"><td class="memItemLeft">auto&#160;</td><td class="memItemRight"><a class="el" href="#a97a0497ebef751eb9cf006281ce99189">makeLockedRange</a> (IteratorType begin, IteratorType end, MutexType &amp;mutex)</td></tr>
+<tr class="memdesc:a97a0497ebef751eb9cf006281ce99189"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create a <a class="el" href="classsen_1_1util_1_1_locked_range_adapter.html" title="A range adapter to combine a range with lock.">LockedRangeAdapter</a> for the given iterator pair and lock the given mutex.  <br /></td></tr>
 <tr class="memitem:ac3737bab4c04e4ab36e386bbca5151ea" id="r_ac3737bab4c04e4ab36e386bbca5151ea"><td class="memTemplParams" colspan="2">template&lt;template&lt; typename &gt; typename LockType, typename ContainerType, typename MutexType&gt; </td></tr>
 <tr class="memitem:ac3737bab4c04e4ab36e386bbca5151ea template"><td class="memItemLeft">auto&#160;</td><td class="memItemRight"><a class="el" href="#ac3737bab4c04e4ab36e386bbca5151ea">makeLockedRange</a> (ContainerType &amp;container, MutexType &amp;m)</td></tr>
 <tr class="memdesc:ac3737bab4c04e4ab36e386bbca5151ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create a <a class="el" href="classsen_1_1util_1_1_locked_range_adapter.html" title="A range adapter to combine a range with lock.">LockedRangeAdapter</a> for the given container and lock the given mutex.  <br /></td></tr>
@@ -535,8 +535,8 @@ template&lt;typename ContainerType&gt; </div>
 </div><!-- fragment --> 
 </div>
 </div>
-<a id="a4d94d0e2f28dc33d5babf59a2d8adae8" name="a4d94d0e2f28dc33d5babf59a2d8adae8"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4d94d0e2f28dc33d5babf59a2d8adae8">&#9670;&#160;</a></span>makeLockedRange() <span class="overload">[1/2]</span></h2>
+<a id="a97a0497ebef751eb9cf006281ce99189" name="a97a0497ebef751eb9cf006281ce99189"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a97a0497ebef751eb9cf006281ce99189">&#9670;&#160;</a></span>makeLockedRange() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -556,7 +556,7 @@ template&lt;template&lt; typename &gt; typename LockType, typename IteratorType,
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">MutexType &amp;</td>          <td class="paramname"><span class="paramname"><em>m</em></span>&#160;)</td>
+          <td class="paramtype">MutexType &amp;</td>          <td class="paramname"><span class="paramname"><em>mutex</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -572,15 +572,15 @@ template&lt;template&lt; typename &gt; typename LockType, typename IteratorType,
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">begin</td><td>of the range </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">end</td><td>of the range </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">m</td><td>that should be locked</td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">mutex</td><td>that should be locked</td></tr>
   </table>
   </dd>
 </dl>
-<p>Example: </p><div class="fragment"><div class="line"><span class="keywordflow">for</span> (<span class="keyword">auto</span> x : <a class="code hl_function" href="#a4d94d0e2f28dc33d5babf59a2d8adae8">makeLockedRange&lt;std::lock_guard&gt;</a>(foo.begin(), foo.end(), fooMutex))</div>
+<p>Example: </p><div class="fragment"><div class="line"><span class="keywordflow">for</span> (<span class="keyword">auto</span> x : <a class="code hl_function" href="#a97a0497ebef751eb9cf006281ce99189">makeLockedRange&lt;std::lock_guard&gt;</a>(foo.begin(), foo.end(), fooMutex))</div>
 <div class="line">{</div>
 <div class="line">  <span class="comment">// ensures the lock is held during the loop</span></div>
 <div class="line">} <span class="comment">// lock release after the loop</span></div>
-<div class="ttc" id="anamespacesen_1_1util_html_a4d94d0e2f28dc33d5babf59a2d8adae8"><div class="ttname"><a href="#a4d94d0e2f28dc33d5babf59a2d8adae8">sen::util::makeLockedRange</a></div><div class="ttdeci">auto makeLockedRange(IteratorType begin, IteratorType end, MutexType &amp;m)</div><div class="ttdoc">Create a LockedRangeAdapter for the given iterator pair and lock the given mutex.</div><div class="ttdef"><b>Definition</b> iterator_adapters.h:132</div></div>
+<div class="ttc" id="anamespacesen_1_1util_html_a97a0497ebef751eb9cf006281ce99189"><div class="ttname"><a href="#a97a0497ebef751eb9cf006281ce99189">sen::util::makeLockedRange</a></div><div class="ttdeci">auto makeLockedRange(IteratorType begin, IteratorType end, MutexType &amp;mutex)</div><div class="ttdoc">Create a LockedRangeAdapter for the given iterator pair and lock the given mutex.</div><div class="ttdef"><b>Definition</b> iterator_adapters.h:132</div></div>
 </div><!-- fragment --> 
 </div>
 </div>
@@ -619,7 +619,7 @@ template&lt;template&lt; typename &gt; typename LockType, typename ContainerType
   </table>
   </dd>
 </dl>
-<p>Example: </p><div class="fragment"><div class="line"><span class="keywordflow">for</span> (<span class="keyword">auto</span> x : <a class="code hl_function" href="#a4d94d0e2f28dc33d5babf59a2d8adae8">makeLockedRange&lt;std::lock_guard&gt;</a>(fooVector, fooMutex))</div>
+<p>Example: </p><div class="fragment"><div class="line"><span class="keywordflow">for</span> (<span class="keyword">auto</span> x : <a class="code hl_function" href="#a97a0497ebef751eb9cf006281ce99189">makeLockedRange&lt;std::lock_guard&gt;</a>(fooVector, fooMutex))</div>
 <div class="line">{</div>
 <div class="line">  <span class="comment">// ensures the lock is held during the loop</span></div>
 <div class="line">} <span class="comment">// lock release after the loop</span></div>

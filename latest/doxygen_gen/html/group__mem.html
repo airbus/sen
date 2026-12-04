@@ -136,15 +136,49 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('group__mem.htm
 <div class="contents">
 
 <p>Pools, pointers, and related utilities.  
-</p>
+<a href="#details">More...</a></p>
 <div id="dynsection-0" onclick="return dynsection.toggleVisibility(this)" class="dynheader closed" style="cursor:pointer;"><span class="dynarrow"><span class="arrowhead closed"></span></span>Collaboration diagram for Memory manipulation utilities:</div>
 <div id="dynsection-0-summary" class="dynsummary" style="display:block;">
 </div>
 <div id="dynsection-0-content" class="dyncontent" style="display:none;">
 <div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="group__mem.svg" width="307" height="51"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
 </div>
+<table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:sen_3A_3AFixedMemoryBlockPoolBase" id="r_sen_3A_3AFixedMemoryBlockPoolBase"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_fixed_memory_block_pool_base.html">sen::FixedMemoryBlockPoolBase</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Base class for <a class="el" href="classsen_1_1_fixed_memory_block_pool.html" title="A simple pool for fixed-size memory blocks.">FixedMemoryBlockPool</a>. Splitting <a class="el" href="classsen_1_1_fixed_memory_block_pool.html" title="A simple pool for fixed-size memory blocks.">FixedMemoryBlockPool</a> into two classes helps in preventing code bloat, as the subclass is a template that gets instantiated potentially many times.  <a href="classsen_1_1_fixed_memory_block_pool_base.html#details">More...</a><br /></td></tr>
+<tr class="memitem:sen_3A_3AFixedMemoryBlockPool_3C_20blockSize_20_3E" id="r_sen_3A_3AFixedMemoryBlockPool_3C_20blockSize_20_3E"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_fixed_memory_block_pool.html">sen::FixedMemoryBlockPool&lt; blockSize &gt;</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A simple pool for fixed-size memory blocks.  <a href="classsen_1_1_fixed_memory_block_pool.html#details">More...</a><br /></td></tr>
+<tr class="memitem:sen_3A_3AMemoryBlock" id="r_sen_3A_3AMemoryBlock"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_memory_block.html">sen::MemoryBlock</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A memory block.  <a href="classsen_1_1_memory_block.html#details">More...</a><br /></td></tr>
+<tr class="memitem:sen_3A_3AFixedMemoryBlock" id="r_sen_3A_3AFixedMemoryBlock"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_fixed_memory_block.html">sen::FixedMemoryBlock</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A pooled block of memory of fixed capacity but variable size.  <a href="classsen_1_1_fixed_memory_block.html#details">More...</a><br /></td></tr>
+<tr class="memitem:sen_3A_3AResizableHeapBlock" id="r_sen_3A_3AResizableHeapBlock"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_resizable_heap_block.html">sen::ResizableHeapBlock</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A resizable memory block that resides on the heap.  <a href="classsen_1_1_resizable_heap_block.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
+Typedefs</h2></td></tr>
+<tr class="memitem:gaf7f7b64db1014adc9dd08578293cfa3b" id="r_gaf7f7b64db1014adc9dd08578293cfa3b"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#gaf7f7b64db1014adc9dd08578293cfa3b">sen::MemBlockPtr</a> = std::shared_ptr&lt;<a class="el" href="classsen_1_1_memory_block.html">MemoryBlock</a>&gt;</td></tr>
+</table>
+<a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Pools, pointers, and related utilities. </p>
-</div></div><!-- contents -->
+</div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+<a id="gaf7f7b64db1014adc9dd08578293cfa3b" name="gaf7f7b64db1014adc9dd08578293cfa3b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gaf7f7b64db1014adc9dd08578293cfa3b">&#9670;&#160;</a></span>MemBlockPtr</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#gaf7f7b64db1014adc9dd08578293cfa3b">sen::MemBlockPtr</a> = std::shared_ptr&lt;<a class="el" href="classsen_1_1_memory_block.html">MemoryBlock</a>&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+</div><!-- contents -->
 </div><!-- doc-content -->
 <div id="page-nav" class="page-nav-panel">
 <div id="page-nav-resize-handle"></div>

@@ -1,3 +1,35 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="Node000000" href="$group__type__utils.html#structsen_1_1_types_dont_match" title="Types do not match." alt="" coords="5,5,156,31"/>
+<area shape="rect" id="Node000000" href="$classsen_1_1_type.html" title="Represents a type that can be used to define variables and arguments for methods or functions...." alt="" coords="5,325,84,351"/>
+<area shape="rect" id="Node000001" href="$classsen_1_1_custom_type.html" title="Represents a user&#45;defined type." alt="" coords="132,203,257,228"/>
+<area shape="poly" id="edge51_Node000000_Node000001" title=" " alt="" coords="70,314,176,226,179,230,74,318"/>
+<area shape="rect" id="Node000012" href="$classsen_1_1_native_type.html" title="Represents a native (built&#45;in) type that can be created on the stack or sent in a message." alt="" coords="136,325,253,351"/>
+<area shape="poly" id="edge62_Node000000_Node000012" title=" " alt="" coords="98,335,136,335,136,341,98,341"/>
+<area shape="rect" id="Node000016" href="$classsen_1_1_void_type.html" title="Used for indicating that no result value is provided." alt="" coords="143,375,247,400"/>
+<area shape="poly" id="edge66_Node000000_Node000016" title=" " alt="" coords="98,352,156,372,154,377,96,358"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_alias_type.html" title="Represents an aliased type." alt="" coords="320,5,428,31"/>
+<area shape="poly" id="edge52_Node000001_Node000002" title=" " alt="" coords="203,189,240,115,269,75,304,40,323,28,326,33,307,44,273,78,245,118,208,191"/>
+<area shape="rect" id="Node000003" href="$classsen_1_1_class_type.html" title="Represents a class." alt="" coords="317,55,431,80"/>
+<area shape="poly" id="edge53_Node000001_Node000003" title=" " alt="" coords="210,190,249,139,275,112,304,89,326,78,328,82,307,94,278,116,253,143,214,193"/>
+<area shape="rect" id="Node000004" href="$classsen_1_1_enum_type.html" title="Represents an enumeration." alt="" coords="317,104,431,129"/>
+<area shape="poly" id="edge54_Node000001_Node000004" title=" " alt="" coords="221,192,259,165,304,138,331,127,333,132,307,143,262,169,224,196"/>
+<area shape="rect" id="Node000005" href="$classsen_1_1_optional_type.html" title="Represents an optional type." alt="" coords="311,153,437,179"/>
+<area shape="poly" id="edge55_Node000001_Node000005" title=" " alt="" coords="254,196,326,176,327,181,256,201"/>
+<area shape="rect" id="Node000006" href="$classsen_1_1_quantity_type.html" title="Represents a quantity." alt="" coords="310,203,438,228"/>
+<area shape="poly" id="edge56_Node000001_Node000006" title=" " alt="" coords="271,213,309,213,309,218,271,218"/>
+<area shape="rect" id="Node000009" href="$classsen_1_1_sequence_type.html" title="Represents a sequence type." alt="" coords="305,252,443,277"/>
+<area shape="poly" id="edge59_Node000001_Node000009" title=" " alt="" coords="256,229,327,249,326,254,254,234"/>
+<area shape="rect" id="Node000010" href="$classsen_1_1_struct_type.html" title="Represents a structure type." alt="" coords="317,301,431,327"/>
+<area shape="poly" id="edge60_Node000001_Node000010" title=" " alt="" coords="225,234,263,260,307,286,335,299,333,304,304,291,260,265,222,238"/>
+<area shape="rect" id="Node000011" href="$classsen_1_1_variant_type.html" title="Represents a variant type." alt="" coords="315,351,433,376"/>
+<area shape="poly" id="edge61_Node000001_Node000011" title=" " alt="" coords="214,238,253,287,279,313,307,336,331,348,328,353,304,340,275,317,249,291,210,241"/>
+<area shape="rect" id="Node000007" href="$classsen_1_1_duration_type.html" title="Represents a sen::Duration (a time duration)." alt="" coords="499,179,627,204"/>
+<area shape="poly" id="edge57_Node000006_Node000007" title=" " alt="" coords="451,203,498,197,499,202,452,208"/>
+<area shape="rect" id="Node000008" href="$classsen_1_1_timestamp_type.html" title="Represents a sen::TimeStamp (a point in time)." alt="" coords="491,228,635,253"/>
+<area shape="poly" id="edge58_Node000006_Node000008" title=" " alt="" coords="452,223,490,228,490,234,451,228"/>
+<area shape="rect" id="Node000013" href="$classsen_1_1_numeric_type.html" title="Represents a numeric native type." alt="" coords="310,400,438,425"/>
+<area shape="poly" id="edge63_Node000012_Node000013" title=" " alt="" coords="244,353,258,360,306,385,337,397,335,402,304,390,256,364,242,358"/>
+<area shape="rect" id="Node000014" href="$classsen_1_1_integral_type.html" title="Represents an integral numeric type." alt="" coords="501,375,624,400"/>
+<area shape="poly" id="edge64_Node000013_Node000014" title=" " alt="" coords="451,400,501,393,501,398,452,405"/>
+<area shape="rect" id="Node000015" href="$classsen_1_1_real_type.html" title="Represents a floating point numeric type." alt="" coords="509,424,616,449"/>
+<area shape="poly" id="edge65_Node000013_Node000015" title=" " alt="" coords="452,420,509,427,509,433,452,425"/>
 </map>

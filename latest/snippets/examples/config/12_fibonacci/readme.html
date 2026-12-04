@@ -105,7 +105,7 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            You are reading the <strong>development version</strong>. Pick a release from the selector above.
+            You are reading the <strong>development version</strong>. Pick a release from the selector below.
           </div>
           
         </aside>
@@ -117,8 +117,11 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               
-  This is an older release.
-  <a href="../../../../.."><strong>Go to the current documentation</strong></a>
+<style>
+    .md-banner--warning { display: none; }
+</style>
+
+<div id="version-warning-banner-text" data-base-url="../../../.." style="width: 100%; text-align: left;"></div>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../../../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3949,7 +3952,7 @@ target, registered with <code>add_sen_unit_test_suite</code> and linked against 
 against the shared package.</p>
 <p>Any modifications to the target (e.g. <code>target_include_directories</code>) must be applied to
 <code>fibonacci_obj</code>, the intermediate OBJECT target, not to <code>fibonacci</code> or <code>fibonacci_test_lib</code> directly
-(see the CMake integration page of the manual for details).</p>
+(see the <a href="../../../../users_guide/cmake.html">CMake documentation</a> for details).</p>
 
 
 
@@ -3957,6 +3960,27 @@ against the shared package.</p>
 
 
 
+  
+    
+  
+  
+
+
+  <aside class="md-source-file">
+    
+      
+  <span class="md-source-file__fact">
+    <span class="md-icon" title="Last update">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
+    </span>
+    December 04, 2026
+  </span>
+
+    
+    
+    
+    
+  </aside>
 
 
 
@@ -4025,7 +4049,7 @@ against the shared package.</p>
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
+      © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
     </div>
   
   
@@ -4047,11 +4071,59 @@ against the shared package.</p>
       <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.tracking", "navigation.footer", "navigation.top", "content.code.annotate", "content.code.copy", "content.tooltips", "toc.follow", "toc.integrate"], "search": "../../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
+
       <script src="../../../../assets/javascripts/bundle.d7400e89.min.js"></script>
       
         <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js"></script>
       
     
+<script>
+    (function() {
+        if (window.__senBannerInitialized) {
+            return;
+        }
+        window.__senBannerInitialized = true;
+
+        function updateVersionBanner() {
+            var bannerText = document.getElementById("version-warning-banner-text");
+            if (!bannerText) return;
+
+            var banner = bannerText.closest(".md-banner");
+
+            var baseUrl = bannerText.getAttribute("data-base-url");
+            var versionRoot = new URL(baseUrl + "/", window.location.href);
+            var versionsUrl = new URL("../versions.json", versionRoot);
+
+            fetch(versionsUrl.href)
+                .then(function(r) { return r.json(); })
+                .then(function(versions) {
+                    var stable = versions.filter(function(v) { return v.version !== 'latest'; });
+
+                    if (stable.length > 0) {
+                        var latestStable = stable[0].version;
+                        var currentPath = window.location.pathname;
+
+                        if (!currentPath.includes('/latest/') && !currentPath.includes('/' + latestStable + '/')) {
+                            if (banner) {
+                                var rootUrl = new URL("..", versionRoot).pathname.replace(/\/$/, "");
+                                bannerText.innerHTML = 'This is an older release. <a href="' + rootUrl + '/' + latestStable + '/"><strong>Go to the latest stable release</strong></a> or <a href="' + rootUrl + '/latest/"><strong>view the development version</strong></a>.';
+                                banner.style.display = "block";
+                            }
+                        }
+                    }
+                }).catch(function(e) { console.warn("Could not load versions.json: ", e); });
+        }
+
+        updateVersionBanner();
+
+        if (typeof document$ !== "undefined") {
+            document$.subscribe(function() {
+                updateVersionBanner();
+            });
+        }
+    })();
+</script>
+
   
 <script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
 document$.subscribe(()=>{ lightbox.reload(); });

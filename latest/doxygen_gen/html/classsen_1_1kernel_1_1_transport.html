@@ -147,9 +147,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a6d8b96bd80abf60bd9cce6a19211efad" id="r_a6d8b96bd80abf60bd9cce6a19211efad"><td class="memItemLeft">virtual&#160;</td><td class="memItemRight"><a class="el" href="#a6d8b96bd80abf60bd9cce6a19211efad">~Transport</a> ()=default</td></tr>
 <tr class="memitem:ac6d60fba6a380bd02e653f6c91d90a45" id="r_ac6d60fba6a380bd02e653f6c91d90a45"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ac6d60fba6a380bd02e653f6c91d90a45">start</a> (<a class="el" href="classsen_1_1kernel_1_1_transport_listener.html">TransportListener</a> *listener)=0</td></tr>
 <tr class="memdesc:ac6d60fba6a380bd02e653f6c91d90a45"><td class="mdescLeft">&#160;</td><td class="mdescRight">Start the message exchange, and set the listener that will react to inputs. This method is non-blocking.  <br /></td></tr>
-<tr class="memitem:a6507c6304b89252dda197ead0a6489ab" id="r_a6507c6304b89252dda197ead0a6489ab"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a6507c6304b89252dda197ead0a6489ab">sendTo</a> (<a class="el" href="group__kernel.html#structsen_1_1kernel_1_1_participant_addr">ParticipantAddr</a> &amp;to, <a class="el" href="structsen_1_1kernel_1_1_bus_id.html">BusId</a> &amp;busId, <a class="el" href="group__types.html#gae77540f91f8683ce9ee82122246dee50">TransportMode</a> mode, MemBlockPtr data)=0</td></tr>
+<tr class="memitem:a6507c6304b89252dda197ead0a6489ab" id="r_a6507c6304b89252dda197ead0a6489ab"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a6507c6304b89252dda197ead0a6489ab">sendTo</a> (<a class="el" href="group__kernel.html#structsen_1_1kernel_1_1_participant_addr">ParticipantAddr</a> &amp;to, <a class="el" href="structsen_1_1kernel_1_1_bus_id.html">BusId</a> &amp;busId, <a class="el" href="group__types.html#gae77540f91f8683ce9ee82122246dee50">TransportMode</a> mode, <a class="el" href="group__mem.html#gaf7f7b64db1014adc9dd08578293cfa3b">MemBlockPtr</a> data)=0</td></tr>
 <tr class="memdesc:a6507c6304b89252dda197ead0a6489ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">Send a message over a bus to a participant using a given mode.  <br /></td></tr>
-<tr class="memitem:a21fda012f2b4dd8d3d2b6dc474183412" id="r_a21fda012f2b4dd8d3d2b6dc474183412"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a21fda012f2b4dd8d3d2b6dc474183412">sendTo</a> (<a class="el" href="group__kernel.html#structsen_1_1kernel_1_1_participant_addr">ParticipantAddr</a> &amp;to, <a class="el" href="structsen_1_1kernel_1_1_bus_id.html">BusId</a> &amp;busId, <a class="el" href="group__types.html#gae77540f91f8683ce9ee82122246dee50">TransportMode</a> mode, MemBlockPtr data1, MemBlockPtr data2)=0</td></tr>
+<tr class="memitem:a21fda012f2b4dd8d3d2b6dc474183412" id="r_a21fda012f2b4dd8d3d2b6dc474183412"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a21fda012f2b4dd8d3d2b6dc474183412">sendTo</a> (<a class="el" href="group__kernel.html#structsen_1_1kernel_1_1_participant_addr">ParticipantAddr</a> &amp;to, <a class="el" href="structsen_1_1kernel_1_1_bus_id.html">BusId</a> &amp;busId, <a class="el" href="group__types.html#gae77540f91f8683ce9ee82122246dee50">TransportMode</a> mode, <a class="el" href="group__mem.html#gaf7f7b64db1014adc9dd08578293cfa3b">MemBlockPtr</a> data1, <a class="el" href="group__mem.html#gaf7f7b64db1014adc9dd08578293cfa3b">MemBlockPtr</a> data2)=0</td></tr>
 <tr class="memdesc:a21fda012f2b4dd8d3d2b6dc474183412"><td class="mdescLeft">&#160;</td><td class="mdescRight">Send a compound message (typically header and data) over a bus to a participant using a given mode.  <br /></td></tr>
 <tr class="memitem:ae54409817a980200a17b2e691d38abb6" id="r_ae54409817a980200a17b2e691d38abb6"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ae54409817a980200a17b2e691d38abb6">localParticipantJoinedBus</a> (ObjectOwnerId participant, <a class="el" href="structsen_1_1kernel_1_1_bus_id.html">BusId</a> bus, const std::string &amp;busName)=0</td></tr>
 <tr class="memdesc:ae54409817a980200a17b2e691d38abb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Notify other participants that there's a local participant that recently joined a bus.  <br /></td></tr>
@@ -277,7 +277,7 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">MemBlockPtr</td>          <td class="paramname"><span class="paramname"><em>data</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="group__mem.html#gaf7f7b64db1014adc9dd08578293cfa3b">MemBlockPtr</a></td>          <td class="paramname"><span class="paramname"><em>data</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -318,12 +318,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">MemBlockPtr</td>          <td class="paramname"><span class="paramname"><em>data1</em></span>, </td>
+          <td class="paramtype"><a class="el" href="group__mem.html#gaf7f7b64db1014adc9dd08578293cfa3b">MemBlockPtr</a></td>          <td class="paramname"><span class="paramname"><em>data1</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">MemBlockPtr</td>          <td class="paramname"><span class="paramname"><em>data2</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="group__mem.html#gaf7f7b64db1014adc9dd08578293cfa3b">MemBlockPtr</a></td>          <td class="paramname"><span class="paramname"><em>data2</em></span>&#160;)</td>
         </tr>
       </table>
   </td>

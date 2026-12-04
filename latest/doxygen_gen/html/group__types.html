@@ -156,6 +156,10 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Data of a callable.  <a href="structsen_1_1_callable_spec.html#details">More...</a><br /></td></tr>
 <tr class="memitem:sen_3A_3ACallable" id="r_sen_3A_3ACallable"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_callable.html">sen::Callable</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Represents something that can be called.  <a href="classsen_1_1_callable.html#details">More...</a><br /></td></tr>
+<tr class="memitem:sen_3A_3AClassSpec_5Fstructsen_5F1_5F1_5Fclass_5Fspec" id="r_sen_3A_3AClassSpec_5Fstructsen_5F1_5F1_5Fclass_5Fspec"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="#structsen_1_1_class_spec">sen::ClassSpec</a></td></tr>
+<tr class="memdesc:structsen_1_1_class_spec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Data of a class.  <a href="#structsen_1_1_class_spec">More...</a><br /></td></tr>
+<tr class="memitem:sen_3A_3AClassType" id="r_sen_3A_3AClassType"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_class_type.html">sen::ClassType</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Represents a class.  <a href="classsen_1_1_class_type.html#details">More...</a><br /></td></tr>
 <tr class="memitem:sen_3A_3ACustomType" id="r_sen_3A_3ACustomType"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_custom_type.html">sen::CustomType</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Represents a user-defined type.  <a href="classsen_1_1_custom_type.html#details">More...</a><br /></td></tr>
 <tr class="memitem:sen_3A_3AEnumerator" id="r_sen_3A_3AEnumerator"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structsen_1_1_enumerator.html">sen::Enumerator</a></td></tr>
@@ -228,6 +232,23 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
+<tr class="memitem:gabf265795eec9bf425dc7942af3e8312d" id="r_gabf265795eec9bf425dc7942af3e8312d"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#gabf265795eec9bf425dc7942af3e8312d">sen::PropertyList</a> = std::vector&lt;std::shared_ptr&lt;const <a class="el" href="classsen_1_1_property.html">Property</a>&gt;&gt;</td></tr>
+<tr class="memdesc:gabf265795eec9bf425dc7942af3e8312d"><td class="mdescLeft">&#160;</td><td class="mdescRight">An unbounded list of properties.  <br /></td></tr>
+<tr class="memitem:gae1174e54676c53ea58552d40aade9735" id="r_gae1174e54676c53ea58552d40aade9735"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#gae1174e54676c53ea58552d40aade9735">sen::MethodList</a> = std::vector&lt;std::shared_ptr&lt;const <a class="el" href="classsen_1_1_method.html">Method</a>&gt;&gt;</td></tr>
+<tr class="memdesc:gae1174e54676c53ea58552d40aade9735"><td class="mdescLeft">&#160;</td><td class="mdescRight">An unbounded list of methods.  <br /></td></tr>
+<tr class="memitem:gab4e47e1217600a1c1d3892d3d01eb123" id="r_gab4e47e1217600a1c1d3892d3d01eb123"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#gab4e47e1217600a1c1d3892d3d01eb123">sen::EventList</a> = std::vector&lt;std::shared_ptr&lt;const <a class="el" href="classsen_1_1_event.html">Event</a>&gt;&gt;</td></tr>
+<tr class="memdesc:gab4e47e1217600a1c1d3892d3d01eb123"><td class="mdescLeft">&#160;</td><td class="mdescRight">An unbounded list of events.  <br /></td></tr>
+<tr class="memitem:ga41f81b6343554529b916c87257c46a98" id="r_ga41f81b6343554529b916c87257c46a98"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ga41f81b6343554529b916c87257c46a98">sen::ClassList</a> = std::vector&lt;<a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt;const <a class="el" href="classsen_1_1_class_type.html">ClassType</a>&gt;&gt;</td></tr>
+<tr class="memdesc:ga41f81b6343554529b916c87257c46a98"><td class="mdescLeft">&#160;</td><td class="mdescRight">An unbounded list of raw class pointers.  <br /></td></tr>
+<tr class="memitem:gab9fdcab791578c1606fae832db43cbb1" id="r_gab9fdcab791578c1606fae832db43cbb1"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#gab9fdcab791578c1606fae832db43cbb1">sen::RemoteProxyMaker</a> = std::function&lt;std::shared_ptr&lt;impl::RemoteObject&gt;(impl::RemoteObjectInfo&amp;&amp;)&gt;</td></tr>
+<tr class="memdesc:gab9fdcab791578c1606fae832db43cbb1"><td class="mdescLeft">&#160;</td><td class="mdescRight">A function that creates remote proxy objects.  <br /></td></tr>
+<tr class="memitem:ga7661f1d9b8911abc9b4183c6adc30f28" id="r_ga7661f1d9b8911abc9b4183c6adc30f28"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ga7661f1d9b8911abc9b4183c6adc30f28">sen::LocalProxyMaker</a> = std::function&lt;std::shared_ptr&lt;impl::NativeObjectProxy&gt;(<a class="el" href="classsen_1_1_native_object.html">NativeObject</a>*, const std::string&amp;)&gt;</td></tr>
+<tr class="memdesc:ga7661f1d9b8911abc9b4183c6adc30f28"><td class="mdescLeft">&#160;</td><td class="mdescRight">A function that creates local proxy objects.  <br /></td></tr>
+<tr class="memitem:ga0ae0a7e64416c5ec96d99986e961584b" id="r_ga0ae0a7e64416c5ec96d99986e961584b"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ga0ae0a7e64416c5ec96d99986e961584b">sen::InstanceStorageType</a> = std::shared_ptr&lt;<a class="el" href="classsen_1_1_native_object.html">::sen::NativeObject</a>&gt;</td></tr>
+<tr class="memdesc:ga0ae0a7e64416c5ec96d99986e961584b"><td class="mdescLeft">&#160;</td><td class="mdescRight">A function that creates a native object.  <br /></td></tr>
+<tr class="memitem:ga3376248ae7d135c73dcc2e8512c4dc03" id="r_ga3376248ae7d135c73dcc2e8512c4dc03"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ga3376248ae7d135c73dcc2e8512c4dc03">sen::InstanceMakerFunc</a> = std::add_pointer_t&lt;void(const std::string&amp;, const <a class="el" href="group__type__utils.html#ga3ae50544ad34402f50a10a392ba495a2">VarMap</a>&amp;, <a class="el" href="#ga0ae0a7e64416c5ec96d99986e961584b">InstanceStorageType</a>&amp;)&gt;</td></tr>
+<tr class="memitem:ga268128ecfe67b78bc2074e35e3ef327d" id="r_ga268128ecfe67b78bc2074e35e3ef327d"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ga268128ecfe67b78bc2074e35e3ef327d">sen::ExportedTypesList</a> = std::vector&lt;std::pair&lt;<a class="el" href="#gae73ad15e959c56c8e8bf9c693da6dab2">ConstTypeHandle</a>&lt;<a class="el" href="classsen_1_1_type.html">Type</a>&gt;, <a class="el" href="#ga3376248ae7d135c73dcc2e8512c4dc03">InstanceMakerFunc</a>&gt;&gt;</td></tr>
+<tr class="memdesc:ga268128ecfe67b78bc2074e35e3ef327d"><td class="mdescLeft">&#160;</td><td class="mdescRight">A list of types, together with a maker function. Used by package loading.  <br /></td></tr>
 <tr class="memitem:ga209fec86b73cd5364245d58960c12e4e" id="r_ga209fec86b73cd5364245d58960c12e4e"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ga209fec86b73cd5364245d58960c12e4e">sen::PropertyRelation</a> = std::variant&lt;<a class="el" href="#structsen_1_1_non_property_related">NonPropertyRelated</a>, <a class="el" href="#structsen_1_1_property_getter">PropertyGetter</a>, <a class="el" href="#structsen_1_1_property_setter">PropertySetter</a>&gt;</td></tr>
 <tr class="memdesc:ga209fec86b73cd5364245d58960c12e4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Information about the relation between a method and a property.  <br /></td></tr>
 <tr class="memitem:gac8d571260a6cf9ac1f71d45be806ba09" id="r_gac8d571260a6cf9ac1f71d45be806ba09"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#gac8d571260a6cf9ac1f71d45be806ba09">sen::NativeFieldValueGetter</a> = std::function&lt;<a class="el" href="group__lang.html#gaf9b0ac2016e9ea5975f55470c0ecdd8e">lang::Value</a>(const void*)&gt;</td></tr>
@@ -260,15 +281,17 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:ga1c5a4dff7fda65c0a6ef64b5b1f352fe" id="r_ga1c5a4dff7fda65c0a6ef64b5b1f352fe"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ga1c5a4dff7fda65c0a6ef64b5b1f352fe">sen::operator==</a> (const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;lhs, const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;rhs) noexcept</td></tr>
+<tr class="memitem:ga3b72a7741aea139f69ad6b2d87132ff0" id="r_ga3b72a7741aea139f69ad6b2d87132ff0"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ga3b72a7741aea139f69ad6b2d87132ff0">sen::operator!=</a> (const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;lhs, const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;rhs) noexcept</td></tr>
 <tr class="memitem:ga00d033b3f23f5d1d6ed7f09c06a9315d" id="r_ga00d033b3f23f5d1d6ed7f09c06a9315d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ga00d033b3f23f5d1d6ed7f09c06a9315d">sen::operator==</a> (const <a class="el" href="#structsen_1_1_event_spec">EventSpec</a> &amp;lhs, const <a class="el" href="#structsen_1_1_event_spec">EventSpec</a> &amp;rhs) noexcept</td></tr>
 <tr class="memitem:ga12f37560c5de0f2d8592753b17055f4b" id="r_ga12f37560c5de0f2d8592753b17055f4b"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ga12f37560c5de0f2d8592753b17055f4b">sen::operator!=</a> (const <a class="el" href="#structsen_1_1_event_spec">EventSpec</a> &amp;lhs, const <a class="el" href="#structsen_1_1_event_spec">EventSpec</a> &amp;rhs) noexcept</td></tr>
 <tr class="memitem:gab88c961f46ce3349d933b79a6833430c" id="r_gab88c961f46ce3349d933b79a6833430c"><td class="memItemLeft">const <a class="el" href="classsen_1_1_span.html">Span</a>&lt; <a class="el" href="#gae73ad15e959c56c8e8bf9c693da6dab2">ConstTypeHandle</a>&lt;&gt; const &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#gab88c961f46ce3349d933b79a6833430c">sen::getNativeTypes</a> ()</td></tr>
 <tr class="memdesc:gab88c961f46ce3349d933b79a6833430c"><td class="mdescLeft">&#160;</td><td class="mdescRight">All the native types.  <br /></td></tr>
 <tr class="memitem:gad32b941db8ff86c57594779fd0519069" id="r_gad32b941db8ff86c57594779fd0519069"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
 <tr class="memitem:gad32b941db8ff86c57594779fd0519069 template"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#gad32b941db8ff86c57594779fd0519069">sen::TypeHandle</a> (std::shared_ptr&lt; T &gt; type) -&gt; TypeHandle&lt; T &gt;</td></tr>
-<tr class="memitem:gaaf5c3aa9e3ac7932c14a1f977f7d414f" id="r_gaaf5c3aa9e3ac7932c14a1f977f7d414f"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
-<tr class="memitem:gaaf5c3aa9e3ac7932c14a1f977f7d414f template"><td class="memItemLeft"><a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt; T &gt;&#160;</td><td class="memItemRight"><a class="el" href="#gaaf5c3aa9e3ac7932c14a1f977f7d414f">sen::makeNonOwningTypeHandle</a> (T *typePtr)</td></tr>
-<tr class="memdesc:gaaf5c3aa9e3ac7932c14a1f977f7d414f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates a non-owning type handle from a type pointer.  <br /></td></tr>
+<tr class="memitem:gad7f4cbbf606762884a62649a2381b8d7" id="r_gad7f4cbbf606762884a62649a2381b8d7"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
+<tr class="memitem:gad7f4cbbf606762884a62649a2381b8d7 template"><td class="memItemLeft"><a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt; T &gt;&#160;</td><td class="memItemRight"><a class="el" href="#gad7f4cbbf606762884a62649a2381b8d7">sen::makeNonOwningTypeHandle</a> (T *type)</td></tr>
+<tr class="memdesc:gad7f4cbbf606762884a62649a2381b8d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates a non-owning type handle from a type pointer.  <br /></td></tr>
 <tr class="memitem:ga9e4e0a4d70ae8b0a35d8b01afed15256" id="r_ga9e4e0a4d70ae8b0a35d8b01afed15256"><td class="memTemplParams" colspan="2">template&lt;typename T, typename U&gt; </td></tr>
 <tr class="memitem:ga9e4e0a4d70ae8b0a35d8b01afed15256 template"><td class="memItemLeft">std::optional&lt; <a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt; T &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ga9e4e0a4d70ae8b0a35d8b01afed15256">sen::dynamicTypeHandleCast</a> (const <a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt; U &gt; &amp;handle)</td></tr>
 <tr class="memdesc:ga9e4e0a4d70ae8b0a35d8b01afed15256"><td class="mdescLeft">&#160;</td><td class="mdescRight">Downcasts the type inside the type handle to the specified one, if possible.  <br /></td></tr>
@@ -276,6 +299,96 @@ Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Classes and containers describing native and custom types. </p>
 </div><hr/><h2 id="header-inline_5Fclasses" class="groupheader">Class Documentation</h2>
+<a name="structsen_1_1_class_spec" id="structsen_1_1_class_spec"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#structsen_1_1_class_spec">&#9670;&#160;</a></span>sen::ClassSpec</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">struct sen::ClassSpec</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<div class="textblock"><p>Data of a class. </p>
+</div><table class="fieldtable">
+<tr><th colspan="3">Class Members</th></tr>
+<tr><td class="fieldtype">
+<a id="a2fc3ff6f8ad8e907d914601d99c960de" name="a2fc3ff6f8ad8e907d914601d99c960de"></a>string</td>
+<td class="fieldname">
+name</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="ac3c606b92ca4d025f0c08e4226d2efca" name="ac3c606b92ca4d025f0c08e4226d2efca"></a>string</td>
+<td class="fieldname">
+qualifiedName</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a95843efba2a08f95346b9c04817b4278" name="a95843efba2a08f95346b9c04817b4278"></a>string</td>
+<td class="fieldname">
+description</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="ad5bad8142ca203e26bee0609b43cea81" name="ad5bad8142ca203e26bee0609b43cea81"></a>vector&lt; <a class="el" href="structsen_1_1_property_spec.html">PropertySpec</a> &gt;</td>
+<td class="fieldname">
+properties</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a945ebdb1ab0c8b4737a62070c23f086e" name="a945ebdb1ab0c8b4737a62070c23f086e"></a>vector&lt; <a class="el" href="structsen_1_1_method_spec.html">MethodSpec</a> &gt;</td>
+<td class="fieldname">
+methods</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a06cdf5fbff325ad7ce0f87e975745fc9" name="a06cdf5fbff325ad7ce0f87e975745fc9"></a>vector&lt; <a class="el" href="#structsen_1_1_event_spec">EventSpec</a> &gt;</td>
+<td class="fieldname">
+events</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a27ae7cf3c359d5f51fafa06f4e15ed3f" name="a27ae7cf3c359d5f51fafa06f4e15ed3f"></a>optional&lt; <a class="el" href="structsen_1_1_method_spec.html">MethodSpec</a> &gt;</td>
+<td class="fieldname">
+constructor</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a39975d6f762bc234cb027300dc408237" name="a39975d6f762bc234cb027300dc408237"></a><a class="el" href="#ga41f81b6343554529b916c87257c46a98">ClassList</a></td>
+<td class="fieldname">
+parents</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a23c4c071c5dbf01bce9c95d761191563" name="a23c4c071c5dbf01bce9c95d761191563"></a>bool</td>
+<td class="fieldname">
+isInterface = false</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a88cd182a21f07b0f9bf663074ee09db9" name="a88cd182a21f07b0f9bf663074ee09db9"></a>bool</td>
+<td class="fieldname">
+isAbstract = false</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="a78ef4d7d2ac308a0444aad6bf28d58cc" name="a78ef4d7d2ac308a0444aad6bf28d58cc"></a><a class="el" href="#gab9fdcab791578c1606fae832db43cbb1">RemoteProxyMaker</a></td>
+<td class="fieldname">
+remoteProxyMaker = nullptr</td>
+<td class="fielddoc">
+</td></tr>
+<tr><td class="fieldtype">
+<a id="adc739a14be4efc4dc8a904a25ea116bf" name="adc739a14be4efc4dc8a904a25ea116bf"></a><a class="el" href="#ga7661f1d9b8911abc9b4183c6adc30f28">LocalProxyMaker</a></td>
+<td class="fieldname">
+localProxyMaker = nullptr</td>
+<td class="fielddoc">
+</td></tr>
+</table>
+
+</div>
+</div>
 <a name="structsen_1_1_event_spec" id="structsen_1_1_event_spec"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#structsen_1_1_event_spec">&#9670;&#160;</a></span>sen::EventSpec</h2>
 
@@ -364,6 +477,148 @@ property</td>
 </div>
 </div>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+<a id="gabf265795eec9bf425dc7942af3e8312d" name="gabf265795eec9bf425dc7942af3e8312d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gabf265795eec9bf425dc7942af3e8312d">&#9670;&#160;</a></span>PropertyList</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#gabf265795eec9bf425dc7942af3e8312d">sen::PropertyList</a> = std::vector&lt;std::shared_ptr&lt;const <a class="el" href="classsen_1_1_property.html">Property</a>&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>An unbounded list of properties. </p>
+
+</div>
+</div>
+<a id="gae1174e54676c53ea58552d40aade9735" name="gae1174e54676c53ea58552d40aade9735"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gae1174e54676c53ea58552d40aade9735">&#9670;&#160;</a></span>MethodList</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#gae1174e54676c53ea58552d40aade9735">sen::MethodList</a> = std::vector&lt;std::shared_ptr&lt;const <a class="el" href="classsen_1_1_method.html">Method</a>&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>An unbounded list of methods. </p>
+
+</div>
+</div>
+<a id="gab4e47e1217600a1c1d3892d3d01eb123" name="gab4e47e1217600a1c1d3892d3d01eb123"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gab4e47e1217600a1c1d3892d3d01eb123">&#9670;&#160;</a></span>EventList</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#gab4e47e1217600a1c1d3892d3d01eb123">sen::EventList</a> = std::vector&lt;std::shared_ptr&lt;const <a class="el" href="classsen_1_1_event.html">Event</a>&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>An unbounded list of events. </p>
+
+</div>
+</div>
+<a id="ga41f81b6343554529b916c87257c46a98" name="ga41f81b6343554529b916c87257c46a98"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga41f81b6343554529b916c87257c46a98">&#9670;&#160;</a></span>ClassList</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#ga41f81b6343554529b916c87257c46a98">sen::ClassList</a> = std::vector&lt;<a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt;const <a class="el" href="classsen_1_1_class_type.html">ClassType</a>&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>An unbounded list of raw class pointers. </p>
+
+</div>
+</div>
+<a id="gab9fdcab791578c1606fae832db43cbb1" name="gab9fdcab791578c1606fae832db43cbb1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gab9fdcab791578c1606fae832db43cbb1">&#9670;&#160;</a></span>RemoteProxyMaker</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#gab9fdcab791578c1606fae832db43cbb1">sen::RemoteProxyMaker</a> = std::function&lt;std::shared_ptr&lt;impl::RemoteObject&gt;(impl::RemoteObjectInfo&amp;&amp;)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A function that creates remote proxy objects. </p>
+
+</div>
+</div>
+<a id="ga7661f1d9b8911abc9b4183c6adc30f28" name="ga7661f1d9b8911abc9b4183c6adc30f28"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga7661f1d9b8911abc9b4183c6adc30f28">&#9670;&#160;</a></span>LocalProxyMaker</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#ga7661f1d9b8911abc9b4183c6adc30f28">sen::LocalProxyMaker</a> = std::function&lt;std::shared_ptr&lt;impl::NativeObjectProxy&gt;(<a class="el" href="classsen_1_1_native_object.html">NativeObject</a>*, const std::string&amp;)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A function that creates local proxy objects. </p>
+
+</div>
+</div>
+<a id="ga0ae0a7e64416c5ec96d99986e961584b" name="ga0ae0a7e64416c5ec96d99986e961584b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga0ae0a7e64416c5ec96d99986e961584b">&#9670;&#160;</a></span>InstanceStorageType</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#ga0ae0a7e64416c5ec96d99986e961584b">sen::InstanceStorageType</a> = std::shared_ptr&lt;<a class="el" href="classsen_1_1_native_object.html">::sen::NativeObject</a>&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A function that creates a native object. </p>
+
+</div>
+</div>
+<a id="ga3376248ae7d135c73dcc2e8512c4dc03" name="ga3376248ae7d135c73dcc2e8512c4dc03"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga3376248ae7d135c73dcc2e8512c4dc03">&#9670;&#160;</a></span>InstanceMakerFunc</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#ga3376248ae7d135c73dcc2e8512c4dc03">sen::InstanceMakerFunc</a> = std::add_pointer_t&lt;void(const std::string&amp;, const <a class="el" href="group__type__utils.html#ga3ae50544ad34402f50a10a392ba495a2">VarMap</a>&amp;, <a class="el" href="#ga0ae0a7e64416c5ec96d99986e961584b">InstanceStorageType</a>&amp;)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ga268128ecfe67b78bc2074e35e3ef327d" name="ga268128ecfe67b78bc2074e35e3ef327d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga268128ecfe67b78bc2074e35e3ef327d">&#9670;&#160;</a></span>ExportedTypesList</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#ga268128ecfe67b78bc2074e35e3ef327d">sen::ExportedTypesList</a> = std::vector&lt;std::pair&lt;<a class="el" href="#gae73ad15e959c56c8e8bf9c693da6dab2">ConstTypeHandle</a>&lt;<a class="el" href="classsen_1_1_type.html">Type</a>&gt;, <a class="el" href="#ga3376248ae7d135c73dcc2e8512c4dc03">InstanceMakerFunc</a>&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A list of types, together with a maker function. Used by package loading. </p>
+
+</div>
+</div>
 <a id="ga209fec86b73cd5364245d58960c12e4e" name="ga209fec86b73cd5364245d58960c12e4e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ga209fec86b73cd5364245d58960c12e4e">&#9670;&#160;</a></span>PropertyRelation</h2>
 
@@ -542,8 +797,66 @@ template&lt;typename T = Type&gt; </div>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="ga1c5a4dff7fda65c0a6ef64b5b1f352fe" name="ga1c5a4dff7fda65c0a6ef64b5b1f352fe"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga1c5a4dff7fda65c0a6ef64b5b1f352fe">&#9670;&#160;</a></span>operator==() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sen::operator== </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>lhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ga3b72a7741aea139f69ad6b2d87132ff0" name="ga3b72a7741aea139f69ad6b2d87132ff0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga3b72a7741aea139f69ad6b2d87132ff0">&#9670;&#160;</a></span>operator!=() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sen::operator!= </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>lhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#structsen_1_1_class_spec">ClassSpec</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ga00d033b3f23f5d1d6ed7f09c06a9315d" name="ga00d033b3f23f5d1d6ed7f09c06a9315d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ga00d033b3f23f5d1d6ed7f09c06a9315d">&#9670;&#160;</a></span>operator==()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#ga00d033b3f23f5d1d6ed7f09c06a9315d">&#9670;&#160;</a></span>operator==() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -572,7 +885,7 @@ template&lt;typename T = Type&gt; </div>
 </div>
 </div>
 <a id="ga12f37560c5de0f2d8592753b17055f4b" name="ga12f37560c5de0f2d8592753b17055f4b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ga12f37560c5de0f2d8592753b17055f4b">&#9670;&#160;</a></span>operator!=()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#ga12f37560c5de0f2d8592753b17055f4b">&#9670;&#160;</a></span>operator!=() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -646,8 +959,8 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
-<a id="gaaf5c3aa9e3ac7932c14a1f977f7d414f" name="gaaf5c3aa9e3ac7932c14a1f977f7d414f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#gaaf5c3aa9e3ac7932c14a1f977f7d414f">&#9670;&#160;</a></span>makeNonOwningTypeHandle()</h2>
+<a id="gad7f4cbbf606762884a62649a2381b8d7" name="gad7f4cbbf606762884a62649a2381b8d7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gad7f4cbbf606762884a62649a2381b8d7">&#9670;&#160;</a></span>makeNonOwningTypeHandle()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -657,7 +970,7 @@ template&lt;typename T&gt; </div>
         <tr>
           <td class="memname"><a class="el" href="classsen_1_1_type_handle.html">TypeHandle</a>&lt; T &gt; sen::makeNonOwningTypeHandle </td>
           <td>(</td>
-          <td class="paramtype">T *</td>          <td class="paramname"><span class="paramname"><em>typePtr</em></span></td><td>)</td>
+          <td class="paramtype">T *</td>          <td class="paramname"><span class="paramname"><em>type</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -667,7 +980,7 @@ template&lt;typename T&gt; </div>
 <p>Note: This is an explicit opt-out of the type-lifetime management system of the <a class="el" href="classsen_1_1_type_handle.html" title="Handle around a type that, by default, ensures the lifetime of the underlying type.">TypeHandle</a>. That is, the user is responsible for ensuring a long enough lifetime of the underlying type (e.g., through a object with static storage duration).</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">typePtr</td><td>which should be wrapped by the handle </td></tr>
+    <tr><td class="paramname">type</td><td>which should be wrapped by the handle </td></tr>
   </table>
   </dd>
 </dl>

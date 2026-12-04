@@ -12,7 +12,7 @@ var dir_20af86f609c4cf2168dc5f9503a348a2 =
     [ "hash32.h", "hash32_8h.html", "hash32_8h" ],
     [ "integer_compare.h", "integer__compare_8h.html", "integer__compare_8h" ],
     [ "iterator_adapters.h", "iterator__adapters_8h.html", "iterator__adapters_8h" ],
-    [ "memory_block.h", "memory__block_8h.html", null ],
+    [ "memory_block.h", "memory__block_8h.html", "memory__block_8h" ],
     [ "move_only_function.h", "move__only__function_8h.html", "move__only__function_8h" ],
     [ "mutex_utils.h", "mutex__utils_8h.html", "mutex__utils_8h" ],
     [ "numbers.h", "numbers_8h.html", "numbers_8h" ],
