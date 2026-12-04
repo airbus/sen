@@ -20,8 +20,10 @@ tools.cmake.cmake_layout:build_folder_vars=['settings.compiler']
 tools.build:compiler_executables={"c": "gcc-{{ gcc_version }}", "cpp": "g++-{{ gcc_version }}"}
 {% set gcc_major = gcc_version.split(".")[0] | int %}
 {% if gcc_major >= 14 %}
+# Goes out with the imgui explorer in 0.9.0, the only thing that asks for SDL.
 sdl/2.24.0:tools.build:cflags=["-Wno-error=incompatible-pointer-types"]
 {% endif %}
 {% if gcc_major >= 16 %}
-sentry-crashpad/0.6.5:tools.build:cxxflags=["-include", "cstdint"]
+# Unpinned: a version bump would stop this applying, and conan warns about neither.
+sentry-crashpad/*:tools.build:cxxflags=["-include", "cstdint"]
 {% endif %}
