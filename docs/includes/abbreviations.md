@@ -1,5 +1,4 @@
 *[CIGI]: Common Image Generator Interface
-*[CORS]: Cross-Origin Resource Sharing
 *[DDM]: Data Distribution Management, an HLA service
 *[DDS]: Data Distribution Service
 *[DIF]: Data Interchange Format
@@ -11,7 +10,6 @@
 *[ICD]: Interface Control Document
 *[IGMP]: Internet Group Management Protocol
 *[IPC]: inter-process communication
-*[JWT]: JSON Web Token
 *[LLM]: large language model
 *[MCP]: Model Context Protocol
 *[MIM]: Management Object Model and Initialization Module, part of every HLA FOM
@@ -29,7 +27,6 @@
 *[RTI]: Run-Time Infrastructure, the broker an HLA federation runs through
 *[SISO]: Simulation Interoperability Standards Organization
 *[SOM]: Simulation Object Model
-*[SSE]: Server-Sent Events
 *[STL]: Sen Type Language
 *[TCP]: Transmission Control Protocol
 *[TSC]: Time Stamp Counter

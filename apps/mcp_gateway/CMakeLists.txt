@@ -139,6 +139,8 @@ set_target_properties(mcp_gateway_build PROPERTIES FOLDER "apps")
 
 # Bake bundled-dep licenses; the metafile narrows the bake to what the .cjs actually ships.
 sen_internal_bake_npm_licenses(
+  SBOM_PARENT
+  mcp_gateway
   TARGET
   "MCP Gateway (npm)"
   SOURCE_DIR

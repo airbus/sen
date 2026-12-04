@@ -1,0 +1,16 @@
+# $schema: ../base/schema.json
+include:
+  - ../base/term.yaml
+  - ../4_school/1_school_two_classrooms_one_component.yaml
+
+load:
+  - name: influx
+    group: 3
+    transport:
+      type: Tcp
+      value:
+        address: 127.0.0.1
+        port: 8095
+    batchSize: 32
+    selections:
+      - SELECT * FROM school.primary

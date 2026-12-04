@@ -143,7 +143,6 @@ add_sen_package(
     stl/configuration.stl stl/options.stl stl/types.stl
   DEPS
     asio::asio
-    llhttp::llhttp
     nlohmann_json::nlohmann_json
     spdlog::spdlog
   BASE_PATH

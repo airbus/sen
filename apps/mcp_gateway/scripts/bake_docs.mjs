@@ -59,9 +59,7 @@ const sources = [
     folder: "components",
     uriPrefix: "sen://docs/components/",
     mode: "exclude",
-    set: new Set([
-      "rest.md",           // REST API is being deprecated in favour of jsonrpc; exclude
-    ]),
+    set: new Set(),
   },
   {
     folder: "howto_guides",

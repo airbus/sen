@@ -289,9 +289,14 @@ jobs:
           # the desktop's share is rooted at. in_environment.sh mounts the workspace at
           # its own path, so the answer is known rather than inferred.
           export WORKSPACE="$PWD"
-          # Same reason as the first of these, in standard_test.yaml. Conan writes
-          # .bat rather than .sh on Windows, where cmake takes the generator's path
-          # from the cache instead.
+          # CTest includes a fixture that configures fresh CMake projects. On Windows
+          # those projects need the MSVC and SDK environment, including rc and mt,
+          # not just the compiler path saved in the parent CMake cache.
+          if [ "${RUNNER_OS:-}" = Windows ]; then
+            cd build/${{ matrix.compiler.name }}/${{ matrix.build_type }}
+            cmd.exe /d /c 'call generators\conanbuild.bat && ctest --parallel 4 --output-junit ctestParallelReport.xml --no-tests=error --stop-on-failure --output-on-failure --timeout 20 --schedule-random -LE flaky && ctest --repeat until-pass:5 --output-junit ctestFlakyReport.xml --no-tests=ignore --stop-on-failure --output-on-failure --timeout 20 --schedule-random -L flaky'
+            exit $?
+          fi
           if [ -f build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/generators/conanbuild.sh ]; then
             source build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/generators/conanbuild.sh
           fi
