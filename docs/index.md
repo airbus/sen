@@ -104,7 +104,6 @@ an acronym nor an abbreviation, but a noun.
 - [*Log master*](components/logmaster.md) to have full control over your logs.
 - [*Tracer*](components/tracy.md) to use the frame-based tracer
   [Tracy](https://github.com/wolfpld/tracy) to inspect the behavior of your processes.
-- [*REST*](components/rest.md) API to interface with Sen through HTTP endpoints.
 
 ### Implementation
 

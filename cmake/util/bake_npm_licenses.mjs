@@ -16,6 +16,8 @@ import { createRequire } from "node:module";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve as resolvePath } from "node:path";
 
+import { bundledPackages } from "./npm_bundled.mjs";
+
 const positional = [];
 let esbuildMetafile = null;
 for (const arg of process.argv.slice(2)) {
@@ -34,15 +36,7 @@ if (!pkgDirArg || !outDirArg) {
 const pkgDir = resolvePath(pkgDirArg);
 const outDir = resolvePath(outDirArg);
 
-let bundledNames = null;
-if (esbuildMetafile) {
-  const meta = JSON.parse(readFileSync(esbuildMetafile, "utf8"));
-  bundledNames = new Set();
-  for (const inputPath of Object.keys(meta.inputs ?? {})) {
-    const m = inputPath.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/);
-    if (m) bundledNames.add(m[1]);
-  }
-}
+const bundledNames = bundledPackages(pkgDir, esbuildMetafile);
 
 const requireFromPkg = createRequire(join(pkgDir, "package.json"));
 const licenseChecker = requireFromPkg("license-checker-rseidelsohn");

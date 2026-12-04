@@ -16,13 +16,12 @@
 *.xml.cpp
 *_build_info.cpp
 *sen_exported_types.cpp
-# explorer, shell and rest are deprecated in 0.8.0: their lines would sit in the denominator as
+# explorer and shell are deprecated in 0.8.0: their lines would sit in the denominator as
 # permanently uncovered and hide movement everywhere else. Drop each when its code goes, so the
 # pattern never outlives the directory it names. cli_remote_shell goes with them: it builds only
 # under SEN_BUILD_SHELL and links the shell's terminal_lib.
 *components/explorer/*
 *components/shell/*
-*components/rest/*
 *apps/cli_remote_shell/*
 # The examples demonstrate an API rather than covering it, so they are not a shortfall.
 *examples/*
