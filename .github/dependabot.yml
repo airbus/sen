@@ -144,7 +144,7 @@ updates:
           - minor
           - patch
 
-  # The two python manifests. Same shape as the javascript projects: grouped for the
+  # The documentation Python manifest. Same shape as the javascript projects: grouped for the
   # updates that carry no decision, and majors left on their own.
   - package-ecosystem: pip
     directory: /docs
@@ -162,32 +162,6 @@ updates:
           - minor
           - patch
       docs-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
-
-
-  # The two python manifests. Same shape as the javascript projects: grouped for the
-  # updates that carry no decision, and majors left on their own.
-  - package-ecosystem: pip
-    directory: /examples/apps/rest_python
-    schedule:
-      interval: monthly
-    commit-message:
-      prefix: "chore(deps)"
-    open-pull-requests-limit: 10
-    groups:
-      rest-python-example:
-        applies-to: version-updates
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
-      rest-python-example-security:
         applies-to: security-updates
         patterns:
           - "*"

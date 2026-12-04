@@ -37,7 +37,6 @@ bare container does not mean the tree is broken:
 
 | Suite | Behavior outside CI |
 | --- | --- |
-| `RestE2EFixture.*` | Flaky-labeled (retried up to 5×). Binds a fixed local port; leftover server processes or parallel runs make it fail. |
 | `CliPackageInit*` | End-to-end scaffolding of `sen package init`; sensitive to the surrounding environment and known to fail in bare containers. |
 | kernel `transport` / `runtime_compatibility` / `crash_report` / `type_clash` | Not built. They are commented out in `libs/kernel/test/CMakeLists.txt` until the pipeline can host them. When they come back they drive several `sen run` processes through `runner.py`, so they need no container, but they do need the `ether` and `py` components in the build. |
 | kernel `object_sync` / `interest_filtering` | Linux only, and registered only when the build opts in: `object_sync` needs `-DSEN_INTEGRATION_TEST_IMAGE=<image>` and `SEN_BUILD_ETHER`, `interest_filtering` needs `SEN_BUILD_ETHER`. Not registered otherwise, so a plain local run stays green rather than failing. `object_sync` additionally needs a Docker daemon plus the `docker` and `testcontainers` Python packages, installed as described under the table. The stress suites are not registered at all. |

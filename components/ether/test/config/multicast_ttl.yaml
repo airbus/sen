@@ -1,0 +1,4 @@
+load:
+  - name: ether
+    group: 10
+    multicastTtl: 5

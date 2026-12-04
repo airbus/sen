@@ -129,7 +129,7 @@ them to have precisely timed updates. The default values are the following:
 - **Kernel Component**: it is a low frequency component in charge of maintenance/monitoring work. It
   does not require high precision wake-up times, so the default sleep policy for it is
   `SystemSleep`.
-- **Loaded components** (ether, explorer, influx, jsonrpc, logmaster, py, recorder, replayer, rest,
+- **Loaded components** (ether, explorer, influx, jsonrpc, logmaster, py, recorder, replayer,
   shell, tracy, webexplorer): None of them requires a high precision for its updates, therefore
   their default sleep policy is `SystemSleep`.
 - **Built Components**: Components build by Sen on behalf of users default to the `PrecisionSleep`

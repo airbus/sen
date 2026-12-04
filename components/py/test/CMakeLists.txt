@@ -95,6 +95,31 @@ add_sen_integration_test(
   REQ_DEPS cli_run
 )
 
+add_sen_integration_test(
+  py_missing_module_test
+  DESCRIPTION
+  "Reports an error when the configured Python module cannot be imported and exits cleanly without crashing."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/missing_module.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+add_sen_integration_test(
+  py_run_raises_test
+  DESCRIPTION
+  "Reports an exception raised by a module's run() and exits cleanly without crashing."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/run_raises.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+set_tests_properties(py_missing_module_test PROPERTIES WILL_FAIL TRUE)
+set_tests_properties(py_run_raises_test PROPERTIES WILL_FAIL TRUE)
+
 append_test_env_modification(
   py_modify_objects_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
@@ -114,3 +139,5 @@ append_test_env_modification(
 )
 
 append_test_env_modification(py_stop_raises_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(py_run_raises_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")

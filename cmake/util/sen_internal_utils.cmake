@@ -261,35 +261,6 @@ macro(sen_internal_component_guard)
 endmacro()
 
 function(sen_internal_install target_name)
-  # install the gen object library (cmake requires it)
-  if(TARGET ${target_name}_gen)
-    get_target_property(_type ${target_name}_gen TYPE)
-    if(_type STREQUAL "OBJECT_LIBRARY")
-      install(
-        TARGETS ${target_name}_gen
-        EXPORT sen_targets
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-      )
-    endif()
-  endif()
-
-  # install the obj library (cmake requires it)
-  # TODO SEN-1354: Investigate why cmake requires to add the obj target to the installation export group
-  if(TARGET ${target_name}_obj)
-    get_target_property(_type ${target_name}_obj TYPE)
-    if(_type STREQUAL "OBJECT_LIBRARY")
-      install(
-        TARGETS ${target_name}_obj
-        EXPORT sen_targets
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-      )
-    endif()
-  endif()
-
   # Python has not searched PATH for an extension module's dependencies since 3.8, so on Windows the
   # module must sit beside the DLLs it links or a plain import fails.
   set(_library_destination ${CMAKE_INSTALL_LIBDIR})
@@ -351,6 +322,7 @@ function(sen_internal_bake_npm_licenses)
       ESBUILD_METAFILE
       NPM_TARGET
       BUNDLE_TARGET
+      SBOM_PARENT
   )
   cmake_parse_arguments(
     _args
@@ -386,16 +358,33 @@ function(sen_internal_bake_npm_licenses)
   set(_sentinel ${CMAKE_CURRENT_BINARY_DIR}/${_target_slug}_npm_licenses.stamp)
 
   set(_extra_args)
-  set(_extra_deps)
+  # Both steps read which packages a bundle contains from this module, so a change to it re-runs
+  # them.
+  set(_extra_deps ${PROJECT_SOURCE_DIR}/cmake/util/npm_bundled.mjs)
   if(_args_ESBUILD_METAFILE)
     list(APPEND _extra_args --esbuild-metafile=${_args_ESBUILD_METAFILE})
     list(APPEND _extra_deps ${_args_ESBUILD_METAFILE})
   endif()
 
+  # The bill of materials' npm half, from the same tree and metafile as the licences. Written only
+  # where a caller names the Sen element that ships the bundle. It carries its own COMMAND keyword
+  # and runs before the sentinel, which a failure would otherwise leave behind.
+  set(_sbom_command)
+  if(_args_SBOM_PARENT)
+    set(_sbom_script ${PROJECT_SOURCE_DIR}/cmake/util/npm_sbom.mjs)
+    set(_sbom_out ${CMAKE_BINARY_DIR}/sbom/npm/${_args_SBOM_PARENT}.json)
+    list(APPEND _extra_deps ${_sbom_script})
+    set(_sbom_command
+        COMMAND ${CMAKE_COMMAND} -E env --modify "PATH=path_list_prepend:${_node_bin_dir}"
+        ${_node_bin_dir}/node ${_sbom_script} ${_args_SOURCE_DIR} "${_sbom_out}" --parent=${_args_SBOM_PARENT}
+        --section=${_args_TARGET} --npm-exec=${_args_NPM_EXEC} ${_extra_args}
+    )
+  endif()
+
   add_custom_command(
     OUTPUT ${_sentinel}
     COMMAND ${CMAKE_COMMAND} -E env --modify "PATH=path_list_prepend:${_node_bin_dir}" ${_node_bin_dir}/node
-            ${_script} ${_args_SOURCE_DIR} "${_out_dir}" ${_extra_args}
+            ${_script} ${_args_SOURCE_DIR} "${_out_dir}" ${_extra_args} ${_sbom_command}
     COMMAND ${CMAKE_COMMAND} -E touch ${_sentinel}
     DEPENDS ${_args_NPM_SENTINEL} ${_script} ${_extra_deps}
     COMMENT "Aggregating npm licenses for ${_args_TARGET} -> ${_out_dir}"

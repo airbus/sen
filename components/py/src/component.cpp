@@ -13,6 +13,7 @@
 #include "sen/core/base/duration.h"
 #include "sen/core/base/numbers.h"
 #include "sen/core/base/result.h"
+#include "sen/core/base/scope_guard.h"
 #include "sen/core/io/util.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/object_source.h"
@@ -65,6 +66,14 @@ namespace sen::components::py
 
 struct PyComponent: public kernel::Component
 {
+private:
+  struct ModuleNode
+  {
+    pybind11::module_ pyModule;
+    std::map<std::string, ModuleNode, std::less<>> subModules;
+  };
+
+public:
   [[nodiscard]] kernel::FuncResult load(kernel::LoadApi&& api) override
   {
     // instantiate the package manager
@@ -89,18 +98,21 @@ struct PyComponent: public kernel::Component
   {
     pybind11::scoped_interpreter guard {};
 
+    ModuleNode senModule;
+    pybind11::module userModule;
+
     // load our module to register our functions
-    senModule_.pyModule = pybind11::module_::import("sen");
+    senModule.pyModule = pybind11::module_::import("sen");
 
     // make the package types available to Python
-    addImportedTypes();
-    senModule_.pyModule.reload();
+    addImportedTypes(senModule);
+    senModule.pyModule.reload();
 
     if (!config_.module.empty())
     {
       try
       {
-        userModule_ = pybind11::module::import(config_.module.c_str());
+        userModule = pybind11::module::import(config_.module.c_str());
       }
       catch (const pybind11::error_already_set& err)
       {
@@ -108,9 +120,9 @@ struct PyComponent: public kernel::Component
       }
 
       RunApi apiWrapper(&api, config_.freqHz, packageManager_.get());
-      senModule_.pyModule.attr("api") = apiWrapper;
+      senModule.pyModule.attr("api") = apiWrapper;
 
-      auto runFunction = getFunctionIfExists("run");
+      auto runFunction = getFunctionIfExists(userModule, "run");
       if (runFunction)
       {
         try
@@ -126,11 +138,24 @@ struct PyComponent: public kernel::Component
 
     std::shared_ptr<InterpreterObj> interpreterObj;
     std::shared_ptr<ObjectSource> bus;
+    // The bus holds a reference, so leaving it registered outlives the interpreter guard above
+    // and every method on it takes the GIL.
+    auto interpreterGuard = makeScopeGuard(
+      [&bus, &interpreterObj]()
+      {
+        if (interpreterObj)
+        {
+          bus->remove(interpreterObj);
+          interpreterObj.reset();
+        }
+      });
+
     if (!config_.bus.empty())
     {
       bus = api.getSource(config_.bus);
-      interpreterObj = std::make_shared<InterpreterObj>("interpreter");
-      bus->add(interpreterObj);
+      auto obj = std::make_shared<InterpreterObj>("interpreter");
+      bus->add(obj);
+      interpreterObj = std::move(obj);
     }
 
     kernel::FuncResult result = done();
@@ -138,7 +163,7 @@ struct PyComponent: public kernel::Component
     if (!config_.module.empty())
     {
 
-      if (auto updateFunction = getFunctionIfExists("update"); updateFunction)
+      if (auto updateFunction = getFunctionIfExists(userModule, "update"); updateFunction)
       {
         result = api.execLoop(Duration::fromHertz(config_.freqHz),
                               [&updateFunction]()
@@ -176,7 +201,7 @@ struct PyComponent: public kernel::Component
     // error, the interpreter guard above is gone, and formatting a Python error takes the GIL.
     if (!config_.module.empty())
     {
-      auto stopFunction = getFunctionIfExists("stop");
+      auto stopFunction = getFunctionIfExists(userModule, "stop");
       if (stopFunction)
       {
         try
@@ -195,56 +220,36 @@ struct PyComponent: public kernel::Component
       }
     }
 
-    // The bus holds a reference, so leaving it registered outlives the interpreter guard below
-    // and every method on it takes the GIL.
-    if (interpreterObj)
-    {
-      bus->remove(interpreterObj);
-      interpreterObj.reset();
-    }
-
-    // clear the created submodules
-    userModule_ = {};
-    senModule_.subModules = {};
-    definedEnums_.clear();
-    senModule_ = {};
-
     return result;
   }
 
   [[nodiscard]] bool isRealTimeOnly() const noexcept override { return true; }
 
-  void addImportedTypes()
+  void addImportedTypes(ModuleNode& senModule) const
   {
+    std::set<std::string, std::less<>> definedEnums;
     const auto& allTypes = packageManager_->getImportedTypes().getAll();
     for (const auto& [typeName, regType]: allTypes)
     {
       if (const auto* type = regType->asEnumType())
       {
-        if (definedEnums_.count(typeName) == 0)
+        if (definedEnums.count(typeName) == 0)
         {
           auto tokens = impl::split(std::string(type->getQualifiedName()), '.');
-          const auto& ns = getOrCreateNamespace(tokens, senModule_);
+          const auto& ns = getOrCreateNamespace(tokens, senModule);
 
           for (const auto& enumerator: type->getEnums())
           {
             ns.attr(enumerator.name.c_str()) = enumerator.name;
           }
-          definedEnums_.insert(typeName);
+          definedEnums.insert(typeName);
         }
       }
     }
   }
 
 private:
-  struct ModuleNode
-  {
-    pybind11::module_ pyModule;
-    std::map<std::string, ModuleNode, std::less<>> subModules;
-  };
-
-private:
-  [[nodiscard]] pybind11::module_& getOrCreateNamespace(std::vector<std::string> path, ModuleNode& currentNode)
+  [[nodiscard]] static pybind11::module_& getOrCreateNamespace(std::vector<std::string> path, ModuleNode& currentNode)
   {
     // the front element is the current namespace
     auto currentPathElem = path.front();
@@ -281,11 +286,11 @@ private:
     return getOrCreateNamespace(path, itr->second);
   }
 
-  [[nodiscard]] pybind11::function getFunctionIfExists(std::string_view name) const
+  [[nodiscard]] static pybind11::function getFunctionIfExists(const pybind11::module& userModule, std::string_view name)
   {
     try
     {
-      return pybind11::reinterpret_borrow<pybind11::function>(userModule_.attr(name.data()));
+      return pybind11::reinterpret_borrow<pybind11::function>(userModule.attr(name.data()));
     }
     catch (const std::exception&)
     {
@@ -296,10 +301,6 @@ private:
 private:
   Configuration config_;
   std::unique_ptr<kernel::PackageManager> packageManager_;
-  std::set<std::string, std::less<>> definedEnums_;
-  std::map<std::string, pybind11::module_, std::less<>> namespaces_;
-  ModuleNode senModule_;
-  pybind11::module userModule_;
 };
 
 }  // namespace sen::components::py

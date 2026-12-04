@@ -25,7 +25,6 @@ Sen ships components you load rather than write.
   orchestrators and functional logic.
 - A gateway to [*InfluxDB*](influx.md), which can be connected to Grafana to inspect and
   analyze data.
-- A [*REST*](rest.md) API for interfacing with non-Sen systems.
 - A [*JSON-RPC*](jsonrpc.md) server over WebSocket, with a
   [TypeScript client](jsonrpc_ts_client.md) for browser and Node applications.
 - An [*MCP gateway*](mcp_gateway.md) that lets a Large Language Model observe and drive a running
@@ -41,9 +40,9 @@ Sen ships components you load rather than write.
 Let's take an example. Imagine that you have a system made of four functional components, and you
 want to have the *ether* component to allow them to interact with other systems. You need the
 *term* during development to test your functionality. The *explorer* also helps you visualize
-what's going on and monitor the execution. The *REST* helps you by allowing a script to stimulate
-and test your system. Finally, you also sometimes store the execution data using the *recorder*
-component.
+what's going on and monitor the execution. The *JSON-RPC* component helps you by allowing an
+external script to stimulate and test your system. Finally, you also sometimes store the execution
+data using the *recorder* component.
 
 Your system might look like this:
 
