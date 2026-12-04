@@ -172,8 +172,6 @@ plugins:
       exclude:
         - snippets/*
         - licenses/licensed_code_in_sen.md
-  - redoc-tag:
-      height: 100vh
 
 # --------------------------------------------------------------------------------------------------------------------#
 # Navigation
@@ -229,7 +227,6 @@ nav:
       - Replayer: components/replaying.md
       - Ether: components/ether.md
       - Log master: components/logmaster.md
-      - REST: components/rest.md
       - JSON-RPC: components/jsonrpc.md
       - JSON-RPC TypeScript client: components/jsonrpc_ts_client.md
       - MCP Gateway: components/mcp_gateway.md

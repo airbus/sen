@@ -178,8 +178,7 @@ has the commands.
 - *[Web Explorer](https://airbus.github.io/sen/latest/components/webexplorer.html)* to inspect and interact with your
   system (objects, events, sessions, plots) from a browser, served by Sen itself. In beta, and it replaces the native
   *[Explorer GUI](https://airbus.github.io/sen/latest/components/explorer.html)*, which will be deprecated in 0.8.0.
-- *[REST API Server](https://airbus.github.io/sen/latest/components/rest.html)* or
-  *[JSON-RPC over WebSocket](https://airbus.github.io/sen/latest/components/jsonrpc.html)* for interfacing external
+- *[JSON-RPC over WebSocket](https://airbus.github.io/sen/latest/components/jsonrpc.html)* for interfacing external
   (non-Sen) systems, with an in-tree
   [TypeScript client](https://airbus.github.io/sen/latest/components/jsonrpc_ts_client.html) (`@sen/client`) and React
   hooks for browser / Node.js consumers.
