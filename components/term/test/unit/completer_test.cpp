@@ -959,10 +959,10 @@ TEST(CompleterMethod, IdenticalClassSpecsHaveDistinctCaches)
   auto instance2 = ClassType::make(spec);
 
   Completer completer;
-  const auto& comp1 = CompleterTestAccess::getMethodCompletions(completer, instance1);
-  const auto& comp2 = CompleterTestAccess::getMethodCompletions(completer, instance2);
+  const auto* comp1 = &CompleterTestAccess::getMethodCompletions(completer, instance1);
+  const auto* comp2 = &CompleterTestAccess::getMethodCompletions(completer, instance2);
 
-  EXPECT_NE(&comp1, &comp2);
+  EXPECT_NE(comp1, comp2);
 }
 
 /// @test
