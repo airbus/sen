@@ -1,3 +1,50 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="Node000000" href="$structstd_1_1hash_3_01sen_1_1kernel_1_1_participant_addr_01_4.html" title=" " alt="" coords="5,5,157,45"/>
+<area shape="rect" id="Node000000" title=" " alt="" coords="49,277,181,317"/>
+<area shape="rect" id="Node000001" href="$classsen_1_1_fixed_memory_block_pool.html" title="A simple pool for fixed&#45;size memory blocks." alt="" coords="283,121,472,161"/>
+<area shape="poly" id="edge78_Node000000_Node000001" title=" " alt="" coords="144,265,201,217,235,192,271,170,298,158,300,163,273,175,238,196,204,221,148,269"/>
+<area shape="rect" id="Node000003" href="$classsen_1_1_interest.html" title="Declares interest on objects that satisfy a set of conditions." alt="" coords="330,185,425,211"/>
+<area shape="poly" id="edge79_Node000000_Node000003" title=" " alt="" coords="163,268,214,243,271,219,329,204,331,209,273,225,216,248,165,273"/>
+<area shape="rect" id="Node000004" href="$classsen_1_1_object.html" title="A sen object." alt="" coords="333,235,422,260"/>
+<area shape="poly" id="edge80_Node000000_Node000004" title=" " alt="" coords="194,279,332,253,333,258,195,284"/>
+<area shape="rect" id="Node000006" href="$classsen_1_1_object_provider.html" title="Base class for an entity that is able to produce objects." alt="" coords="309,284,446,309"/>
+<area shape="poly" id="edge82_Node000000_Node000006" title=" " alt="" coords="194,294,308,294,308,299,194,299"/>
+<area shape="rect" id="Node000017" title=" " alt="" coords="295,468,459,493"/>
+<area shape="poly" id="edge84_Node000000_Node000017" title=" " alt="" coords="157,322,359,466,356,470,154,327"/>
+<area shape="rect" id="Node000021" href="$classsen_1_1kernel_1_1_session_info_provider.html" title=" " alt="" coords="296,518,459,558"/>
+<area shape="poly" id="edge88_Node000000_Node000021" title=" " alt="" coords="135,328,157,368,189,415,228,462,274,502,297,516,294,520,270,507,224,466,184,418,153,371,130,331"/>
+<area shape="rect" id="Node000023" href="$classsen_1_1kernel_1_1_sessions_discoverer.html" title=" " alt="" coords="272,583,483,608"/>
+<area shape="poly" id="edge89_Node000000_Node000023" title=" " alt="" coords="128,329,147,382,177,447,219,513,245,542,274,568,296,580,293,585,270,572,241,546,215,516,172,450,142,384,123,331"/>
+<area shape="rect" id="Node000005" href="$classsen_1_1_native_object.html" title="An object instantiated in this process. This is the base class for all user&#45;implemented objects." alt="" coords="563,5,690,31"/>
+<area shape="poly" id="edge81_Node000004_Node000005" title=" " alt="" coords="435,242,460,234,481,220,497,199,504,177,506,155,504,132,503,109,504,86,512,63,529,40,544,29,562,21,564,26,547,33,533,44,516,65,509,87,508,109,509,132,511,155,509,178,502,201,484,224,462,239,436,247"/>
+<area shape="rect" id="Node000007" href="$classsen_1_1_object_mux.html" title="Converts multiple object providers into one. Providers might reside in different threads...." alt="" coords="569,55,684,80"/>
+<area shape="poly" id="edge83_Node000006_Node000007" title=" " alt="" coords="458,284,481,269,497,248,504,227,506,205,504,182,504,137,512,113,529,91,547,78,568,70,570,75,550,82,533,95,517,116,510,137,510,182,511,205,509,228,502,251,484,273,461,289"/>
+<area shape="rect" id="Node000018" href="$classsen_1_1_callback.html" title=" " alt="" coords="539,574,714,614"/>
+<area shape="poly" id="edge85_Node000017_Node000018" title=" " alt="" coords="469,496,484,504,500,518,509,532,518,546,532,560,554,572,551,576,529,564,514,550,505,535,496,521,481,508,467,501"/>
+<area shape="rect" id="Node000019" href="$classsen_1_1_callback.html" title=" " alt="" coords="537,638,717,678"/>
+<area shape="poly" id="edge86_Node000017_Node000019" title=" " alt="" coords="473,496,484,504,498,519,505,534,510,565,514,595,521,610,533,624,548,636,545,640,529,628,516,612,509,597,505,566,500,536,493,522,481,508,470,500"/>
+<area shape="rect" id="Node000020" href="$classsen_1_1_callback.html" title="Base class for event or method callbacks. It stores the queue where to push the response...." alt="" coords="539,702,714,742"/>
+<area shape="poly" id="edge87_Node000017_Node000020" title=" " alt="" coords="473,495,485,504,502,527,510,551,512,574,510,597,510,643,517,666,533,688,547,700,544,704,529,692,512,668,505,644,505,597,506,574,505,552,497,530,481,508,470,499"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_fixed_memory_block_pool_base.html" title="Base class for FixedMemoryBlockPool. Splitting FixedMemoryBlockPool into two classes helps in prevent..." alt="" coords="5,128,224,153"/>
+<area shape="poly" id="edge90_Node000002_Node000001" title=" " alt="" coords="238,138,282,138,282,143,238,143"/>
+<area shape="rect" id="Node000008" href="$classsen_1_1_object_provider_listener.html" title="Allows reacting to objects being added or removed to an object provider. It automatically unregisters..." alt="" coords="286,333,469,359"/>
+<area shape="poly" id="edge98_Node000008_Node000007" title=" " alt="" coords="476,324,481,319,500,291,508,264,508,236,504,207,501,178,501,149,509,120,529,91,547,77,568,69,570,74,550,82,533,95,514,122,506,150,506,178,510,207,513,236,513,265,505,294,485,322,479,328"/>
+<area shape="rect" id="Node000009" href="$classsen_1_1_object_list.html" title=" " alt="" coords="539,510,715,550"/>
+<area shape="poly" id="edge91_Node000008_Node000009" title=" " alt="" coords="403,367,476,442,532,494,558,507,555,512,529,499,473,446,399,371"/>
+<area shape="rect" id="Node000010" href="$classsen_1_1_object_list.html" title=" " alt="" coords="543,105,710,145"/>
+<area shape="poly" id="edge92_Node000008_Node000010" title=" " alt="" coords="475,324,481,319,496,299,503,280,505,239,506,198,513,176,529,155,544,143,547,147,533,159,518,179,511,199,510,240,509,281,501,302,485,323,478,328"/>
+<area shape="rect" id="Node000011" href="$classsen_1_1_object_list.html" title=" " alt="" coords="543,169,711,209"/>
+<area shape="poly" id="edge93_Node000008_Node000011" title=" " alt="" coords="472,325,481,319,492,307,499,296,505,271,510,245,517,232,529,219,546,207,549,211,532,223,522,235,515,247,510,272,504,298,496,310,484,323,475,329"/>
+<area shape="rect" id="Node000012" href="$classsen_1_1_object_list.html" title=" " alt="" coords="537,233,717,273"/>
+<area shape="poly" id="edge94_Node000008_Node000012" title=" " alt="" coords="461,327,481,318,505,301,529,282,556,270,558,275,532,287,508,305,484,323,462,332"/>
+<area shape="rect" id="Node000013" href="$classsen_1_1_object_list.html" title=" " alt="" coords="531,297,723,337"/>
+<area shape="poly" id="edge95_Node000008_Node000013" title=" " alt="" coords="482,331,530,325,531,331,482,336"/>
+<area shape="rect" id="Node000014" href="$classsen_1_1_muxed_provider_listener.html" title="An extended ObjectProviderListener that works together with ObjectMux and notifies when objects provi..." alt="" coords="535,361,719,387"/>
+<area shape="poly" id="edge96_Node000008_Node000014" title=" " alt="" coords="483,355,535,361,534,366,482,360"/>
+<area shape="rect" id="Node000015" href="$classsen_1_1_object_list.html" title="A list of objects that is managed by some source based on user&#45;expressed interests." alt="" coords="556,411,697,436"/>
+<area shape="poly" id="edge97_Node000008_Node000015" title=" " alt="" coords="428,361,531,395,576,408,574,413,530,401,426,366"/>
+<area shape="rect" id="Node000016" href="$classsen_1_1_object_ref.html" title="Object references may or may not hold an object instance. Their value is set by a provider based on s..." alt="" coords="556,460,697,485"/>
+<area shape="poly" id="edge99_Node000008_Node000016" title=" " alt="" coords="406,365,462,405,532,445,567,457,565,462,530,450,459,410,403,369"/>
+<area shape="rect" id="Node000022" href="$classsen_1_1kernel_1_1_source_info.html" title="Provides information about sources as strings." alt="" coords="36,553,193,579"/>
+<area shape="poly" id="edge100_Node000022_Node000021" title=" " alt="" coords="207,554,295,544,296,549,207,559"/>
+<area shape="poly" id="edge101_Node000022_Node000023" title=" " alt="" coords="207,574,272,581,272,586,207,579"/>
 </map>

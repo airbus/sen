@@ -12,6 +12,6 @@ var type_8h =
       [ "sen::TransportMode::confirmed", "group__types.html#ggae77540f91f8683ce9ee82122246dee50aeda721c5f8c61daee37ca15ce3c4d881", null ]
     ] ],
     [ "sen::TypeHandle", "group__types.html#gad32b941db8ff86c57594779fd0519069", null ],
-    [ "sen::makeNonOwningTypeHandle", "group__types.html#gaaf5c3aa9e3ac7932c14a1f977f7d414f", null ],
+    [ "sen::makeNonOwningTypeHandle", "group__types.html#gad7f4cbbf606762884a62649a2381b8d7", null ],
     [ "sen::dynamicTypeHandleCast", "group__types.html#ga9e4e0a4d70ae8b0a35d8b01afed15256", null ]
 ];

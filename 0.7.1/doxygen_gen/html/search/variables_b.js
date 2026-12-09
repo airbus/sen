@@ -11,10 +11,11 @@ var searchData=
   ['maxvalue_8',['maxValue',['../structsen_1_1_quantity_spec.html#a4c0f2fa9b6a3c07e937d9b5e7ea7b2d7',1,'sen::QuantitySpec']]],
   ['members_9',['members',['../group__lang.html#afa623ab43ea8cbd29c67e014eda5aedf',1,'sen::lang::StlClassStatement']]],
   ['methodhashseed_10',['methodHashSeed',['../group__hash.html#ga5b2ca3d331a361818d14bd7960027f80',1,'sen']]],
-  ['min_11',['min',['../group__lang.html#a6207bc5c2ac150284b5c90458082b453',1,'sen::lang::StlBetweenExpr']]],
-  ['minvalue_12',['minValue',['../structsen_1_1_quantity_spec.html#a12b1956aa26550ca198e42f888ef22c7',1,'sen::QuantitySpec']]],
-  ['missedframecount_13',['missedFrameCount',['../namespacesen_1_1kernel.html#a9caffe2e8af0440f0b8ff513991be969',1,'sen::kernel::ComponentMonitoringInfo']]],
-  ['mod_14',['mod',['../structsen_1_1_has_operator.html#a2cdaa9c08b1777118b55eb09d72ef05a',1,'sen::HasOperator']]],
-  ['mode_15',['mode',['../group__db.html#a2193cb22d2fa2ca90e8559264af299e5',1,'sen::db::RecordingMergeSettings']]],
-  ['mul_16',['mul',['../structsen_1_1_has_operator.html#aa3e36d90360e4177c06008e73e911eda',1,'sen::HasOperator']]]
+  ['methods_11',['methods',['../group__types.html#a945ebdb1ab0c8b4737a62070c23f086e',1,'sen::ClassSpec']]],
+  ['min_12',['min',['../group__lang.html#a6207bc5c2ac150284b5c90458082b453',1,'sen::lang::StlBetweenExpr']]],
+  ['minvalue_13',['minValue',['../structsen_1_1_quantity_spec.html#a12b1956aa26550ca198e42f888ef22c7',1,'sen::QuantitySpec']]],
+  ['missedframecount_14',['missedFrameCount',['../namespacesen_1_1kernel.html#a9caffe2e8af0440f0b8ff513991be969',1,'sen::kernel::ComponentMonitoringInfo']]],
+  ['mod_15',['mod',['../structsen_1_1_has_operator.html#a2cdaa9c08b1777118b55eb09d72ef05a',1,'sen::HasOperator']]],
+  ['mode_16',['mode',['../group__db.html#a2193cb22d2fa2ca90e8559264af299e5',1,'sen::db::RecordingMergeSettings']]],
+  ['mul_17',['mul',['../structsen_1_1_has_operator.html#aa3e36d90360e4177c06008e73e911eda',1,'sen::HasOperator']]]
 ];
