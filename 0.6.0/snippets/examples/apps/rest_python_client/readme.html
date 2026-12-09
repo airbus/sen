@@ -7,13 +7,13 @@
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="Sen Software Infrastructure" name="description"/>
 <meta content="Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS" name="author"/>
-<link href="https://airbus.github.io/sen/0.6.0/snippets/examples/apps/rest_python/readme.html" rel="canonical"/>
-<link href="../../config/9_hla_servers/readme.html" rel="prev"/>
+<link href="https://airbus.github.io/sen/0.6.0/snippets/examples/apps/rest_python_client/readme.html" rel="canonical"/>
+<link href="../rest_web_client/readme.html" rel="prev"/>
 <link href="../../../fom.html" rel="next"/>
 <link href="../../../../assets/images/logo_simple.svg" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.7.7" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.7.4" name="generator"/>
 <title>Python REST Client - Sen</title>
-<link href="../../../../assets/stylesheets/main.ec1eaa64.min.css" rel="stylesheet"/>
+<link href="../../../../assets/stylesheets/main.484c7ddc.min.css" rel="stylesheet"/>
 <link href="../../../../assets/stylesheets/palette.ab4e12ef.min.css" rel="stylesheet"/>
 <style>:root{--md-admonition-icon--note:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M0%203.75C0%202.784.784%202%201.75%202h12.5c.966%200%201.75.784%201.75%201.75v8.5A1.75%201.75%200%200%201%2014.25%2014H1.75A1.75%201.75%200%200%201%200%2012.25Zm1.75-.25a.25.25%200%200%200-.25.25v8.5c0%20.138.112.25.25.25h12.5a.25.25%200%200%200%20.25-.25v-8.5a.25.25%200%200%200-.25-.25ZM3.5%206.25a.75.75%200%200%201%20.75-.75h7a.75.75%200%200%201%200%201.5h-7a.75.75%200%200%201-.75-.75m.75%202.25h4a.75.75%200%200%201%200%201.5h-4a.75.75%200%200%201%200-1.5%22/%3E%3C/svg%3E');}</style>
 <script src="https://unpkg.com/iframe-worker/shim"></script>
@@ -1197,6 +1197,18 @@
   </span>
 </a>
 </li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../rest_web_client/readme.html">
+<span class="md-ellipsis">
+    
+  
+    JavaScript REST Client
+  
+
+    
+  </span>
+</a>
+</li>
 <li class="md-nav__item md-nav__item--active">
 <input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
 <label class="md-nav__link md-nav__link--active" for="__toc">
@@ -1344,9 +1356,13 @@
 <blockquote>
 <p><strong>Prerequisites:</strong> Familiarity with the <a href="../../../../components/rest.html">REST API Component</a>. Python 3 installed.</p>
 </blockquote>
-<p>This example demonstrates how to interact with the Sen REST API using Python. Building a proper client in Python allows you to programmatically authenticate, create interests, discover objects, invoke methods, and easily handle real-time Server-Sent Events (SSE) push notifications.</p>
+<p>This example demonstrates how to interact with the Sen REST API using Python.
+Building a proper client in Python allows you to programmatically authenticate, create interests, discover objects,
+invoke methods, and easily handle real-time Server-Sent Events (SSE) push notifications.</p>
 <h2 id="the-python-client">The Python Client<a class="headerlink" href="#the-python-client" title="Permanent link">¶</a></h2>
-<p>The example consists of a Python script <code>sen_client.py</code> that implements a <code>SenClient</code> class. This class uses the <code>requests</code> library for standard HTTP requests and <code>sseclient</code> for handling the persistent Server-Sent Events connection in a background thread.</p>
+<p>The example consists of a Python script <code>sen_client.py</code> that implements a <code>SenClient</code> class.
+This class uses the <code>requests</code> library for standard HTTP requests and <code>sseclient</code> for handling the persistent
+Server-Sent Events connection in a background thread.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="" id="__tabbed_1_1" name="__tabbed_1" type="radio"/><input id="__tabbed_1_2" name="__tabbed_1" type="radio"/><div class="tabbed-labels"><label for="__tabbed_1_1"><em>sen_client.py</em></label><label for="__tabbed_1_2"><em>requirements.txt</em></label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -1635,19 +1651,24 @@
 <h2 id="what-happens-under-the-hood">What happens under the hood<a class="headerlink" href="#what-happens-under-the-hood" title="Permanent link">¶</a></h2>
 <p>When you execute <code>sen_client.py</code>, the script performs the following sequence of actions:</p>
 <ol>
-<li><strong>Authentication:</strong> It connects to <code>/api/auth</code> with a client ID (<code>my-client-id</code>) and retrieves a JWT token. This token is automatically attached to the <code>Authorization</code> header for all subsequent requests.</li>
-<li><strong>SSE Connection:</strong> It spawns a background thread that connects to <code>/api/sse</code>. This thread listens for push notifications (like <code>object_added</code> or <code>invoke</code> results) and prints them to the console in real-time.</li>
+<li><strong>Authentication:</strong> It connects to <code>/api/auth</code> with a client ID (<code>my-client-id</code>) and retrieves a JWT token.
+This token is automatically attached to the <code>Authorization</code> header for all subsequent requests.</li>
+<li><strong>SSE Connection:</strong> It spawns a background thread that connects to <code>/api/sse</code>.
+This thread listens for push notifications (like <code>object_added</code> or <code>invoke</code> results) and prints them to the console in real-time.</li>
 <li><strong>Session Discovery:</strong> It queries <code>/api/sessions</code> to list available Sen sessions.</li>
-<li><strong>Creating an Interest:</strong> It creates an interest named <code>new_interest</code> with the query <code>SELECT * FROM local.kernel</code>. This tells the REST API to track all objects matching that SQL query.</li>
-<li><strong>Object Introspection:</strong> It lists the objects matching the interest, then requests detailed information for a specific object (the <code>api</code> object), including its available methods, properties, and events.</li>
-<li><strong>Method Invocation:</strong> Finally, it invokes the <code>getConfig</code> method on the <code>api</code> object and prints the asynchronous invocation result (which is also broadcasted via SSE).</li>
+<li><strong>Creating an Interest:</strong> It creates an interest named <code>new_interest</code> with the query <code>SELECT * FROM local.kernel</code>.
+This tells the REST API to track all objects matching that SQL query.</li>
+<li><strong>Object Introspection:</strong> It lists the objects matching the interest, then requests detailed information for a
+specific object (the <code>api</code> object), including its available methods, properties, and events.</li>
+<li><strong>Method Invocation:</strong> Finally, it invokes the <code>getConfig</code> method on the <code>api</code> object and prints the asynchronous
+invocation result (which is also broadcasted via SSE).</li>
 </ol></div>
 <aside class="md-source-file">
 <span class="md-source-file__fact">
 <span class="md-icon" title="Last update">
 <svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
 </span>
-    November 10, 2026
+    November 11, 2026
   </span>
 </aside>
 </article>
@@ -1661,7 +1682,7 @@
 </main>
 <footer class="md-footer">
 <nav aria-label="Footer" class="md-footer__inner md-grid">
-<a aria-label="Previous: Using HLA" class="md-footer__link md-footer__link--prev" href="../../config/9_hla_servers/readme.html">
+<a aria-label="Previous: JavaScript REST Client" class="md-footer__link md-footer__link--prev" href="../rest_web_client/readme.html">
 <div class="md-footer__button md-icon">
 <svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
 </div>
@@ -1670,7 +1691,7 @@
                 Previous
               </span>
 <div class="md-ellipsis">
-                Using HLA
+                JavaScript REST Client
               </div>
 </div>
 </a>
@@ -1692,7 +1713,7 @@
 <div class="md-footer-meta__inner md-grid">
 <div class="md-copyright">
 <div class="md-copyright__highlight">
-      Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
+      © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
     </div>
 </div>
 </div>
@@ -1704,7 +1725,7 @@
 </div>
 <div class="md-progress" data-md-component="progress" role="progressbar"></div>
 <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.tracking", "navigation.footer", "navigation.top", "navigation.instant", "navigation.instant.progress", "content.code.annotate", "content.code.copy", "content.tooltips", "toc.follow", "toc.integrate"], "search": "../../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
-<script src="../../../../assets/javascripts/bundle.d7400e89.min.js"></script>
+<script src="../../../../assets/javascripts/bundle.79ae519e.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js"></script>
 <script>
     (function() {

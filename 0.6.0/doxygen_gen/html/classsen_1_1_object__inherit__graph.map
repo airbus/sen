@@ -1,13 +1,13 @@
 <map id="sen::Object" name="sen::Object">
-<area shape="rect" id="Node000001" title="A sen object." alt="" coords="203,133,295,219"/>
-<area shape="rect" id="Node000003" href="$classsen_1_1_native_object.html" title="An object instantiated in this process. This is the base class for all user&#45;implemented objects." alt="" coords="5,267,260,801"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="234,232,222,267,217,265,228,231"/>
-<area shape="rect" id="Node000004" title=" " alt="" coords="284,501,445,567"/>
-<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="269,231,357,500,352,502,264,232"/>
-<area shape="rect" id="Node000002" title=" " alt="" coords="171,5,326,85"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="251,99,251,133,246,133,246,99"/>
-<area shape="rect" id="Node000005" title=" " alt="" coords="156,849,360,915"/>
-<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="353,581,270,850,265,848,348,579"/>
-<area shape="rect" id="Node000006" title=" " alt="" coords="384,849,559,915"/>
-<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="381,579,464,848,459,850,376,581"/>
+<area shape="rect" id="Node000001" title="A sen object." alt="" coords="183,133,265,219"/>
+<area shape="rect" id="Node000003" href="$classsen_1_1_native_object.html" title="An object instantiated in this process. This is the base class for all user&#45;implemented objects." alt="" coords="5,267,232,801"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="210,233,200,267,195,266,205,231"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="256,501,403,567"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="243,231,322,500,317,502,238,232"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="155,5,293,85"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="227,99,227,133,221,133,221,99"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="138,849,323,915"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="319,581,242,850,237,848,314,579"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="347,849,506,915"/>
+<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="345,579,420,848,415,850,339,581"/>
 </map>
