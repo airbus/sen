@@ -2,7 +2,7 @@
 
 = Model overview
 
-#prose("317 types in 13 packages. 14 classes in 12 independent hierarchies.")
+#prose("320 types in 13 packages. 14 classes in 12 independent hierarchies.")
 
 *Packages*
 
@@ -20,7 +20,7 @@
   ([#h(10pt)#"shell"], [27], [1], [20], [3], [1], [2], [—], [—]),
   ([#h(10pt)#"term"], [8], [1], [2], [2], [—], [3], [—], [—]),
   ([#h(0pt)#"db"], [3], [—], [3], [—], [—], [—], [—], [—]),
-  ([#h(0pt)#"kernel"], [160], [4], [80], [23], [8], [37], [—], [8]),
+  ([#h(0pt)#"kernel"], [163], [4], [81], [23], [8], [37], [2], [8]),
   ([#h(10pt)#"log"], [16], [—], [11], [1], [1], [3], [—], [—]),
 )
 
@@ -1645,7 +1645,7 @@
 
 = #"kernel"
 
-#prose[160 types.]
+#prose[163 types.]
 
 #section("Object classes", "classes")
 
@@ -1662,6 +1662,7 @@
   columns: (COL-NAME, COL-TYPE, COL-FLAGS, 1fr),
   table.header([*Name*], [*Type*], [*Flags*], [*Description*]),
   [#mono("build​Info")], link(<t-sen-kernel-BuildInfo>)[#"Build​Info"], [RO S BE], "kernel build information",
+  [#mono("runtime​Pacing")], link(<t-sen-kernel-RuntimePacing>)[#"Runtime​Pacing"], [RO D BE], "current runtime pacing controls, which default to 1",
 )
 #sen-table(
   columns: (COL-NAME, 0.55fr, 1fr),
@@ -1671,6 +1672,8 @@
   [#mono("get​Types")], [#mono[() \u{2192} #link(<t-sen-kernel-StringList>)[#"String​List"]]], "registered types, by name",
   [#mono("get​Config")], [#mono[() \u{2192} #link(<t-sen-kernel-KernelParams>)[#"Kernel​Params"]]], "configuration of the kernel execution",
   [#mono("get​Runtime​Network​Footprint")], [#mono[() \u{2192} #link(<t-sen-kernel-NetworkFootprint>)[#"Network​Footprint"]]], "actual network addresses and ports currently used by this process",
+  [#mono("set​Sleep​Factor")], [#mono[(#"factor": #link(<t-sen-kernel-SleepFactor>)[#"Sleep​Factor"])]], "scales waits requested after the change, from 0 (no sleep) to 10 (ten times the remaining wait) only available in real time mode",
+  [#mono("set​Time​Compression")], [#mono[(#"compression": #link(<t-sen-kernel-TimeCompression>)[#"Time​Compression"])]], "compresses future component time advances without changing when updates are due accepts finite values greater than 0 and up to 10 in real and virtual time modes",
 )
 
 ==== #"VirtualClock" #chip("classes", "class") <t-sen-kernel-VirtualClock>
@@ -1763,6 +1766,7 @@
   (link(<t-sen-kernel-QuantityTypeSpecV4>)[#"Quantity​Type​Spec​V4"], "", <t-sen-kernel-QuantityTypeSpecV4>),
   (link(<t-sen-kernel-QuantityTypeSpecV5>)[#"Quantity​Type​Spec​V5"], "", <t-sen-kernel-QuantityTypeSpecV5>),
   (link(<t-sen-kernel-QueueConfig>)[#"Queue​Config"], "", <t-sen-kernel-QueueConfig>),
+  (link(<t-sen-kernel-RuntimePacing>)[#"Runtime​Pacing"], "Pacing controls that can change while the kernel is running.", <t-sen-kernel-RuntimePacing>),
   (link(<t-sen-kernel-SenData>)[#"Sen​Data"], "Information about Sen", <t-sen-kernel-SenData>),
   (link(<t-sen-kernel-SequenceTypeSpec>)[#"Sequence​Type​Spec"], "spec of a sequence type", <t-sen-kernel-SequenceTypeSpec>),
   (link(<t-sen-kernel-SequenceTypeSpecV4>)[#"Sequence​Type​Spec​V4"], "", <t-sen-kernel-SequenceTypeSpecV4>),
@@ -2480,6 +2484,16 @@
   [#mono("max​Size")], link(<t-u64>)[#"u64"], "0 means unbounded",
 )
 #facts[Named by #link(<t-sen-kernel-ComponentConfig>)[#"Component​Config"].]
+
+==== #"RuntimePacing" #chip("structures", "structure") <t-sen-kernel-RuntimePacing>
+#prose("Pacing controls that can change while the kernel is running.")
+#sen-table(
+  columns: (COL-NAME, COL-TYPE, 1fr),
+  table.header([*Name*], [*Type*], [*Description*]),
+  [#mono("sleep​Factor")], link(<t-sen-kernel-SleepFactor>)[#"Sleep​Factor"], "multiplier for the remaining wait, used only in real time mode",
+  [#mono("time​Compression")], link(<t-sen-kernel-TimeCompression>)[#"Time​Compression"], "divisor for the time advanced by a cycle; lower values advance time faster",
+)
+#facts[Named by #link(<t-sen-kernel-KernelApi>)[#"Kernel​Api"].]
 
 ==== #"SenData" #chip("structures", "structure") <t-sen-kernel-SenData>
 #prose("Information about Sen")
@@ -3303,6 +3317,21 @@
 #declared[#kw[sequence]\<#link(<t-sen-kernel-VariantTypeFieldSpecV5>)[#"Variant​Type​Field​Spec​V5"]\> #"Variant​Type​Field​Spec​List​V5"#";"]
 #facts[Named by #link(<t-sen-kernel-VariantTypeSpecV5>)[#"Variant​Type​Spec​V5"].]
 
+#section("Quantities", "quantities")
+
+#summary(
+  (link(<t-sen-kernel-SleepFactor>)[#"Sleep​Factor"], "", <t-sen-kernel-SleepFactor>),
+  (link(<t-sen-kernel-TimeCompression>)[#"Time​Compression"], "", <t-sen-kernel-TimeCompression>),
+)
+
+==== #"SleepFactor" #chip("quantities", "quantity") <t-sen-kernel-SleepFactor>
+#declared[#kw[quantity]\<#link(<t-f64>)[#"f64"]\> #"Sleep​Factor"#";"#text(fill: luma(140), "// min 0, max 10")]
+#facts[Named by #link(<t-sen-kernel-KernelApi>)[#"Kernel​Api"], #link(<t-sen-kernel-RuntimePacing>)[#"Runtime​Pacing"].]
+
+==== #"TimeCompression" #chip("quantities", "quantity") <t-sen-kernel-TimeCompression>
+#declared[#kw[quantity]\<#link(<t-f64>)[#"f64"]\> #"Time​Compression"#";"#text(fill: luma(140), "// min 0, max 10")]
+#facts[Named by #link(<t-sen-kernel-KernelApi>)[#"Kernel​Api"], #link(<t-sen-kernel-RuntimePacing>)[#"Runtime​Pacing"].]
+
 #section("Optionals", "optionals")
 
 #summary(
@@ -3804,11 +3833,13 @@
   (link(<t-sen-kernel-QueueEvictionPolicy>)[#"kernel.​Queue​Eviction​Policy"], <t-sen-kernel-QueueEvictionPolicy>),
   (link(<t-sen-kernel-RealType>)[#"kernel.​Real​Type"], <t-sen-kernel-RealType>),
   (link(<t-sen-kernel-RunMode>)[#"kernel.​Run​Mode"], <t-sen-kernel-RunMode>),
+  (link(<t-sen-kernel-RuntimePacing>)[#"kernel.​Runtime​Pacing"], <t-sen-kernel-RuntimePacing>),
   (link(<t-sen-kernel-SenData>)[#"kernel.​Sen​Data"], <t-sen-kernel-SenData>),
   (link(<t-sen-kernel-SequenceTypeSpec>)[#"kernel.​Sequence​Type​Spec"], <t-sen-kernel-SequenceTypeSpec>),
   (link(<t-sen-kernel-SequenceTypeSpecV4>)[#"kernel.​Sequence​Type​Spec​V4"], <t-sen-kernel-SequenceTypeSpecV4>),
   (link(<t-sen-kernel-SequenceTypeSpecV5>)[#"kernel.​Sequence​Type​Spec​V5"], <t-sen-kernel-SequenceTypeSpecV5>),
   (link(<t-sen-kernel-SignalData>)[#"kernel.​Signal​Data"], <t-sen-kernel-SignalData>),
+  (link(<t-sen-kernel-SleepFactor>)[#"kernel.​Sleep​Factor"], <t-sen-kernel-SleepFactor>),
   (link(<t-sen-kernel-SleepPolicy>)[#"kernel.​Sleep​Policy"], <t-sen-kernel-SleepPolicy>),
   (link(<t-sen-kernel-StringList>)[#"kernel.​String​List"], <t-sen-kernel-StringList>),
   (link(<t-sen-kernel-StructTypeFieldSpec>)[#"kernel.​Struct​Type​Field​Spec"], <t-sen-kernel-StructTypeFieldSpec>),
@@ -3822,6 +3853,7 @@
   (link(<t-sen-kernel-StructTypeSpecV5>)[#"kernel.​Struct​Type​Spec​V5"], <t-sen-kernel-StructTypeSpecV5>),
   (link(<t-sen-kernel-SystemSleep>)[#"kernel.​System​Sleep"], <t-sen-kernel-SystemSleep>),
   (link(<t-sen-kernel-ThreadCreateErr>)[#"kernel.​Thread​Create​Err"], <t-sen-kernel-ThreadCreateErr>),
+  (link(<t-sen-kernel-TimeCompression>)[#"kernel.​Time​Compression"], <t-sen-kernel-TimeCompression>),
   (link(<t-sen-kernel-TransportModeSpec>)[#"kernel.​Transport​Mode​Spec"], <t-sen-kernel-TransportModeSpec>),
   (link(<t-sen-kernel-U32List>)[#"kernel.​U32List"], <t-sen-kernel-U32List>),
   (link(<t-sen-kernel-UncaughtException>)[#"kernel.​Uncaught​Exception"], <t-sen-kernel-UncaughtException>),
