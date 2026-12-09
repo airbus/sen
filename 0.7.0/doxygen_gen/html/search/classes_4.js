@@ -1,14 +1,16 @@
 var searchData=
 [
-  ['end_0',['End',['../group__db.html#classsen_1_1db_1_1_end',1,'sen::db']]],
-  ['ensuretag_1',['EnsureTag',['../classsen_1_1_unit.html#structsen_1_1_unit_1_1_ensure_tag',1,'sen::Unit']]],
-  ['entry_2',['Entry',['../classsen_1_1db_1_1_cursor.html#structsen_1_1db_1_1_cursor_1_1_entry',1,'sen::db::Cursor']]],
-  ['enumerator_3',['Enumerator',['../structsen_1_1_enumerator.html',1,'sen']]],
-  ['enumspec_4',['EnumSpec',['../structsen_1_1_enum_spec.html',1,'sen']]],
-  ['enumtraitsbase_5',['EnumTraitsBase',['../structsen_1_1_enum_traits_base.html',1,'sen']]],
-  ['enumtype_6',['EnumType',['../classsen_1_1_enum_type.html',1,'sen']]],
-  ['errorreporter_7',['ErrorReporter',['../classsen_1_1lang_1_1_error_reporter.html',1,'sen::lang']]],
-  ['event_8',['Event',['../classsen_1_1db_1_1_event.html',1,'sen::db::Event'],['../classsen_1_1_event.html',1,'sen::Event']]],
-  ['eventinfo_9',['EventInfo',['../group__obj.html#structsen_1_1_event_info',1,'sen']]],
-  ['eventspec_10',['EventSpec',['../group__types.html#structsen_1_1_event_spec',1,'sen']]]
+  ['deadreckoner_0',['DeadReckoner',['../classsen_1_1util_1_1_dead_reckoner.html',1,'sen::util']]],
+  ['deadreckonerbase_1',['DeadReckonerBase',['../classsen_1_1util_1_1_dead_reckoner_base.html',1,'sen::util']]],
+  ['deadreckonertemplatebase_2',['DeadReckonerTemplateBase',['../classsen_1_1util_1_1_dead_reckoner_template_base.html',1,'sen::util']]],
+  ['declaration_3',['Declaration',['../namespacesen_1_1lang_1_1fom.html#structsen_1_1lang_1_1fom_1_1_declaration',1,'sen::lang::fom']]],
+  ['declarations_4',['Declarations',['../namespacesen_1_1lang_1_1fom.html#structsen_1_1lang_1_1fom_1_1_declarations',1,'sen::lang::fom']]],
+  ['deletion_5',['Deletion',['../classsen_1_1db_1_1_deletion.html',1,'sen::db']]],
+  ['document_6',['Document',['../namespacesen_1_1lang_1_1fom.html#structsen_1_1lang_1_1fom_1_1_document',1,'sen::lang::fom']]],
+  ['documenttypeset_7',['DocumentTypeSet',['../namespacesen_1_1lang_1_1fom.html#structsen_1_1lang_1_1fom_1_1_document_type_set',1,'sen::lang::fom']]],
+  ['drconfig_8',['DrConfig',['../group__dr.html#structsen_1_1util_1_1_dr_config',1,'sen::util']]],
+  ['drthreshold_9',['DrThreshold',['../group__dr.html#structsen_1_1util_1_1_dr_threshold',1,'sen::util']]],
+  ['dualclasssetup_10',['DualClassSetup',['../structsen_1_1db_1_1test_1_1_dual_class_setup.html',1,'sen::db::test']]],
+  ['duration_11',['Duration',['../classsen_1_1_duration.html',1,'sen']]],
+  ['durationtype_12',['DurationType',['../classsen_1_1_duration_type.html',1,'sen']]]
 ];

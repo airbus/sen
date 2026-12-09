@@ -46,7 +46,7 @@ var namespacesen_1_1util =
     ] ],
     [ "makeRange", "namespacesen_1_1util.html#af318897103265b153686996873880831", null ],
     [ "makeRange", "namespacesen_1_1util.html#a48191025bc17f2c739af1e1f6332d27b", null ],
-    [ "makeLockedRange", "namespacesen_1_1util.html#a4d94d0e2f28dc33d5babf59a2d8adae8", null ],
+    [ "makeLockedRange", "namespacesen_1_1util.html#a97a0497ebef751eb9cf006281ce99189", null ],
     [ "makeLockedRange", "namespacesen_1_1util.html#ac3737bab4c04e4ab36e386bbca5151ea", null ],
     [ "drFpw", "group__dr.html#gaf65c43f85dc7bc84c764fac205ea6eb7", null ],
     [ "drFpb", "group__dr.html#ga405e85d0ef5f2310b8760becc4ce9995", null ],

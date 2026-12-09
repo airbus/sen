@@ -18,12 +18,13 @@ var searchData=
   ['interestid_15',['interestId',['../group__obj.html#af5854487660180179a61f52fbde2db3b',1,'sen::ObjectInstanceDiscovery::interestId'],['../structsen_1_1_remote_object_discovery.html#ad2218d5b214aee72100cd1723cf0588c',1,'sen::RemoteObjectDiscovery::interestId'],['../group__obj.html#ae690fb3d6dddb2ed2a2f0b52d5ffe03f',1,'sen::ObjectRemoval::interestId']]],
   ['is_5fmove_5fonly_5ffunction_5fv_16',['is_move_only_function_v',['../namespacesen_1_1std__util_1_1detail.html#a3c3554aee4e573391de23e7ea870fb30',1,'sen::std_util::detail']]],
   ['is_5fmove_5fonly_5ffunction_5fv_3c_20moveonlyfunctionimpl_3c_20functiontype_20_3e_20_3e_17',['is_move_only_function_v&lt; MoveOnlyFunctionImpl&lt; FunctionType &gt; &gt;',['../namespacesen_1_1std__util_1_1detail.html#aa362fd6dc2701718f357563630b5f099',1,'sen::std_util::detail']]],
-  ['isabstract_18',['isAbstract',['../group__lang.html#a454f70d0f61cda38a82c842675c5070d',1,'sen::lang::StlClassStatement']]],
+  ['isabstract_18',['isAbstract',['../group__lang.html#a454f70d0f61cda38a82c842675c5070d',1,'sen::lang::StlClassStatement::isAbstract'],['../group__types.html#a88cd182a21f07b0f9bf663074ee09db9',1,'sen::ClassSpec::isAbstract']]],
   ['isbasetypetemplate_19',['isBaseTypeTemplate',['../structsen_1_1_sen_class_relation.html#a847d07e1ab0395fb50f3aed476ad0bf2',1,'sen::SenClassRelation::isBaseTypeTemplate'],['../structsen_1_1_sen_class_relation_3_01const_01_t_01_6_01_4.html#a847d07e1ab0395fb50f3aed476ad0bf2',1,'sen::SenClassRelation&lt; const T &amp; &gt;::isBaseTypeTemplate'],['../structsen_1_1_sen_class_relation_3_01_t_01_6_01_4.html#a847d07e1ab0395fb50f3aed476ad0bf2',1,'sen::SenClassRelation&lt; T &amp; &gt;::isBaseTypeTemplate'],['../structsen_1_1_sen_class_relation_3_01const_01_t_01_4.html#a847d07e1ab0395fb50f3aed476ad0bf2',1,'sen::SenClassRelation&lt; const T &gt;::isBaseTypeTemplate']]],
   ['isextension_20',['isExtension',['../namespacesen_1_1lang_1_1fom.html#adc2dd8a9843f3c6f4f8e41a58f7637a8',1,'sen::lang::fom::Document']]],
   ['isfrozen_21',['isFrozen',['../group__dr.html#aec190cb35013b82b030b2b4e23bfe305',1,'sen::util::Situation::isFrozen'],['../group__dr.html#a4dc805bd9330ade32d675a8cad9d445b',1,'sen::util::GeodeticSituation::isFrozen']]],
   ['isinstantiationofv_22',['isInstantiationOfV',['../namespacesen_1_1std__util.html#a01e2c1b2918ceca8f060d00d4bc1098f',1,'sen::std_util']]],
-  ['issenbasetypetemplatev_23',['isSenBaseTypeTemplateV',['../group__traits.html#ga778561fcbbf5cb38dfa58e8ae8b84b91',1,'sen']]],
-  ['issues_24',['issues',['../group__type__utils.html#a639294b032d436bfaf4187ff3d81d03d',1,'sen::TypesMatch::issues'],['../group__type__utils.html#af6599fff65e856b96de627d5e60ddb65',1,'sen::TypesDontMatch::issues']]],
-  ['isvartypememberv_25',['isVarTypeMemberV',['../group__type__utils.html#gac8ac09df01a58da2e54a28e5663e777e',1,'sen']]]
+  ['isinterface_23',['isInterface',['../group__types.html#a23c4c071c5dbf01bce9c95d761191563',1,'sen::ClassSpec']]],
+  ['issenbasetypetemplatev_24',['isSenBaseTypeTemplateV',['../group__traits.html#ga778561fcbbf5cb38dfa58e8ae8b84b91',1,'sen']]],
+  ['issues_25',['issues',['../group__type__utils.html#a639294b032d436bfaf4187ff3d81d03d',1,'sen::TypesMatch::issues'],['../group__type__utils.html#af6599fff65e856b96de627d5e60ddb65',1,'sen::TypesDontMatch::issues']]],
+  ['isvartypememberv_26',['isVarTypeMemberV',['../group__type__utils.html#gac8ac09df01a58da2e54a28e5663e777e',1,'sen']]]
 ];

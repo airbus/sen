@@ -11,7 +11,7 @@
 <!-- Node1 -->
 <g id="Node000001" class="node">
 <title>Node1</title>
-<g id="a_Node000001"><a xlink:title=" ">
+<g id="a_Node000001"><a xlink:title="Dead Reckoning utility.">
 <polygon fill="#999999" stroke="#666666" points="242,-19 120,-19 120,0 242,0 242,-19"/>
 <text text-anchor="middle" x="181" y="-7" font-family="Helvetica,sans-Serif" font-size="10.00">Dead Reckoning Library</text>
 </a>

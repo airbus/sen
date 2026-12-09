@@ -1,0 +1,7 @@
+<map id="sen::ClassType" name="sen::ClassType">
+<area shape="rect" id="Node000001" title="Represents a class." alt="" coords="5,452,217,852"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_custom_type.html" title="Represents a user&#45;defined type." alt="" coords="42,299,181,404"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="114,418,114,452,109,452,109,418"/>
+<area shape="rect" id="Node000003" href="$classsen_1_1_type.html" title="Represents a type that can be used to define variables and arguments for methods or functions...." alt="" coords="21,5,201,251"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="114,265,114,298,109,298,109,265"/>
+</map>

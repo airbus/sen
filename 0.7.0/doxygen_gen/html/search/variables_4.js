@@ -16,7 +16,7 @@ var searchData=
   ['epsilon_13',['epsilon',['../namespacesen_1_1util.html#a3a3c41277a4d4c95bea689aa1ce134e0',1,'sen::util']]],
   ['eq_14',['eq',['../structsen_1_1_has_operator.html#aad5ac3c2eed69580d0863e136202e43f',1,'sen::HasOperator']]],
   ['eventhashseed_15',['eventHashSeed',['../group__hash.html#ga784106f033594a1b654be3ead9efce47',1,'sen']]],
-  ['events_16',['events',['../group__lang.html#acce0f707610f3bfaf8b48767fe732615',1,'sen::lang::StlInterfaceStatement']]],
+  ['events_16',['events',['../group__lang.html#acce0f707610f3bfaf8b48767fe732615',1,'sen::lang::StlInterfaceStatement::events'],['../group__types.html#a06cdf5fbff325ad7ce0f87e975745fc9',1,'sen::ClassSpec::events']]],
   ['everykindstl_17',['everyKindStl',['../namespacesen_1_1gen_1_1test.html#a1b0a08b5ce28372db3b8acd9d92e134a',1,'sen::gen::test']]],
   ['excludepackages_18',['excludePackages',['../namespacesen_1_1gen.html#a77571d5fd6c0948c473f2688927ce0eb',1,'sen::gen::TypstOptions']]],
   ['expr_19',['expr',['../group__lang.html#a325f66eaef1c028e4e45da60830263e9',1,'sen::lang::StlUnaryExpr::expr'],['../group__lang.html#a2b110ab2675fa849c077d82b883d60da',1,'sen::lang::StlGroupingExpr::expr']]],

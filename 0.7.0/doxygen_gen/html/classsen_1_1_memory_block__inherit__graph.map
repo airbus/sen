@@ -1,0 +1,7 @@
+<map id="sen::MemoryBlock" name="sen::MemoryBlock">
+<area shape="rect" id="Node000001" title="A memory block." alt="" coords="99,5,250,320"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_fixed_memory_block.html" title="A pooled block of memory of fixed capacity but variable size." alt="" coords="5,368,160,553"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="125,334,114,368,109,367,119,332"/>
+<area shape="rect" id="Node000003" href="$classsen_1_1_resizable_heap_block.html" title="A resizable memory block that resides on the heap." alt="" coords="184,368,349,553"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="230,332,241,367,236,368,225,334"/>
+</map>
