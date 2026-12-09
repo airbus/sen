@@ -1,0 +1,5 @@
+<map id="sen::FixedMemoryBlock" name="sen::FixedMemoryBlock">
+<area shape="rect" id="Node000001" title="A pooled block of memory of fixed capacity but variable size." alt="" coords="5,368,160,553"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_memory_block.html" title="A memory block." alt="" coords="7,5,158,320"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="85,334,85,368,80,368,80,334"/>
+</map>

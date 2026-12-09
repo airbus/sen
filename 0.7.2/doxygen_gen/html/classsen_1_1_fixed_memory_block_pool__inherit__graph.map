@@ -1,0 +1,7 @@
+<map id="sen::FixedMemoryBlockPool&lt; blockSize &gt;" name="sen::FixedMemoryBlockPool&lt; blockSize &gt;">
+<area shape="rect" id="Node000001" title="A simple pool for fixed&#45;size memory blocks." alt="" coords="133,219,315,399"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1_fixed_memory_block_pool_base.html" title="Base class for FixedMemoryBlockPool. Splitting FixedMemoryBlockPool into two classes helps in prevent..." alt="" coords="5,5,216,171"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="162,182,180,217,175,220,157,184"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="239,41,438,135"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="310,149,273,220,268,217,305,147"/>
+</map>

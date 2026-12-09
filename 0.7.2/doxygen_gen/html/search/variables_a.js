@@ -10,7 +10,8 @@ var searchData=
   ['linenumber_7',['lineNumber',['../group__util.html#a983654797b497256031d746967116e0a',1,'sen::SourceLocation']]],
   ['list_8',['list',['../structsen_1_1_subscription.html#a4cf03a561c26b52e6374b3e7e7fb4aca',1,'sen::Subscription']]],
   ['localonly_9',['localOnly',['../structsen_1_1_method_spec.html#aff243e727fb92a685fcc5e8f588d8901',1,'sen::MethodSpec']]],
-  ['logo_10',['logo',['../namespacesen_1_1gen_1_1detail.html#a67c4c2f5513e04956d933c5ebd6db27f',1,'sen::gen::detail::HtmlApp']]],
-  ['longitude_11',['longitude',['../group__dr.html#a9d52daa2eb934c31d354abdca0f2a550',1,'sen::util::GeodeticWorldLocation']]],
-  ['lt_12',['lt',['../structsen_1_1_has_operator.html#a8df9eda413c977c685becab373479bd3',1,'sen::HasOperator']]]
+  ['localproxymaker_10',['localProxyMaker',['../group__types.html#adc739a14be4efc4dc8a904a25ea116bf',1,'sen::ClassSpec']]],
+  ['logo_11',['logo',['../namespacesen_1_1gen_1_1detail.html#a67c4c2f5513e04956d933c5ebd6db27f',1,'sen::gen::detail::HtmlApp']]],
+  ['longitude_12',['longitude',['../group__dr.html#a9d52daa2eb934c31d354abdca0f2a550',1,'sen::util::GeodeticWorldLocation']]],
+  ['lt_13',['lt',['../structsen_1_1_has_operator.html#a8df9eda413c977c685becab373479bd3',1,'sen::HasOperator']]]
 ];

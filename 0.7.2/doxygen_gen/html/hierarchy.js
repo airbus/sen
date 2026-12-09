@@ -1,5 +1,6 @@
 var hierarchy =
 [
+    [ "sen::std_util::detail::MoveOnlyFunctionBase::SmallSizeBuffer::[union].__unnamed0__", "unionsen_1_1std__util_1_1detail_1_1_move_only_function_base_1_1_small_size_buffer_1_1_0funion_0e_8____unnamed0____.html", null ],
     [ "sen::util::Acceleration", "group__dr.html#structsen_1_1util_1_1_acceleration", null ],
     [ "sen::AliasSpec", "structsen_1_1_alias_spec.html", null ],
     [ "sen::util::AngularAcceleration", "group__dr.html#structsen_1_1util_1_1_angular_acceleration", null ],
@@ -21,6 +22,7 @@ var hierarchy =
     [ "sen::ArrayTraitsBase&lt; T &gt;", "structsen_1_1_array_traits_base.html", null ],
     [ "sen::BasicTraits&lt; T &gt;", "structsen_1_1_basic_traits.html", null ],
     [ "sen::BigEndian", "namespacesen.html#structsen_1_1_big_endian", null ],
+    [ "sen::FixedMemoryBlockPool&lt; blockSize &gt;::Block", "classsen_1_1_fixed_memory_block_pool_1_1_block.html", null ],
     [ "sen::kernel::Bootloader", "classsen_1_1kernel_1_1_bootloader.html", null ],
     [ "sen::lang::BusNameStatement", "group__lang.html#structsen_1_1lang_1_1_bus_name_statement", null ],
     [ "sen::BusSpec", "group__obj.html#structsen_1_1_bus_spec", null ],
@@ -36,6 +38,7 @@ var hierarchy =
       [ "sen::test::type_clash::ClashTypeImpl", "classsen_1_1test_1_1type__clash_1_1_clash_type_impl.html", null ]
     ] ],
     [ "sen::lang::ClassAnnotations", "group__lang.html#structsen_1_1lang_1_1_class_annotations", null ],
+    [ "sen::ClassSpec", "group__types.html#structsen_1_1_class_spec", null ],
     [ "sen::lang::CodeLocation", "group__lang.html#structsen_1_1lang_1_1_code_location", null ],
     [ "sen::lang::VM::CompileError", "classsen_1_1lang_1_1_v_m.html#structsen_1_1lang_1_1_v_m_1_1_compile_error", null ],
     [ "sen::kernel::Component", "classsen_1_1kernel_1_1_component.html", [
@@ -89,6 +92,7 @@ var hierarchy =
     [ "sen::util::DrThreshold", "group__dr.html#structsen_1_1util_1_1_dr_threshold", null ],
     [ "sen::db::test::DualClassSetup", "structsen_1_1db_1_1test_1_1_dual_class_setup.html", null ],
     [ "std::enable_shared_from_this", null, [
+      [ "sen::FixedMemoryBlockPool< blockSize >", "classsen_1_1_fixed_memory_block_pool.html", null ],
       [ "sen::Interest", "classsen_1_1_interest.html", null ],
       [ "sen::Object", "classsen_1_1_object.html", [
         [ "sen::NativeObject", "classsen_1_1_native_object.html", null ]
@@ -143,6 +147,9 @@ var hierarchy =
       [ "sen::std_util::detail::IsInPlaceType< T >", "structsen_1_1std__util_1_1detail_1_1_is_in_place_type.html", null ],
       [ "sen::util::impl::HasCommitTime< T, typename >", "structsen_1_1util_1_1impl_1_1_has_commit_time.html", null ]
     ] ],
+    [ "sen::FixedMemoryBlockPoolBase", "classsen_1_1_fixed_memory_block_pool_base.html", [
+      [ "sen::FixedMemoryBlockPool< blockSize >", "classsen_1_1_fixed_memory_block_pool.html", null ]
+    ] ],
     [ "sen::lang::fom::FomDocuments", "classsen_1_1lang_1_1fom_1_1_fom_documents.html", null ],
     [ "sen::lang::FomParser", "classsen_1_1lang_1_1_fom_parser.html", null ],
     [ "sen::FullTypeVisitor", "classsen_1_1_full_type_visitor.html", [
@@ -194,6 +201,10 @@ var hierarchy =
     [ "sen::util::LockedRangeAdapter&lt; LockType, IteratorType, MutexType &gt;", "classsen_1_1util_1_1_locked_range_adapter.html", null ],
     [ "sen::lang::fom::MappingDocument", "namespacesen_1_1lang_1_1fom.html#structsen_1_1lang_1_1fom_1_1_mapping_document", null ],
     [ "sen::util::Mat3&lt; T &gt;", "classsen_1_1util_1_1_mat3.html", null ],
+    [ "sen::MemoryBlock", "classsen_1_1_memory_block.html", [
+      [ "sen::FixedMemoryBlock", "classsen_1_1_fixed_memory_block.html", null ],
+      [ "sen::ResizableHeapBlock", "classsen_1_1_resizable_heap_block.html", null ]
+    ] ],
     [ "sen::MetaTypeTrait&lt; T &gt;", "group__traits.html#structsen_1_1_meta_type_trait", null ],
     [ "sen::MetaTypeTrait&lt; Duration &gt;", "structsen_1_1_meta_type_trait_3_01_duration_01_4.html", null ],
     [ "sen::MetaTypeTrait&lt; TimeStamp &gt;", "structsen_1_1_meta_type_trait_3_01_time_stamp_01_4.html", null ],
@@ -298,7 +309,6 @@ var hierarchy =
     [ "sen::SerializationTraits&lt; TimeStamp &gt;", "structsen_1_1_serialization_traits_3_01_time_stamp_01_4.html", null ],
     [ "sen::db::test::SingleClassSetup", "structsen_1_1db_1_1test_1_1_single_class_setup.html", null ],
     [ "sen::util::Situation", "group__dr.html#structsen_1_1util_1_1_situation", null ],
-    [ "sen::std_util::detail::MoveOnlyFunctionBase::SmallSizeBuffer.__unnamed0__", "classsen_1_1std__util_1_1detail_1_1_move_only_function_base.html#unionsen_1_1std__util_1_1detail_1_1_move_only_function_base_1_1_small_size_buffer_8____unnamed0____", null ],
     [ "sen::util::SmartPtrIteratorAdapter&lt; IteratorType &gt;", "structsen_1_1util_1_1_smart_ptr_iterator_adapter.html", null ],
     [ "sen::db::Snapshot", "classsen_1_1db_1_1_snapshot.html", null ],
     [ "sen::kernel::SourceInfo", "classsen_1_1kernel_1_1_source_info.html", [
@@ -440,6 +450,7 @@ var hierarchy =
     [ "sen::Type", "classsen_1_1_type.html", [
       [ "sen::CustomType", "classsen_1_1_custom_type.html", [
         [ "sen::AliasType", "classsen_1_1_alias_type.html", null ],
+        [ "sen::ClassType", "classsen_1_1_class_type.html", null ],
         [ "sen::EnumType", "classsen_1_1_enum_type.html", null ],
         [ "sen::OptionalType", "classsen_1_1_optional_type.html", null ],
         [ "sen::QuantityType", "classsen_1_1_quantity_type.html", [
