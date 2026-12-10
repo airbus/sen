@@ -351,6 +351,27 @@ SEN_IMPL_GEN_CLASS_TRAITS_NORMAL(::{{ namespace }}::{{ interfaceName }}, ::{{nam
 SEN_IMPL_GEN_CLASS_TRAITS_TEMPLATE(::{{ namespace }}::{{ interfaceName }}, ::{{namespace}}::{{ remoteName }}, ::{{namespace}}::{{ localProxyName }}, ::{{namespace}}::{{ localName }})
 ## endif
 
+template<>
+struct PropertyTraits<::{{ namespace }}::{{ interfaceName }}>
+{% if exists("parents") and length(parents) != 0 %}
+: {{ listOf("public PropertyTraits<::{{ namespace }}::{{ interfaceName }}>",
+parents) }}
+{% endif %}
+{
+
+## for prop in props
+
+[[nodiscard]] static const sen::Property* {{ prop.name }}(){
+    const sen::Property* propImpl =
+                                    ::sen::MetaTypeTrait<::{{ namespace }}::{{ interfaceName }}>::meta()->searchPropertyById({{ prop.id }}U,
+                                    ::sen::ClassType::SearchMode::doNotIncludeParents);
+
+    SEN_ASSERT(propImpl != nullptr && "Property '{{ prop.name }}' not found.");
+    return propImpl;
+}
+## endfor
+};
+
 }
 
 ## if isInterface == false

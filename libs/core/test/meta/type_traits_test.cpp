@@ -15,6 +15,9 @@
 #include <gtest/gtest.h>
 
 // std
+#include "../../include/sen/core/meta/native_types.h"
+#include "../../include/sen/core/meta/type_traits.h"
+
 #include <type_traits>
 
 using sen::SenBaseTypeT;
@@ -89,6 +92,18 @@ TYPED_TEST(TypeRelationTestWithTemplatedBase, TestAccessorDeclarations)
   ASSERT_TRUE((std::is_same_v<ClassWithTemplatedBaseLocalProxy, SenLocalProxyTypeT<TypeParam>>));
   ASSERT_TRUE((std::is_same_v<ClassWithTemplatedBaseRemoteProxy, SenRemoteProxyTypeT<TypeParam>>));
   ASSERT_TRUE(sen::SenClassRelation<TypeParam>::isBaseTypeTemplate);
+}
+
+TYPED_TEST(TypeRelationTestWithTemplatedBase, TestAccessorDeclarations2)
+{
+  const auto mmeta = ClassWithTemplatedBaseInterface::meta();
+
+  const sen::Property* dprop = sen::PropertyTraits<TypeParam>::prop1();
+
+  ASSERT_NE(mmeta.type(), nullptr);
+  ASSERT_NE(dprop, nullptr);
+
+  EXPECT_EQ(mmeta->searchPropertyByName("prop1"), dprop);
 }
 
 }  // namespace

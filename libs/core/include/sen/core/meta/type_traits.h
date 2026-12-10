@@ -174,6 +174,23 @@ using SenLocalProxyTypeT = typename SenClassRelation<T>::LocalProxyType;
 template <typename T>
 using SenRemoteProxyTypeT = typename SenClassRelation<T>::RemoteProxyType;
 
+
+template <typename T, typename Enable = void>
+struct PropertyTraits
+{
+  // -- Provided Traits Interface --
+  // [[nodiscard]] const sen::Property* {{ propertyName }}();
+
+  static_assert(true, "PropertyTraits is not defined for type T.");
+};
+
+
+template <typename T>
+struct PropertyTraits<T, std::enable_if_t<!std::is_void_v<SenInterfaceTypeT<T>> && !std::is_same_v<T, SenInterfaceTypeT<T>>>>
+  : public PropertyTraits<SenInterfaceTypeT<T>>
+{
+};
+
 /// @}
 
 }  // namespace sen
