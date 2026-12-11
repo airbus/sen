@@ -37,8 +37,8 @@ class CustomTypeRegistry
   SEN_NOCOPY_NOMOVE(CustomTypeRegistry)
 
 public:
-  using CustomTypeMap = std::unordered_map<std::string, ConstTypeHandle<CustomType>>;  ///< Key is the qualified name
-  using CustomTypeHashMap = std::unordered_map<uint32_t, const CustomType*>;           ///< Key is the hash
+  using CustomTypeMap = std::unordered_map<std::string, ConstTypeHandle<CustomType>>;   ///< Key is the qualified name
+  using CustomTypeHashMap = std::unordered_map<uint32_t, ConstTypeHandle<CustomType>>;  ///< Key is the hash
   using CustomTypeList = std::vector<const CustomType*>;
 
 public:
