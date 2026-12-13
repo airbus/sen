@@ -1032,6 +1032,59 @@ void Runner::initializeTime()
   }
 }
 
+void Runner::reportCycleCpuTime(NanoSecs executionCpuTime,
+                                NanoSecs componentCpuTime,
+                                NanoSecs period,
+                                bool firstCycle,
+                                bool logOverruns,
+                                const std::shared_ptr<spdlog::logger>& logger)
+{
+  // The first cycle carries the component's own startup and everything that queued during it,
+  // so it says nothing about the component running.
+  if (!firstCycle)
+  {
+    recordWorstCycle(executionCpuTime, componentCpuTime);
+  }
+
+  // CPU time against the period, which is what an overrun means here. A cycle that blocked
+  // rather than computed is not one of these, and is reported as a missed frame separately.
+  if (executionCpuTime > period)
+  {
+    tracer_->message(overrunMessage_);
+    overrunCount_.fetch_add(1U, std::memory_order_relaxed);
+
+    if (SEN_LIKELY(logOverruns))
+    {
+      SPDLOG_LOGGER_WARN(logger, overrunMessage_);
+    }
+  }
+}
+
+void Runner::reportMissedCycles(int64_t missedCycles,
+                                bool firstCycle,
+                                bool logOverruns,
+                                const std::shared_ptr<spdlog::logger>& logger)
+{
+  if (missedCycles <= 0)
+  {
+    return;
+  }
+
+  // Every cycle that will not run is counted, not the one event that lost them. The first is
+  // skipped: its lateness is the startup before the loop, not cycles the component lost. The
+  // warning is logged once either way.
+  if (!firstCycle)
+  {
+    missedFrameCount_.fetch_add(static_cast<uint64_t>(missedCycles), std::memory_order_relaxed);
+  }
+  tracer_->message(missedFrameEndMessage_);
+
+  if (SEN_LIKELY(logOverruns))
+  {
+    SPDLOG_LOGGER_WARN(logger, missedFrameEndMessage_);
+  }
+}
+
 void Runner::realTimeExecLoop(std::function<void()>&& workFunction, bool logOverruns)
 {
   auto logger = KernelImpl::getKernelLogger();
@@ -1075,25 +1128,7 @@ void Runner::realTimeExecLoop(std::function<void()>&& workFunction, bool logOver
     lastCycleComponentCpuTime_.store(cycleCpuTime.component.count(), std::memory_order_relaxed);
     lastCycleQueuedWorkCpuTime_.store(cycleCpuTime.queuedWork.count(), std::memory_order_relaxed);
 
-    // The first cycle carries the component's own startup and everything that queued during it,
-    // so it says nothing about the component running.
-    if (!firstCycle)
-    {
-      recordWorstCycle(executionCpuTime, cycleCpuTime.component);
-    }
-
-    // CPU time against the period, which is what an overrun means here. A cycle that blocked
-    // rather than computed is not one of these, and is reported as a missed frame below.
-    if (executionCpuTime > period)
-    {
-      tracer_->message(overrunMessage_);
-      overrunCount_.fetch_add(1U, std::memory_order_relaxed);
-
-      if (SEN_LIKELY(logOverruns))
-      {
-        SPDLOG_LOGGER_WARN(logger, overrunMessage_);
-      }
-    }
+    reportCycleCpuTime(executionCpuTime, cycleCpuTime.component, period, firstCycle, logOverruns, logger);
 
     // Keep a separate component time step when the wall-clock wait is scaled.
     auto componentTimeStep = period;
@@ -1112,22 +1147,7 @@ void Runner::realTimeExecLoop(std::function<void()>&& workFunction, bool logOver
       componentTimeStep += skippedTime;
     }
 
-    if (missedCycles > 0)
-    {
-      // Every cycle that will not run is counted, not the one event that lost them. The first is
-      // skipped: its lateness is the startup before the loop, not cycles the component lost. The
-      // warning is logged once either way.
-      if (!firstCycle)
-      {
-        missedFrameCount_.fetch_add(static_cast<uint64_t>(missedCycles), std::memory_order_relaxed);
-      }
-      tracer_->message(missedFrameEndMessage_);
-
-      if (SEN_LIKELY(logOverruns))
-      {
-        SPDLOG_LOGGER_WARN(logger, missedFrameEndMessage_);
-      }
-    }
+    reportMissedCycles(missedCycles, firstCycle, logOverruns, logger);
 
     // calibrate the clock from time to time. This instant is read from the same clock it
     // schedules, so a backward jump leaves it out of reach and stalls drift correction until wall

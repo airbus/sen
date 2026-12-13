@@ -58,6 +58,13 @@
 #include <unordered_set>
 #include <vector>
 
+// forward declarations
+namespace spdlog
+{
+// NOLINTNEXTLINE(readability-identifier-naming): spdlog's own class name
+class logger;
+}  // namespace spdlog
+
 namespace sen::kernel::impl
 {
 
@@ -279,6 +286,20 @@ private:
 
   /// Keeps the worst cycle seen so far, execution and component time together.
   void recordWorstCycle(NanoSecs executionCpuTime, NanoSecs componentCpuTime) noexcept;
+
+  /// Records the cycle and reports it when its CPU time passed the period.
+  void reportCycleCpuTime(NanoSecs executionCpuTime,
+                          NanoSecs componentCpuTime,
+                          NanoSecs period,
+                          bool firstCycle,
+                          bool logOverruns,
+                          const std::shared_ptr<spdlog::logger>& logger);
+
+  /// Reports the cycles that will not run. Does nothing when none were missed.
+  void reportMissedCycles(int64_t missedCycles,
+                          bool firstCycle,
+                          bool logOverruns,
+                          const std::shared_ptr<spdlog::logger>& logger);
 
   void initializeTime();
   void realTimeExecLoop(std::function<void()>&& workFunction, bool logOverruns);
