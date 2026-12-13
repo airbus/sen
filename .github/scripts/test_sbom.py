@@ -21,7 +21,7 @@ import zipfile
 import pytest
 import sbom
 from check_package_archive import check_archive, sbom_path
-from sbom import collected_licences, enrich, linkage_problems, needs_ruling
+from sbom import collected_licences, drop_unshipped, enrich, linkage_problems, needs_ruling
 
 
 def raw_document(components):
@@ -612,3 +612,29 @@ def test_a_package_npm_describes_without_a_licence_is_ruled(bundle_archive):
     assert next(c for c in bom["components"] if c["name"] == "geist")["licenses"] == [
         {"expression": "OFL-1.1", "acknowledgement": "concluded"}
     ]
+
+
+def test_a_dependency_the_archive_does_not_carry_is_not_a_component():
+    """Their graph entries go too, so no `dependsOn` names a component the document omits."""
+    carried = {"name": "spdlog", "bom-ref": "ref-spdlog", "licenses": [{"license": {"id": "MIT"}}]}
+    absent = {"name": "zstd", "bom-ref": "ref-zstd", "licenses": [{"license": {"id": "BSD-3-Clause"}}]}
+    bom = raw_document([carried, absent])
+    bom["dependencies"] = [
+        {"ref": "ref-spdlog", "dependsOn": ["ref-zstd"]},
+        {"ref": "ref-zstd", "dependsOn": []},
+    ]
+
+    dropped = drop_unshipped(bom, {"spdlog": "shared-library"})
+
+    assert dropped == ["zstd"]
+    assert [c["name"] for c in bom["components"]] == ["spdlog"]
+    assert bom["dependencies"] == [{"ref": "ref-spdlog", "dependsOn": []}]
+
+
+def test_nothing_is_dropped_when_no_linkage_was_recorded_at_all():
+    """Dropping everything would turn a build fault into a document that states almost nothing."""
+    component = {"name": "spdlog", "bom-ref": "ref-spdlog", "licenses": [{"license": {"id": "MIT"}}]}
+    bom = raw_document([component])
+
+    assert drop_unshipped(bom, {}) == []
+    assert [c["name"] for c in bom["components"]] == ["spdlog"]
