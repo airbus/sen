@@ -9,7 +9,7 @@ var searchData=
   ['const_5freverse_5fiterator_6',['const_reverse_iterator',['../classsen_1_1_span.html#a538336c483ede24dc0624c1be5884613',1,'sen::Span::const_reverse_iterator'],['../classsen_1_1_static_vector_base.html#ab41c9b5843e1538d2b45abbe99c79e2b',1,'sen::StaticVectorBase::const_reverse_iterator']]],
   ['constsharedptr_7',['ConstSharedPtr',['../group__types.html#gaa6fb159bd0ccbf9a11c2c13b4c61fb0e',1,'sen']]],
   ['consttypehandle_8',['ConstTypeHandle',['../group__types.html#gae73ad15e959c56c8e8bf9c693da6dab2',1,'sen']]],
-  ['customtypehashmap_9',['CustomTypeHashMap',['../classsen_1_1_custom_type_registry.html#a1d7dac7fb1ce9bc28d7c80ab67d5cd8d',1,'sen::CustomTypeRegistry']]],
+  ['customtypehashmap_9',['CustomTypeHashMap',['../classsen_1_1_custom_type_registry.html#a0a59639d749bfb526366114e615d7b32',1,'sen::CustomTypeRegistry']]],
   ['customtypelist_10',['CustomTypeList',['../classsen_1_1_custom_type_registry.html#a81473ff7b5005c8fee94e1ffd0d8df57',1,'sen::CustomTypeRegistry']]],
   ['customtypemap_11',['CustomTypeMap',['../classsen_1_1_custom_type_registry.html#a2ad06f7ca0c963ab8ada0a8093946e2b',1,'sen::CustomTypeRegistry']]]
 ];

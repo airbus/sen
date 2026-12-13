@@ -12,7 +12,7 @@ var group__type__utils =
     ] ],
     [ "sen::CustomTypeRegistry", "classsen_1_1_custom_type_registry.html", [
       [ "CustomTypeMap", "classsen_1_1_custom_type_registry.html#a2ad06f7ca0c963ab8ada0a8093946e2b", null ],
-      [ "CustomTypeHashMap", "classsen_1_1_custom_type_registry.html#a1d7dac7fb1ce9bc28d7c80ab67d5cd8d", null ],
+      [ "CustomTypeHashMap", "classsen_1_1_custom_type_registry.html#a0a59639d749bfb526366114e615d7b32", null ],
       [ "CustomTypeList", "classsen_1_1_custom_type_registry.html#a81473ff7b5005c8fee94e1ffd0d8df57", null ],
       [ "CustomTypeRegistry", "classsen_1_1_custom_type_registry.html#a5eb245294f9c00a31bf89bf718e0e75c", null ],
       [ "~CustomTypeRegistry", "classsen_1_1_custom_type_registry.html#ae9135f5dcc3a40ed3d79b79db464a023", null ],

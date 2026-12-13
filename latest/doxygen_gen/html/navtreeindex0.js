@@ -142,7 +142,7 @@ var NAVTREEINDEX0 =
 "classsen_1_1_custom_type.html#adf956438f2ae47e8b11d08988234c656":[0,0,2,1,7,7],
 "classsen_1_1_custom_type.html#ae718d6aa22aae8905103cfc467a63dfa":[0,0,2,1,7,1],
 "classsen_1_1_custom_type_registry.html":[0,0,2,2,3],
-"classsen_1_1_custom_type_registry.html#a1d7dac7fb1ce9bc28d7c80ab67d5cd8d":[0,0,2,2,3,1],
+"classsen_1_1_custom_type_registry.html#a0a59639d749bfb526366114e615d7b32":[0,0,2,2,3,1],
 "classsen_1_1_custom_type_registry.html#a2ad06f7ca0c963ab8ada0a8093946e2b":[0,0,2,2,3,0],
 "classsen_1_1_custom_type_registry.html#a39535c53535412ac1d5e779e65f78238":[0,0,2,2,3,10],
 "classsen_1_1_custom_type_registry.html#a498e7ad628a980369daa59ee123e4af9":[0,0,2,2,3,9],
