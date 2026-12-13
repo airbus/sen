@@ -48,6 +48,9 @@ RULINGS = {
     "fast_float": ("Apache-2.0 OR MIT OR BSL-1.0", ACCEPTED),
     # Ships one licence, MIT. The LGPL in its recipe is libdwarf's, a component of its own.
     "cpptrace": ("MIT", ACCEPTED),
+    # tree.h from FreeBSD and the inet_pton and inet_ntop implementations carry their own terms,
+    # named only in LICENSE-extra. LICENSE-docs covers documentation the archive does not carry.
+    "libuv": ("MIT AND BSD-2-Clause AND ISC", ACCEPTED),
     # Two notice files, one licence. The BSD and GPL terms they mention cover dwarfgen and
     # dwarfdump, which `with_dwarfgen=False` and `with_dwarfdump=False` leave unbuilt.
     "libdwarf": ("LGPL-2.1-only", ACCEPTED),
@@ -393,6 +396,32 @@ def enrich(bom, archive, version, licence_counts, linkage=None, origins=None, ha
     return bom, unruled
 
 
+def drop_unshipped(bom, linkage):
+    """Removes the components whose code the archive does not carry, with their graph entries.
+
+    `linkage` holds the dependencies conan materialised; one absent from it shipped no file, so a
+    licence stated for it would describe code the recipient never received.
+    """
+    if not linkage:
+        return []  # A broken generate(), which linkage_problems reports.
+    kept, dropped, names = [], set(), []
+    for component in bom.get("components", []):
+        if is_npm(component) or component["name"] in linkage:
+            kept.append(component)
+        else:
+            dropped.add(component["bom-ref"])
+            names.append(component["name"])
+    if not dropped:
+        return []
+    bom["components"] = kept
+    graph = [entry for entry in bom.get("dependencies", []) if entry.get("ref") not in dropped]
+    for entry in graph:
+        if "dependsOn" in entry:
+            entry["dependsOn"] = [ref for ref in entry["dependsOn"] if ref not in dropped]
+    bom["dependencies"] = graph
+    return sorted(names)
+
+
 def linkage_problems(bom, linkage):
     """Components whose linkage the document cannot state.
 
@@ -440,6 +469,9 @@ def main():
         sys.stderr.write(f"The npm half of {', '.join(sorted(unnarrowed))} was taken without the bundler's record.\n")
         sys.stderr.write("It would name packages that never reach the bundle, so the document is refused.\n")
         return 1
+    unshipped = drop_unshipped(bom, linkage)
+    if unshipped:
+        print(f"not in the archive, so not components of it: {', '.join(unshipped)}")
     bom, unruled = enrich(bom, args.archive, args.version, collected_licences(args.licences), linkage, origins, halves)
     if unruled:
         sys.stderr.write(f"No licence ruling for: {', '.join(sorted(unruled))}\n")
