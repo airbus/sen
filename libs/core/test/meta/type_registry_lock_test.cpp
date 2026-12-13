@@ -5,19 +5,25 @@
 //                   © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
 // =====================================================================================================================
 
+// sen
 #include "sen/core/meta/class_type.h"
 #include "sen/core/meta/native_types.h"
+#include "sen/core/meta/quantity_type.h"
+#include "sen/core/meta/type.h"
 #include "sen/core/meta/type_registry.h"
 #include "sen/core/meta/var.h"
 
+// google test
 #include <gtest/gtest.h>
 
+// std
 #include <atomic>
 #include <chrono>
 #include <optional>
 #include <string>
 #include <thread>
 #include <tuple>
+#include <utility>
 
 namespace
 {
@@ -83,4 +89,38 @@ TEST(TypeRegistryLock, makerRunsWithoutTheRegistryLockHeld)
   EXPECT_TRUE(lockWasFreeDuringMaker)
     << "the registry lock was still held while the maker ran: another thread holding a lock the "
        "maker wants would deadlock here";
+}
+
+/// @test
+/// Checks that querying a dynamically created type by hash preserves shared ownership after the registry is destroyed.
+TEST(CustomTypeRegistry, getByHashPreservesDynamicTypeLifetime)
+{
+  std::optional<sen::ConstTypeHandle<>> handleFromHash;
+  {
+    sen::CustomTypeRegistry registry;
+    auto dynamicType = sen::QuantityType::make({"TestDynamicQuantity",
+                                                "ns.TestDynamicQuantity",
+                                                "",
+                                                sen::Float32Type::get(),
+                                                std::nullopt,
+                                                std::nullopt,
+                                                std::nullopt});
+
+    const auto hash = dynamicType->getHash().get();
+    registry.add(std::move(dynamicType));
+
+    handleFromHash = registry.get(hash);
+  }
+
+  const auto anotherType = sen::QuantityType::make({"OtherDynamicQuantity",
+                                                    "ns.OtherDynamicQuantity",
+                                                    "",
+                                                    sen::Float32Type::get(),
+                                                    std::nullopt,
+                                                    std::nullopt,
+                                                    std::nullopt});
+
+  ASSERT_TRUE(handleFromHash.has_value());
+  EXPECT_EQ(handleFromHash.value()->getName(), "TestDynamicQuantity");
+  EXPECT_NE(handleFromHash.value()->getName(), anotherType->getName());
 }
