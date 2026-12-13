@@ -254,7 +254,7 @@ void CustomTypeRegistry::uncheckedAdd(ConstTypeHandle<CustomType> type)
 {
   auto inserted = types_.try_emplace(std::string(type->getQualifiedName()), type);
   SEN_ASSERT(inserted.second && "Type was reinserted.");
-  typesByHash_.try_emplace(type->getHash().get(), inserted.first->second.type());
+  typesByHash_.try_emplace(type->getHash().get(), inserted.first->second);
   typesInDependencyOrder_.push_back(inserted.first->second.type());
 }
 
@@ -287,7 +287,7 @@ std::optional<ConstTypeHandle<>> CustomTypeRegistry::get(u32 hash) const
 
   if (const auto itr = typesByHash_.find(hash); itr != typesByHash_.end())
   {
-    return makeNonOwningTypeHandle(itr->second);
+    return itr->second;
   }
 
   // look in the native types

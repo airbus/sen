@@ -115,7 +115,7 @@ endif()
 set(_mcp_gateway_sen_client_dist ${PROJECT_SOURCE_DIR}/components/jsonrpc/clients/typescript/dist/index.js)
 
 add_custom_command(
-  OUTPUT ${_mcp_gateway_bundle} ${_mcp_gateway_metafile}
+  OUTPUT ${_mcp_gateway_bundle} ${_mcp_gateway_bundle}.map ${_mcp_gateway_metafile}
   COMMAND ${CMAKE_COMMAND} -E env SEN_MCP_VERSION=${CMAKE_PROJECT_VERSION} ${_mcp_gateway_path_env}
           ${MCP_GATEWAY_NPM_EXEC} run build --loglevel=error
   DEPENDS ${_mcp_gateway_node_modules_sentinel}
@@ -128,7 +128,7 @@ add_custom_command(
   COMMENT "bundle @sen/mcp-gateway"
   VERBATIM
 )
-add_custom_target(mcp_gateway_build ALL DEPENDS ${_mcp_gateway_bundle})
+add_custom_target(mcp_gateway_build ALL DEPENDS ${_mcp_gateway_bundle} ${_mcp_gateway_bundle}.map)
 add_dependencies(
   mcp_gateway_build
   mcp_gateway_npm_install
@@ -164,11 +164,26 @@ install(
   DESTINATION ${CMAKE_INSTALL_BINDIR}
   COMPONENT mcp_gateway
 )
+
 install(
   FILES ${_mcp_gateway_bundle} ${_mcp_gateway_bundle}.map
   DESTINATION ${CMAKE_INSTALL_BINDIR}
   COMPONENT mcp_gateway
 )
+
+# needed for editable mode
+add_custom_command(
+  TARGET mcp_gateway_build
+  POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/bin
+  COMMAND
+    ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/bin/sen-mcp-gateway
+    ${CMAKE_CURRENT_SOURCE_DIR}/bin/sen-mcp-gateway.cmd ${_mcp_gateway_bundle} ${_mcp_gateway_bundle}.map
+    ${CMAKE_BINARY_DIR}/bin
+  COMMENT "Copy @sen/mcp-gateway files to the editable layout"
+  VERBATIM
+)
+
 install(
   DIRECTORY "${CMAKE_BINARY_DIR}/foss_licenses/MCP Gateway (npm)"
   DESTINATION foss_licenses

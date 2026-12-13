@@ -249,41 +249,28 @@ public:
   }
 
 private:
-  [[nodiscard]] static pybind11::module_& getOrCreateNamespace(std::vector<std::string> path, ModuleNode& currentNode)
+  [[nodiscard]] static pybind11::module_& getOrCreateNamespace(const std::vector<std::string>& path,
+                                                               ModuleNode& rootNode)
   {
-    // the front element is the current namespace
-    auto currentPathElem = path.front();
-
-    // remove the front
-    path.erase(path.begin());
-
-    // check if we have a submodule with the said name
-    if (auto currentItr = currentNode.subModules.find(currentPathElem); currentItr != currentNode.subModules.end())
+    auto* currentNode = &rootNode;
+    for (const auto& elem: path)
     {
-      // if we reached the final element, return the module
-      if (path.empty())
+      // check if we have a submodule with the said name
+      if (auto currentItr = currentNode->subModules.find(elem); currentItr != currentNode->subModules.end())
       {
-        return currentItr->second.pyModule;
+        currentNode = &currentItr->second;
+        continue;
       }
 
-      // otherwise, keep searching inside
-      return getOrCreateNamespace(path, currentItr->second);
+      ModuleNode node {};
+      node.pyModule = currentNode->pyModule.def_submodule(elem.c_str());
+
+      // we don't have submodule with the said name, so we must create it
+      auto itr = currentNode->subModules.try_emplace(elem, std::move(node)).first;
+      currentNode = &itr->second;
     }
 
-    ModuleNode node {};
-    node.pyModule = currentNode.pyModule.def_submodule(currentPathElem.c_str());
-
-    // we don't have submodule with the said name, so we must create it
-    auto [itr, inserted] = currentNode.subModules.try_emplace(currentPathElem, std::move(node));
-
-    // it this was the last element, return the module
-    if (path.empty())
-    {
-      return itr->second.pyModule;
-    }
-
-    // this was not the last element, so we must continue creating submodules
-    return getOrCreateNamespace(path, itr->second);
+    return currentNode->pyModule;
   }
 
   [[nodiscard]] static pybind11::function getFunctionIfExists(const pybind11::module& userModule, std::string_view name)
