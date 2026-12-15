@@ -31,9 +31,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
+#include <string>
 #include <system_error>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -112,12 +113,35 @@ void MulticastBeamTracker::receiveLoop(kernel::RunApi& api)
 
   auto receive = [this, &api, ptr = opPtr](std::error_code ec, std::size_t length)
   {
-    std::ignore = length;
-    if (!ec)
+    if (ec)
     {
-      beamReceived(api, readFromBuffer<SessionPresenceBeam>(ptr->buffer));
-      receiveLoop(api);
+      return;
     }
+
+    try
+    {
+      // Only what arrived: the buffer is sized for the largest beam.
+      const std::vector<uint8_t> beamData(ptr->buffer.begin(),
+                                          ptr->buffer.begin() + static_cast<std::ptrdiff_t>(length));
+      beamReceived(api, readFromBuffer<SessionPresenceBeam>(beamData));
+    }
+    catch (const std::exception& error)
+    {
+      // Logged and swallowed, as the hub path does: one unreadable beam is not a reason to take the
+      // component down, and throwing here leaves asio's run loop through a handler.
+      getLogger()->error("could not process discovery beam from {}:{}: {}",
+                         ptr->senderEndpoint.address().to_string(),
+                         ptr->senderEndpoint.port(),
+                         error.what());
+    }
+    catch (...)
+    {
+      getLogger()->error("could not process discovery beam from {}:{}",
+                         ptr->senderEndpoint.address().to_string(),
+                         ptr->senderEndpoint.port());
+    }
+
+    receiveLoop(api);
   };
   socket_.async_receive_from(asio::buffer(opPtr->buffer), opPtr->senderEndpoint, std::move(receive));
 }
