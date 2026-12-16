@@ -141,7 +141,7 @@ Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Tim
   };
 
   std::tm t = {};
-  std::istringstream ss(iso8601Time.data());
+  std::istringstream ss {std::string {iso8601Time}};
   ss >> std::get_time(&t, format);
 
   if (ss.fail())
