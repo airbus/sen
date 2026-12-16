@@ -295,15 +295,17 @@ TEST(Timestamp, make_rejects_malformed_microsecond_fraction)
 /// @requirements(SEN-1050)
 TEST(Timestamp, make_stops_at_the_end_of_a_non_null_terminated_view)
 {
+  constexpr std::string_view withMicrosecondsAndTrailingDigits = "2026-12-10 10:26:22 013353999"; // Null terminated
+  constexpr std::string_view withMicroseconds = withMicrosecondsAndTrailingDigits.substr(0, 26); // "2026-12-10 10:26:22 013353" - Not null terminated
+  constexpr std::string_view secondsOnly = withMicrosecondsAndTrailingDigits.substr(0, 19); // "2026-12-10 10:26:22" - Not null terminated
+
   // a valid timestamp followed by more digits: reading past the view would see a 9-digit fraction
-  constexpr std::string_view withTrailingDigits = "2026-12-10 10:26:22 013353999";
-  const auto fromView = TimeStamp::make(withTrailingDigits.substr(0, 26));
-  ASSERT_TRUE(fromView.isOk());
-  EXPECT_EQ(fromView.getValue<>(), TimeStamp::make("2026-12-10 10:26:22 013353").getValue<>());
+  const auto withMicrosecondsTimeStamp = TimeStamp::make(withMicroseconds); 
+  ASSERT_TRUE(withMicrosecondsTimeStamp.isOk());
+  EXPECT_EQ(withMicrosecondsTimeStamp.getValue<>(), TimeStamp::make("2026-12-10 10:26:22 013353").getValue<>());
 
   // a view that ends at the seconds: reading past it would pick up the fraction
-  constexpr std::string_view withFraction = "2026-12-10 10:26:22 013353";
-  const auto secondsOnly = TimeStamp::make(withFraction.substr(0, 19));
-  ASSERT_TRUE(secondsOnly.isOk());
-  EXPECT_EQ(secondsOnly.getValue<>(), TimeStamp::make("2026-12-10 10:26:22").getValue<>());
+  const auto secondsOnlyTimestamp = TimeStamp::make(secondsOnly);
+  ASSERT_TRUE(secondsOnlyTimestamp.isOk());
+  EXPECT_EQ(secondsOnlyTimestamp.getValue<>(), TimeStamp::make("2026-12-10 10:26:22").getValue<>());
 }
