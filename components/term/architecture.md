@@ -129,11 +129,14 @@ Descriptor capture uses raw pipes: `pipe`, `dup2` and `read` on Linux and macOS,
 ### The Crash Handler and the Signal Stack
 
 FTXUI installs its own handlers for the fatal signals when it takes the terminal, with a plain
-`sigaction` and no `SA_ONSTACK`. Its handler restores the terminal and re-raises into the handler it
-displaced, so a crash still reaches the kernel's crash reporter, but the missing flag undoes the
-alternate signal stack the kernel gives every thread it starts. Without that stack a stack overflow
-faults again inside the handler and the process dies with no dump. `signal_stack.*` puts the flag back
-after the terminal is installed, changing nothing else about the handlers.
+`sigaction` and no `SA_ONSTACK`. Without that flag a stack overflow faults again inside the handler
+and the process dies with no dump. FTXUI's reset also writes through `std::cout`, which `CoutRouter`
+sends into the capture pipe from any thread other than term's own, does not turn off bracketed paste,
+and leaves `SIGHUP`, `SIGQUIT`, `SIGPIPE`, `SIGBUS` and `std::terminate` unhandled.
+
+`signal_stack.*` puts `SA_ONSTACK` back as a fallback and installs signal and terminate handlers that
+reset the saved tty descriptor and termios directly before chaining to the previous handlers, so a
+crash still reaches the kernel's crash reporter with the terminal restored.
 
 Term also hands the kernel the descriptor it saved for stderr, so the crash banner goes there rather
 than into the pipe term captured, and the three threads it starts itself, the two descriptor readers

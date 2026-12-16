@@ -25,6 +25,24 @@ namespace sen::components::term
 /// alternate signal stack.
 int restoreAltStackOnFatalHandlers();
 
+/// Save tty state and current signal/terminate handlers.
+void captureTerminalState();
+
+/// Install signal and terminate handlers to restore the tty.
+void installTerminalGuard();
+
+/// Re-install the guard if handlers were overwritten.
+void reassertTerminalGuard();
+
+/// Disable mouse tracking and bracketed paste.
+[[nodiscard]] bool disableTerminalInputModes() noexcept;
+
+/// Discard unread stdin bytes.
+void flushTerminalInput() noexcept;
+
+/// Restore previous handlers and termios.
+void uninstallTerminalGuard() noexcept;
+
 }  // namespace sen::components::term
 
 #endif  // SEN_COMPONENTS_TERM_SRC_SIGNAL_STACK_H

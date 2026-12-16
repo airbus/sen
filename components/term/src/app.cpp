@@ -202,6 +202,104 @@ struct App::UiState
     completionHintAction.clear();
   }
 
+  // Cursor movement (UTF-8 aware).
+  bool handleInputMotion(const ftxui::Event& event)
+  {
+    const auto& buf = inputPane.getBuffer();
+    const auto pos = checkedConversion<std::size_t>(cursorPos);
+    auto setCursor = [this](std::size_t next) { cursorPos = checkedConversion<int>(next); };
+
+    if (event == ftxui::Event::ArrowLeft)
+    {
+      setCursor(prevCodepoint(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::ArrowRight)
+    {
+      setCursor(nextCodepoint(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::ArrowLeftCtrl)
+    {
+      setCursor(prevWord(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::ArrowRightCtrl)
+    {
+      setCursor(nextWord(buf, pos));
+      return true;
+    }
+    if (event == ftxui::Event::Home || event == ftxui::Event::CtrlA)
+    {
+      cursorPos = 0;
+      return true;
+    }
+    if (event == ftxui::Event::End || event == ftxui::Event::CtrlE)
+    {
+      setCursor(buf.size());
+      return true;
+    }
+    return false;
+  }
+
+  // Character, word and line deletion.
+  bool handleInputErase(const ftxui::Event& event)
+  {
+    auto& buf = inputPane.getBuffer();
+    const auto pos = checkedConversion<std::size_t>(cursorPos);
+    auto setCursor = [this](std::size_t next) { cursorPos = checkedConversion<int>(next); };
+
+    if (event == ftxui::Event::Backspace)
+    {
+      auto from = prevCodepoint(buf, pos);
+      buf.erase(from, pos - from);
+      setCursor(from);
+      inputTruncated = false;
+      return true;
+    }
+    if (event == ftxui::Event::Delete)
+    {
+      auto to = nextCodepoint(buf, pos);
+      buf.erase(pos, to - pos);
+      inputTruncated = false;
+      return true;
+    }
+    if (event == ftxui::Event::CtrlU)
+    {
+      buf.erase(0, pos);
+      setCursor(0);
+      inputTruncated = false;
+      clearCompletion();
+      return true;
+    }
+    if (event == ftxui::Event::CtrlK)
+    {
+      buf.erase(pos);
+      inputTruncated = false;
+      clearCompletion();
+      return true;
+    }
+    // Ctrl+W only. Ctrl+Backspace cannot be told apart here: FTXUI's parser sends every byte below 32 as
+    // a special and its uniformize table rewrites 0x08 to 0x7F, so Ctrl+Backspace arrives as
+    // Event::Backspace and the Ctrl+H spelling is unreachable.
+    if (event == ftxui::Event::CtrlW)
+    {
+      auto from = prevWord(buf, pos);
+      buf.erase(from, pos - from);
+      setCursor(from);
+      inputTruncated = false;
+      return true;
+    }
+    if (event == ftxui::Event::AltD)
+    {
+      auto to = nextWord(buf, pos);
+      buf.erase(pos, to - pos);
+      inputTruncated = false;
+      return true;
+    }
+    return false;
+  }
+
   int cursorPos = 0;
 
   UiState(InputPane::SubmitCallback onSubmit, const std::filesystem::path& historyFile): inputPane(std::move(onSubmit))
@@ -314,6 +412,9 @@ void App::requestShutdown() noexcept { shutdownRequested_ = true; }
 
 void App::init()
 {
+  captureTerminalState();
+  inputModesDisabled_ = false;
+
   screen_ = std::make_unique<ftxui::App>(ftxui::App::Fullscreen());
 
   ui_ = std::make_unique<UiState>(
@@ -334,9 +435,12 @@ void App::init()
   loop_ = std::make_unique<ftxui::Loop>(screen_.get(), eventHandler);
 
   // FTXUI installed the fatal signal handlers when the Loop went up, without SA_ONSTACK, which drops
-  // the alternate signal stack a stack-overflow report depends on. Its handlers are kept; only the flag
-  // goes back.
+  // the alternate signal stack a stack-overflow report depends on. Put the flag back first as a
+  // fallback in case the tty guard below does not arm.
   std::ignore = restoreAltStackOnFatalHandlers();
+
+  // Guard the tty directly so crashes and signals restore it.
+  installTerminalGuard();
 
   // Unverified on Windows. FTXUI 7.0.3 sets ENABLE_VIRTUAL_TERMINAL_INPUT, so the markers can arrive
   // and would reach the detector, but whether conhost or Windows Terminal emits them is unestablished
@@ -526,72 +630,12 @@ bool App::handleInputKey(const ftxui::Event& event)
     ui_->cursorPos = checkedConversion<int>(buf.size());
     return true;
   }
-  // Every motion and erase below steps by codepoint, not by byte: a byte at a time splits a
-  // multi-byte character and leaves the buffer invalid UTF-8, which then gets submitted.
-  auto cursor = [this]() { return checkedConversion<std::size_t>(ui_->cursorPos); };
-  auto setCursor = [this](std::size_t pos) { ui_->cursorPos = checkedConversion<int>(pos); };
 
-  if (event == ftxui::Event::ArrowLeft)
+  if (ui_->handleInputMotion(event) || ui_->handleInputErase(event))
   {
-    setCursor(prevCodepoint(buf, cursor()));
     return true;
   }
-  if (event == ftxui::Event::ArrowRight)
-  {
-    setCursor(nextCodepoint(buf, cursor()));
-    return true;
-  }
-  if (event == ftxui::Event::ArrowLeftCtrl)
-  {
-    setCursor(prevWord(buf, cursor()));
-    return true;
-  }
-  if (event == ftxui::Event::ArrowRightCtrl)
-  {
-    setCursor(nextWord(buf, cursor()));
-    return true;
-  }
-  if (event == ftxui::Event::Home || event == ftxui::Event::CtrlA)
-  {
-    ui_->cursorPos = 0;
-    return true;
-  }
-  if (event == ftxui::Event::End || event == ftxui::Event::CtrlE)
-  {
-    setCursor(buf.size());
-    return true;
-  }
-  if (event == ftxui::Event::Backspace)
-  {
-    auto from = prevCodepoint(buf, cursor());
-    buf.erase(from, cursor() - from);
-    setCursor(from);
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::Delete)
-  {
-    auto to = nextCodepoint(buf, cursor());
-    buf.erase(cursor(), to - cursor());
-    // Erasing means the user has looked at the line, so stop holding the submit back.
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::CtrlU)
-  {
-    buf.erase(0, cursor());
-    setCursor(0);
-    ui_->inputTruncated = false;
-    ui_->clearCompletion();
-    return true;
-  }
-  if (event == ftxui::Event::CtrlK)
-  {
-    buf.erase(cursor());
-    ui_->inputTruncated = false;
-    ui_->clearCompletion();
-    return true;
-  }
+
   // Recall by substring, so an earlier command can be found without pressing Up until it appears. The
   // query is whatever is already on the line, which needs no search prompt, and the typed line comes
   // back on ArrowDown.
@@ -609,24 +653,6 @@ bool App::handleInputKey(const ftxui::Event& event)
     return true;
   }
 
-  // Ctrl+W only. Ctrl+Backspace cannot be told apart here: FTXUI's parser sends every byte below 32 as a
-  // special and its uniformize table rewrites 0x08 to 0x7F, so Ctrl+Backspace arrives as
-  // Event::Backspace and the Ctrl+H spelling is unreachable.
-  if (event == ftxui::Event::CtrlW)
-  {
-    auto from = prevWord(buf, cursor());
-    buf.erase(from, cursor() - from);
-    setCursor(from);
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::AltD)
-  {
-    auto to = nextWord(buf, cursor());
-    buf.erase(cursor(), to - cursor());
-    ui_->inputTruncated = false;
-    return true;
-  }
   if (event.is_character())
   {
     // Pasted text arrives here one character at a time, so this is the only place it can be bounded.
@@ -1529,7 +1555,11 @@ void App::tick()
     if (++pasteModeTicks_ >= pasteModeReassertTicks)
     {
       pasteModeTicks_ = 0;
-      std::cout << enableBracketedPaste << std::flush;
+      if (!inputModesDisabled_)
+      {
+        reassertTerminalGuard();
+        std::cout << enableBracketedPaste << std::flush;
+      }
     }
 
     // The clipboard helper runs on its own thread, so its failure arrives after the copy was reported.
@@ -1576,7 +1606,23 @@ void App::tick()
   else
   {
     exited_ = true;
+    prepareShutdown();
   }
+}
+
+void App::prepareShutdown() noexcept
+{
+  if (!screen_ || inputModesDisabled_)
+  {
+    return;
+  }
+
+  inputModesDisabled_ = true;
+  if (!disableTerminalInputModes())
+  {
+    std::cout << disableBracketedPaste << std::flush;
+  }
+  flushTerminalInput();
 }
 
 void App::shutdown()
@@ -1588,9 +1634,10 @@ void App::shutdown()
     return;
   }
 
-  std::cout << disableBracketedPaste << std::flush;
+  prepareShutdown();
   loop_.reset();
   screen_.reset();
+  uninstallTerminalGuard();
 }
 
 void App::copyToClipboardAndReport(std::string text)

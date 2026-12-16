@@ -65,6 +65,9 @@ public:
   /// Sen component's execLoop callback, typically at 30 Hz.
   void tick();
 
+  /// Disable mouse tracking and bracketed paste before teardown.
+  void prepareShutdown() noexcept;
+
   /// Uninstall the terminal and tear down the Loop. Call once after the last tick().
   void shutdown();
 
@@ -164,6 +167,7 @@ private:
   std::filesystem::path historyFile_;
   bool exited_ = false;
   bool shutdownRequested_ = false;
+  bool inputModesDisabled_ = false;
   std::size_t nextCallId_ = 0;
   std::size_t activePendingCount_ = 0;
   Completer* completer_ = nullptr;  // not owned

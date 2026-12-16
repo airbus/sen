@@ -73,6 +73,9 @@ set(_term_session_cases
     test_ctrl_k_erases_to_end_of_line
     test_ctrl_a_and_ctrl_e_navigate_line
     test_alt_d_erases_word_after_cursor
+    test_clean_exit_disables_mouse_tracking_and_restores_termios
+    test_sigterm_shuts_down_and_restores_terminal_state
+    test_abrupt_sighup_restores_terminal_state
 )
 
 # Not on Windows: the harness drives the term through a pty, and pty, fcntl, termios and SIGKILL do not
