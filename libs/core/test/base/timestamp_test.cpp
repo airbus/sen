@@ -255,3 +255,19 @@ TEST(Timestamp, make_valid)
 }
 
 #endif
+
+/// @test
+/// Parses the space-separated microsecond fraction emitted by toUtcString, keeping the fraction
+/// instead of dropping it (013353 microseconds is 13353000 nanoseconds).
+/// @requirements(SEN-1050)
+TEST(Timestamp, make_parses_microsecond_fraction)
+{
+  const auto withoutFraction = TimeStamp::make("2026-12-10 10:26:22");
+  const auto withFraction = TimeStamp::make("2026-12-10 10:26:22 013353");
+  ASSERT_TRUE(withoutFraction.isOk());
+  ASSERT_TRUE(withFraction.isOk());
+
+  EXPECT_EQ(withFraction.getValue<>().sinceEpoch().getNanoseconds() % oneSecond, 13353000);
+  EXPECT_EQ(
+    withFraction.getValue<>() - withoutFraction.getValue<>(), Duration(std::chrono::nanoseconds(int64_t {13353000})));
+}

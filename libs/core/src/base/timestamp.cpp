@@ -129,11 +129,7 @@ std::string TimeStamp::toLocalString() const
 
 Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Time)
 {
-  std::tm t = {};
-  std::istringstream ss(iso8601Time.data());
-  ss >> std::get_time(&t, format);
-
-  if (ss.fail())
+  const auto makeError = [iso8601Time]()
   {
     std::string reason;
     reason.append("error parsing the timestamp '");
@@ -142,6 +138,35 @@ Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Tim
     reason.append(format);
     reason.append("'");
     return Err(reason);
+  };
+
+  std::tm t = {};
+  std::istringstream ss(iso8601Time.data());
+  ss >> std::get_time(&t, format);
+
+  if (ss.fail())
+  {
+    return makeError();
+  }
+
+  // toUtcString appends the microsecond field after the seconds ("YYYY-MM-DD HH:MM:SS uuuuuu").
+  // get_time stops at the seconds, so parse the remaining microseconds ourselves
+  int64_t fractionNanos = 0;
+  std::string fractionToken;
+  if (ss >> fractionToken)
+  {
+    if (fractionToken.size() > microsecondsZeroes ||
+        fractionToken.find_first_not_of("0123456789") != std::string::npos)
+    {
+      return makeError();
+    }
+
+    int64_t microseconds = std::stoll(fractionToken);
+    for (std::size_t i = fractionToken.size(); i < microsecondsZeroes; ++i)
+    {
+      microseconds *= 10;
+    }
+    fractionNanos = microseconds * 1000;
   }
 
 #ifdef _WIN32
@@ -150,7 +175,9 @@ Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Tim
   _get_timezone(&timezone);
 #endif
 
-  return Ok(TimeStamp(Duration(std::chrono::system_clock::from_time_t(std::mktime(&t) - timezone).time_since_epoch())));
+  const auto wholeSeconds = std::chrono::system_clock::from_time_t(std::mktime(&t) - timezone).time_since_epoch();
+  const auto whole = Duration(wholeSeconds);
+  return Ok(TimeStamp(whole + Duration(std::chrono::nanoseconds(fractionNanos))));
 }
 
 }  // namespace sen
