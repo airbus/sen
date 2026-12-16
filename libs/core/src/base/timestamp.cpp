@@ -155,8 +155,7 @@ Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Tim
   std::string fractionToken;
   if (ss >> fractionToken)
   {
-    if (fractionToken.size() > microsecondsZeroes ||
-        fractionToken.find_first_not_of("0123456789") != std::string::npos)
+    if (fractionToken.size() > microsecondsZeroes || fractionToken.find_first_not_of("0123456789") != std::string::npos)
     {
       return makeError();
     }

@@ -268,6 +268,6 @@ TEST(Timestamp, make_parses_microsecond_fraction)
   ASSERT_TRUE(withFraction.isOk());
 
   EXPECT_EQ(withFraction.getValue<>().sinceEpoch().getNanoseconds() % oneSecond, 13353000);
-  EXPECT_EQ(
-    withFraction.getValue<>() - withoutFraction.getValue<>(), Duration(std::chrono::nanoseconds(int64_t {13353000})));
+  EXPECT_EQ(withFraction.getValue<>() - withoutFraction.getValue<>(),
+            Duration(std::chrono::nanoseconds(int64_t {13353000})));
 }
