@@ -430,6 +430,22 @@ TEST(Var, timestamp)
 }
 
 /// @test
+/// Preserves a TimeStamp's microsecond value across a toJson/fromJson round-trip (the value
+/// arrives as a string Var and is converted back with getCopyAs).
+/// @requirements(SEN-1053)
+TEST(Var, timestamp_json_round_trip_keeps_microseconds)
+{
+  const TimeStamp original {Duration(std::chrono::nanoseconds(int64_t {1796898382013353000}))};
+  const Var var(original);
+
+  const std::string json = sen::toJson(var);
+  const Var parsed = sen::fromJson(json);
+
+  ASSERT_TRUE(parsed.holds<std::string>());
+  EXPECT_EQ(parsed.getCopyAs<TimeStamp>(), original);
+}
+
+/// @test
 /// Renders a list Var to a string as JSON-style brackets, an empty list prints [] and numeric
 /// or string elements print one per line, strings quoted.
 /// @requirements(SEN-1053)

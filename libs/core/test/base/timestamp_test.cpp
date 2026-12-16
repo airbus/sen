@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 using sen::Duration;
 using sen::TimeStamp;
@@ -255,3 +256,58 @@ TEST(Timestamp, make_valid)
 }
 
 #endif
+
+/// @test
+/// Parses the space-separated microsecond fraction emitted by toUtcString, keeping the fraction
+/// instead of dropping it (013353 microseconds is 13353000 nanoseconds).
+/// @requirements(SEN-1050)
+TEST(Timestamp, make_parses_microsecond_fraction)
+{
+  const auto withoutFraction = TimeStamp::make("2026-12-10 10:26:22");
+  const auto withFraction = TimeStamp::make("2026-12-10 10:26:22 013353");
+  ASSERT_TRUE(withoutFraction.isOk());
+  ASSERT_TRUE(withFraction.isOk());
+
+  EXPECT_EQ(withFraction.getValue<>().sinceEpoch().getNanoseconds() % oneSecond, 13353000);
+  EXPECT_EQ(withFraction.getValue<>() - withoutFraction.getValue<>(),
+            Duration(std::chrono::nanoseconds(int64_t {13353000})));
+}
+
+/// @test
+/// Rejects a microsecond field that is empty, longer than six digits or not numeric, and any text
+/// after it, in TimeStamp::make.
+/// @requirements(SEN-1050)
+TEST(Timestamp, make_rejects_malformed_microsecond_fraction)
+{
+  for (const char* text: {"2026-12-10 10:26:22 ",
+                          "2026-12-10 10:26:22 0133531",
+                          "2026-12-10 10:26:22 abc",
+                          "2026-12-10 10:26:22 013353 junk",
+                          "2026-12-10 10:26:22junk"})
+  {
+    EXPECT_FALSE(TimeStamp::make(text).isOk()) << text;
+  }
+}
+
+/// @test
+/// Reads only the characters inside the string_view given to TimeStamp::make, not up to the next
+/// null: a view that ends before more digits or a fraction in its buffer parses as if they were absent.
+/// @requirements(SEN-1050)
+TEST(Timestamp, make_stops_at_the_end_of_a_non_null_terminated_view)
+{
+  constexpr std::string_view withMicrosecondsAndTrailingDigits = "2026-12-10 10:26:22 013353999";  // Null terminated
+  constexpr std::string_view withMicroseconds =
+    withMicrosecondsAndTrailingDigits.substr(0, 26);  // "2026-12-10 10:26:22 013353" - Not null terminated
+  constexpr std::string_view secondsOnly =
+    withMicrosecondsAndTrailingDigits.substr(0, 19);  // "2026-12-10 10:26:22" - Not null terminated
+
+  // a valid timestamp followed by more digits: reading past the view would see a 9-digit fraction
+  const auto withMicrosecondsTimeStamp = TimeStamp::make(withMicroseconds);
+  ASSERT_TRUE(withMicrosecondsTimeStamp.isOk());
+  EXPECT_EQ(withMicrosecondsTimeStamp.getValue<>(), TimeStamp::make("2026-12-10 10:26:22 013353").getValue<>());
+
+  // a view that ends at the seconds: reading past it would pick up the fraction
+  const auto secondsOnlyTimestamp = TimeStamp::make(secondsOnly);
+  ASSERT_TRUE(secondsOnlyTimestamp.isOk());
+  EXPECT_EQ(secondsOnlyTimestamp.getValue<>(), TimeStamp::make("2026-12-10 10:26:22").getValue<>());
+}

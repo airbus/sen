@@ -16,6 +16,7 @@
 #include "time.h"  // gmtime_r and localtime_r are not part of <ctime>
 
 // std
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <ctime>
@@ -129,19 +130,52 @@ std::string TimeStamp::toLocalString() const
 
 Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Time)
 {
-  std::tm t = {};
-  std::istringstream ss(iso8601Time.data());
-  ss >> std::get_time(&t, format);
-
-  if (ss.fail())
+  const auto makeError = [iso8601Time]()
   {
     std::string reason;
     reason.append("error parsing the timestamp '");
     reason.append(iso8601Time);
     reason.append("'. Use the following format '");
     reason.append(format);
-    reason.append("'");
+    reason.append(" uuuuuu' (the microseconds are optional)");
     return Err(reason);
+  };
+
+  // copy: a string_view need not be null-terminated
+  std::istringstream ss {std::string(iso8601Time)};
+
+  std::tm t = {};
+  ss >> std::get_time(&t, format);
+  if (ss.fail())
+  {
+    return makeError();
+  }
+
+  // toUtcString writes the microseconds after the seconds ("YYYY-MM-DD HH:MM:SS uuuuuu"), and
+  // get_time stops at the seconds, so read them here: 1-6 digits, as a decimal fraction of a second
+  int64_t micros = 0;
+  if (ss.peek() == ' ')
+  {
+    ss.get();
+    std::size_t digits = 0;
+    for (; digits < microsecondsZeroes && std::isdigit(ss.peek()) != 0; ++digits)
+    {
+      micros = micros * 10 + (ss.get() - '0');
+    }
+    if (digits == 0)
+    {
+      return makeError();
+    }
+    for (; digits < microsecondsZeroes; ++digits)
+    {
+      micros *= 10;
+    }
+  }
+
+  // nothing may follow (e.g. a 7th digit or other trailing text)
+  if (ss.peek() != std::char_traits<char>::eof())
+  {
+    return makeError();
   }
 
 #ifdef _WIN32
@@ -150,7 +184,9 @@ Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Tim
   _get_timezone(&timezone);
 #endif
 
-  return Ok(TimeStamp(Duration(std::chrono::system_clock::from_time_t(std::mktime(&t) - timezone).time_since_epoch())));
+  const auto wholeSeconds = std::chrono::system_clock::from_time_t(std::mktime(&t) - timezone).time_since_epoch();
+  const auto whole = Duration(wholeSeconds);
+  return Ok(TimeStamp(whole + Duration(std::chrono::microseconds(micros))));
 }
 
 }  // namespace sen
