@@ -239,6 +239,9 @@ TEST(TreeNode, BuildingAFlatBusIsNotQuadratic)
   // This measures the *shape*, not a time. Quadratic work quadruples when the count doubles; linear work
   // doubles. An absolute bound cannot do this job: a linear scan of twenty thousand children still
   // finishes inside a second, so a wall-clock limit passes whatever the shape is.
+  constexpr int smallCount = 40000;
+  constexpr int largeCount = 160000;
+
   const auto buildTime = [](int childCount)
   {
     TreeNode root;
@@ -251,34 +254,29 @@ TEST(TreeNode, BuildingAFlatBusIsNotQuadratic)
     return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - before).count();
   };
 
-  // The fastest of several runs, not one run. A single timing of a few milliseconds is mostly
-  // scheduling noise: measured over five runs on a loaded machine, one arm in five came in four times slow,
-  // which is exactly the ratio a quadratic build produces, so the noise band covers the whole effect. The
-  // minimum throws the hiccups away and keeps the shape.
-  const auto fastestBuild = [&buildTime](int childCount)
-  {
-    constexpr int attempts = 5;
-    auto best = buildTime(childCount);
-    for (int i = 1; i < attempts; ++i)
-    {
-      best = std::min(best, buildTime(childCount));
-    }
-    return best;
-  };
-
-  // Warm up, so the first allocation and the first cache miss are not counted against the small half.
+  // Warm up, so the first allocation and the first cache miss are not counted against the small arm.
   std::ignore = buildTime(2000);
 
-  const auto small = fastestBuild(40000);
-  const auto large = fastestBuild(80000);
+  // Both arms in one pass, alternating, so a machine that slows between them slows both. Taking five
+  // runs of one arm and then five of the other does not survive another job starting in between: every
+  // attempt of the later arm is then slow and the minimum cannot throw it away.
+  constexpr int attempts = 5;
+  auto small = buildTime(smallCount);
+  auto large = buildTime(largeCount);
+  for (int i = 1; i < attempts; ++i)
+  {
+    small = std::min(small, buildTime(smallCount));
+    large = std::min(large, buildTime(largeCount));
+  }
   ASSERT_GT(small, 0) << "the small build was too fast to time, so the ratio below means nothing";
 
-  // Doubling the count: about 2 for linear, about 4 for quadratic. 3 sits between them with room on both
-  // sides, since the scan measures near 4 and the index near 2.
+  // Quadrupling rather than doubling, because the constant factor grows with the working set and eats a
+  // doubling's margin. Measured over thirty runs: doubling gave 2.00 to 2.54 against a bound of 3.0, and
+  // a loaded runner reached 3.11. Quadrupling gave 5.04 to 6.77, where a scan per insert measures near 16.
   const double ratio = static_cast<double>(large) / static_cast<double>(small);
-  EXPECT_LT(ratio, 3.0) << "doubling the object count multiplied the work by " << ratio
-                        << ", which is the shape of a scan per insert (" << small << " then " << large
-                        << " microseconds)";
+  EXPECT_LT(ratio, 10.0) << "quadrupling the object count multiplied the work by " << ratio
+                         << ", which is the shape of a scan per insert (" << small << " then " << large
+                         << " microseconds)";
 
   // And the index has to agree with the list it indexes, or a second `ls` finds the wrong node.
   TreeNode root;
