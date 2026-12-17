@@ -133,6 +133,11 @@ private:
 
   /// The keys the input line handles itself: motion, erasing, history and text.
   bool handleInputKey(const ftxui::Event& event);
+
+  // The keys handleInputKey hands on, in its own dispatch order. Each returns true if consumed.
+  bool handleInputSubmit(const ftxui::Event& event);
+  bool handleInputRecall(const ftxui::Event& event);
+  bool handleInputCharacter(const ftxui::Event& event);
   ftxui::Component createRenderer(ftxui::Component wrappedInput);
 
   ftxui::Component createEventHandler(ftxui::Component renderer);
