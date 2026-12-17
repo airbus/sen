@@ -13,6 +13,7 @@ add_sen_unit_test_suite(
   network_footprint_test.cpp
   beam_framing_test.cpp
   port_binding_test.cpp
+  tcp_socket_test.cpp
   multicast_socket_test.cpp
   LINK_DEPS
   sen::core
