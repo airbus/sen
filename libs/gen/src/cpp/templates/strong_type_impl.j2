@@ -1,0 +1,26 @@
+
+//--------------------------------------------------------------------------------------------------------------
+// {{ qualType }}
+//--------------------------------------------------------------------------------------------------------------
+
+namespace {{ namespace }}
+{
+
+std::ostream& operator<<(std::ostream& out, const {{ name }}& val)
+{
+  return out << val.get();
+}
+
+} // namespace {{ namespace }}
+
+::sen::ConstTypeHandle<::sen::StrongAliasType> sen::MetaTypeTrait<{{ qualType }}>::meta()
+{
+  static auto type = ::sen::StrongAliasType::make(
+  {
+    "{{ name }}",
+    "{{ senQual }}",
+    "{{ description }}",
+    ::sen::MetaTypeTrait<{{ qualAlias }}>::meta()
+  });
+  return type;
+}

@@ -23,6 +23,7 @@ set(base_tests
     base/source_location_test.cpp
     base/span_test.cpp
     base/static_vector_test.cpp
+    base/strong_type_test.cpp
     base/string_case_test.cpp
     base/timestamp_test.cpp
     base/u8string_util_test.cpp
@@ -41,6 +42,7 @@ set(meta_tests
     meta/property_test.cpp
     meta/quantity_type_test.cpp
     meta/sequence_type_test.cpp
+    meta/strong_alias_type_test.cpp
     meta/struct_traits_test.cpp
     meta/struct_type_test.cpp
     meta/time_types_test.cpp
@@ -94,6 +96,7 @@ set(obj_tests
     obj/subscription_test.cpp
     obj/native_object_test.cpp
     obj/gen_test.cpp
+    obj/strong_type_gen_test.cpp
 )
 
 add_library(core_test_io_generated OBJECT)
@@ -117,6 +120,7 @@ sen_generate_cpp(
   TARGET core_test_obj_generated
   STL_FILES obj/stl/example_class.stl
   STL_FILES obj/stl/query_test.stl
+  STL_FILES obj/stl/strong_types.stl
   BASE_PATH obj
 )
 
