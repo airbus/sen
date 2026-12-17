@@ -3,8 +3,8 @@ namespace {{ namespace }}
 {
 
 {{ blockComment(description, 0) }}
-## if exists("min") and exists("max")
-SEN_RANGED_QUANTITY({{ name }}, {{ qualElementType }}, {{ min }}, {{ max }})
+## if exists("cppMin") and exists("cppMax")
+SEN_RANGED_QUANTITY({{ name }}, {{ qualElementType }}, {{ cppMin }}, {{ cppMax }})
 ## else
 SEN_NON_RANGED_QUANTITY({{ name }}, {{ qualElementType }})
 ## endif
@@ -20,6 +20,6 @@ SEN_NON_RANGED_QUANTITY({{ name }}, {{ qualElementType }})
 namespace sen
 {
 
-SEN_IMPL_GEN_QUANTITY_TRAITS({{ qualType }}, {% if exists("max") %}{{ max }}{% else %}std::numeric_limits<ValueType>::max(){% endif %}, {% if exists("min") %}{{ min }}{% else %}std::numeric_limits<ValueType>::lowest(){% endif %}, {% if publicSymbols %}true{% else %}false{% endif %})
+SEN_IMPL_GEN_QUANTITY_TRAITS({{ qualType }}, {% if exists("cppMax") %}{{ cppMax }}{% else %}std::numeric_limits<ValueType>::max(){% endif %}, {% if exists("cppMin") %}{{ cppMin }}{% else %}std::numeric_limits<ValueType>::lowest(){% endif %}, {% if publicSymbols %}true{% else %}false{% endif %})
 
 }

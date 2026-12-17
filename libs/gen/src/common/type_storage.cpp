@@ -39,11 +39,13 @@
 // std
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -561,6 +563,103 @@ void replaceAll(std::string& str, const std::string& from, const std::string& to
   return false;
 }
 
+[[nodiscard]] std::string formatFloatingLiteral(float64_t value)
+{
+  auto literal = inja::json(value + 0.0).dump();
+  if (literal.find_first_of(".eE") == std::string::npos)
+  {
+    literal.append(".0");
+  }
+  return literal;
+}
+
+class CppQuantityLiteral final: protected sen::TypeVisitor
+{
+  SEN_NOCOPY_NOMOVE(CppQuantityLiteral)
+
+public:
+  [[nodiscard]] static std::string get(float64_t value, const sen::NumericType& type)
+  {
+    CppQuantityLiteral visitor(value);
+    type.accept(visitor);
+    return visitor.result_;
+  }
+
+protected:
+  void apply(const sen::Type& type) final
+  {
+    std::ignore = type;
+    throw std::logic_error("unhandled numeric type in quantity literal");
+  }
+
+  void apply(const sen::UInt8Type& type) final { formatIntegral(type, "U"); }
+  void apply(const sen::UInt16Type& type) final { formatIntegral(type, "U"); }
+  void apply(const sen::UInt32Type& type) final { formatIntegral(type, "U"); }
+  void apply(const sen::UInt64Type& type) final { formatIntegral(type, "ULL"); }
+  void apply(const sen::Int16Type& type) final { formatIntegral(type, ""); }
+  void apply(const sen::Int32Type& type) final { formatIntegral(type, ""); }
+  void apply(const sen::Int64Type& type) final { formatIntegral(type, "LL"); }
+  void apply(const sen::Float32Type& type) final { formatReal(type, "f"); }
+  void apply(const sen::Float64Type& type) final { formatReal(type, ""); }
+
+private:
+  explicit CppQuantityLiteral(float64_t value) noexcept: value_(value) {}
+  ~CppQuantityLiteral() final = default;
+
+  template <typename Meta>
+  void formatReal(const Meta& type, std::string_view suffix)
+  {
+    using Native = typename Meta::NativeType;
+
+    if (value_ <= static_cast<float64_t>(std::numeric_limits<Native>::lowest()))
+    {
+      result_ = std::string("std::numeric_limits<").append(type.getName()).append(">::lowest()");
+      return;
+    }
+    if (value_ >= static_cast<float64_t>(std::numeric_limits<Native>::max()))
+    {
+      result_ = std::string("std::numeric_limits<").append(type.getName()).append(">::max()");
+      return;
+    }
+
+    result_ = formatFloatingLiteral(value_);
+    result_.append(suffix);
+  }
+
+  template <typename Meta>
+  void formatIntegral(const Meta& type, std::string_view suffix)
+  {
+    using Native = typename Meta::NativeType;
+
+    if constexpr (std::is_signed_v<Native>)
+    {
+      if (value_ <= static_cast<float64_t>(std::numeric_limits<Native>::lowest()))
+      {
+        result_ = std::string("std::numeric_limits<").append(type.getName()).append(">::lowest()");
+        return;
+      }
+    }
+    else if (value_ <= 0.0)
+    {
+      result_ = std::string("0").append(suffix);
+      return;
+    }
+
+    if (value_ >= static_cast<float64_t>(std::numeric_limits<Native>::max()))
+    {
+      result_ = std::string("std::numeric_limits<").append(type.getName()).append(">::max()");
+      return;
+    }
+
+    result_ = std::to_string(static_cast<Native>(value_));
+    result_.append(suffix);
+  }
+
+private:
+  float64_t value_;
+  std::string result_;
+};
+
 }  // namespace
 
 //--------------------------------------------------------------------------------------------------------------
@@ -887,11 +986,13 @@ inja::json TypeStorage::toJson(const sen::QuantityType& type) const
   if (type.getMaxValue().has_value())
   {
     data["max"] = *type.getMaxValue();
+    data["cppMax"] = CppQuantityLiteral::get(*type.getMaxValue(), *type.getElementType());
   }
 
   if (type.getMinValue().has_value())
   {
     data["min"] = *type.getMinValue();
+    data["cppMin"] = CppQuantityLiteral::get(*type.getMinValue(), *type.getElementType());
   }
 
   return data;
