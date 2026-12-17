@@ -7,16 +7,26 @@
 # --8<-- [start:script]
 """Example module that demonstrates how to interact with objects."""
 
+from dataclasses import dataclass
+from typing import Any
+
 import sen
 
-# to store the object
-obj = None
+
+@dataclass
+class _State:
+    """Holds the tracked object list and cycle count across updates."""
+
+    objects: Any = None
+    cycles: int = 0
+
+
+state = _State()
 
 
 def run():
     """Sen run: to setup the initial component state."""
-    global obj  # refer to the global variable defined above  # noqa: PLW0603
-    obj = sen.api.open('SELECT * FROM local.shell WHERE name = "shell_impl"')
+    state.objects = sen.api.open('SELECT * FROM local.kernel WHERE name = "api"')
 
 
 def update():
@@ -24,14 +34,20 @@ def update():
     print("Python: update")
 
     # if the object is present, do something with it
-    if len(obj) != 0:
-        print("Python: interacting with the object")
-        obj[0].info("i16")  # print the info of the i16 type
-        obj[0].ls()  # list the current objects in the terminal
-        obj[0].history()  # show the current history
+    if state.objects is None or len(state.objects) == 0:
+        return
 
+    api_obj = state.objects[0]
+    if state.cycles == 0:
+        print("Python: interacting with the kernel api object")
+        print(f"Python: build info: {api_obj.buildInfo}")
+        api_obj.getTypes(lambda types: print(f"Python: registered types ({len(types)}): {types}"))
+        api_obj.getConfig(lambda cfg: print(f"Python: kernel runMode: {cfg['runMode']}"))
+
+    state.cycles += 1
+    if state.cycles >= 5:
         print("Python: asking the process to shut down")
-        obj[0].shutdown()  # trigger the process shutdown
+        api_obj.shutdown()  # trigger the process shutdown
 
 
 # --8<-- [end:script]

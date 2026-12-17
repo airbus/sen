@@ -63,7 +63,7 @@ This is the same as the previous example, but you will need to start two process
 First run:
 
 ```shell
-sen run config/4_school/4_school_shell_eth_query.yaml
+sen run config/4_school/4_school_term_eth_query.yaml
 ```
 
 Then, in another terminal or command prompt, run:

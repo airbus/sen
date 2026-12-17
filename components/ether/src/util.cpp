@@ -223,6 +223,17 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
 
 void configureTcpSocket(asio::ip::tcp::socket& socket, const Configuration& config)
 {
+  if (socket.is_open())
+  {
+    // Held back, a small message arrives with the next one, and a reader sees only the later value.
+    asio::error_code error;
+    std::ignore = socket.set_option(asio::ip::tcp::no_delay(true), error);
+    if (error)
+    {
+      getLogger()->warn("could not set no_delay on a TCP socket: {}", error.message());
+    }
+  }
+
   if (config.networkDevice.has_value())
   {
 #ifdef __linux__

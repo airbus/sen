@@ -9,9 +9,6 @@ include(tps/cli11)
 include(tps/spdlog)
 
 set(builtin_configs)
-if(SEN_BUILD_SHELL)
-  list(APPEND builtin_configs builtin_configs/shell.yaml)
-endif()
 if(SEN_BUILD_TERM)
   list(APPEND builtin_configs builtin_configs/term.yaml)
 endif()
@@ -58,9 +55,6 @@ target_link_libraries(
   PRIVATE $<BUILD_INTERFACE:CLI11::CLI11> $<BUILD_INTERFACE:spdlog::spdlog>
 )
 
-if(SEN_BUILD_SHELL)
-  target_compile_definitions(cli_run PRIVATE SEN_CLI_RUN_HAS_SHELL_PRESET)
-endif()
 if(SEN_BUILD_TERM)
   target_compile_definitions(cli_run PRIVATE SEN_CLI_RUN_HAS_TERM_PRESET)
 endif()

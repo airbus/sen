@@ -34,7 +34,7 @@ The runtime reflection layer:
 
 - **Trait structures**: compile-time descriptions of every generated type (name, fields, methods,
   events, QoS attributes).
-- **Type registry**: a runtime catalog of all known types, used for introspection, shell
+- **Type registry**: a runtime catalog of all known types, used for introspection, term
   auto-completion, and schema validation.
 - **Type manipulation utilities**: comparison, hashing, and serialization helpers that work on
   any registered type.

@@ -26,8 +26,8 @@ component { #component }
     Components are relocatable. You can move one to another thread, process or machine
     without changing its code.
 
-    *Not the same as a shipped component.* The word also names the twelve things Sen ships
-    that you load rather than write, such as `shell` and `ether`. Those are components in
+    *Not the same as a shipped component.* The word also names the eleven things Sen ships
+    that you load rather than write, such as `term` and `ether`. Those are components in
     exactly this sense; they are simply ones you did not have to build. See
     [Components](../components/index.md).
 

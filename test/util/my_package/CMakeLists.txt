@@ -36,12 +36,8 @@ add_sen_run_smoke_test(
   my_package_smoke DESCRIPTION "Starts and stops the example package." CONFIG_FILE config/my_package.yaml
 )
 add_sen_run_smoke_test(
-  my_package_shell_smoke DESCRIPTION "Starts and stops the example package with the shell component."
+  my_package_shell_smoke DESCRIPTION "Starts and stops the example package through the legacy shell alias."
   CONFIG_FILE config/my_package_with_shell.yaml
-)
-add_sen_run_smoke_test(
-  my_package_rshell_smoke DESCRIPTION "Starts and stops the example package with a remote shell."
-  CONFIG_FILE config/my_package_remote_shell.yaml
 )
 add_sen_run_smoke_test(
   my_package_vtime_smoke DESCRIPTION "Starts and stops the example package under virtual time."

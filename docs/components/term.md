@@ -1,12 +1,9 @@
-# The Sen Terminal (BETA)
+# The Sen Terminal
 
 ![Screenshot](https://raw.githubusercontent.com/airbus/sen/refs/heads/fix/images/term.jpg){: style="width:700px"}
 
 The Sen Terminal (`term`) lets you open buses, find the objects on them, call their methods, watch
-their events and inspect their types, from one prompt. It is the successor to the
-[shell](shell.md) and the two share the same workflow.
-
-Term is in beta.
+their events and inspect their types, from one prompt.
 
 ## Getting it started
 
@@ -88,7 +85,7 @@ delivers both as the same event. Use Ctrl+W.
 
 Movement and erasing work in characters, not bytes, so accented letters, CJK text and emoji behave
 the way you expect. History is kept across sessions in `~/.sen_history.txt` (`%USERPROFILE%` on
-Windows), capped at 2000 lines and shared with the shell component. With no home directory in the
+Windows), capped at 2000 lines. With no home directory in the
 environment, history lasts only as long as the session. You can view your past commands at any time
 using the `history` command (e.g., `history 10` to see the last 10).
 

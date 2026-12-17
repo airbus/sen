@@ -1,7 +1,7 @@
 load:
   - name: ether
     group: 1
-  - name: shell
+  - name: term
     group: 2
     open:
       - testing.confirmed

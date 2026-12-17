@@ -9,7 +9,7 @@ package, rather than a narrative to follow once.
 
 **If you have done the tutorials**, you have already built one of these.
 [Tutorial 1](../tutorials/hello_sen.md) walks the same ground as a story, with a smaller class and a
-running shell at the end. This page is the same territory laid out as reference: one section per
+running terminal at the end. This page is the same territory laid out as reference: one section per
 generated file, in the order the build uses them.
 
 **Prerequisites:** Sen installed and the activate script sourced, so that `sen` is on your `PATH`
@@ -271,7 +271,7 @@ in this repository runs that way. Taking the package anywhere else is a separate
 generated headers. [Creating your own Conan package](../howto_guides/creating_conan_packages.md)
 walks through that, including how to get the generated headers out of `GEN_HDR_FILES`.
 
-From this point you should be able to use the `shell` to inspect and interact with your object.
+From this point you should be able to use the terminal to inspect and interact with your object.
 
 ![Screenshot](https://raw.githubusercontent.com/airbus/sen/refs/heads/docs-assets/listing_objects.gif){: style="width:1200px"}
 
