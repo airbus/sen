@@ -122,12 +122,16 @@ inline void InputStreamTemplate<BufferEndian>::readString(std::string& val)
     return;
   }
 
+  // The bounds before the allocation: the size came off the wire, and a value the buffer cannot
+  // satisfy would otherwise reserve up to four gigabytes before advance rejects it.
+  const auto* source = advance(size);
+
   // ensure the sequence is empty
   val.clear();
   val.resize(size);
 
   // read the data
-  std::memcpy(val.data(), advance(size), size);
+  std::memcpy(val.data(), source, size);
 }
 
 template <typename BufferEndian>

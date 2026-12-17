@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -485,4 +486,18 @@ TEST(InputStream, FloatsAreReadInTheBufferByteOrder)
     in.readFloat64(val);
     EXPECT_DOUBLE_EQ(3.14159, val);
   }
+}
+
+/// @test
+/// Checks that a string length the buffer cannot satisfy is refused.
+TEST(InputStream, aStringLongerThanTheBufferIsRefused)
+{
+  // A length of almost four gigabytes, then two bytes to read it from. The length comes off the
+  // wire, so a sender chooses it; the buffer is what actually arrived.
+  const std::vector<uint8_t> buffer {0x00U, 0xFFU, 0xFFU, 0xFFU, 0x41U, 0x42U};
+  sen::test::TestReader reader(buffer);
+  sen::InputStreamTemplate<sen::LittleEndian> in(reader.getBuffer());
+
+  std::string val;
+  EXPECT_THROW(in.readString(val), std::runtime_error);
 }
