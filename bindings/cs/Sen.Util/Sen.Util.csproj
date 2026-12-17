@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Sen's dead reckoning in C#, shipped beside the runtime as Sen's libs/util is beside the kernel. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <AssemblyName>Sen.Util</AssemblyName>
+    <RootNamespace>Sen.Util</RootNamespace>
+    <!-- As the runtime's: annotated for nullable references. -->
+    <Nullable>enable</Nullable>
+    <!-- A float's bits are written as the runtime's WireWriter writes them. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+    <!-- As the runtime's: Sen.Util.xml beside Sen.Util.dll, and a public member without a comment is an error. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sen/Sen.csproj" />
+  </ItemGroup>
+</Project>

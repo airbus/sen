@@ -10,6 +10,7 @@
 
 #include "dead_reckoner.h"
 #include "detail/settable_dead_reckoner_impl.h"
+#include "sen/core/base/compiler_macros.h"
 #include "sen/util/dr/algorithms.h"
 
 // std
@@ -24,13 +25,6 @@ namespace sen::util
 //--------------------------------------------------------------------------------------------------------------
 // Types
 //--------------------------------------------------------------------------------------------------------------
-
-/// Enumeration of the reference system: world-centered or body-centered
-enum class ReferenceSystem : u32
-{
-  world,
-  body
-};
 
 // --8<-- [start:dr_threshold]
 /// How far the extrapolation may drift from the data before the Spatial is written: a distance per axis and an angle
@@ -133,8 +127,12 @@ template <typename T>
 inline bool SettableDeadReckoner<T>::setSpatial(const Situation& situation)
 {
   const auto extrapolation = Parent::extrapolate(obj_.getSpatial(), situation.timeStamp, lastTimeStamp_);
-  if (impl::maxDistanceExceeded(situation.worldLocation, extrapolation.worldLocation, threshold_.distanceThreshold) ||
-      impl::maxRotationExceeded(situation.orientation, extrapolation.orientation, orientationThresholdCos))
+  if (exceedsThreshold(situation.worldLocation,
+                       situation.orientation,
+                       extrapolation.worldLocation,
+                       extrapolation.orientation,
+                       threshold_.distanceThreshold,
+                       orientationThresholdCos))
   {
     lastTimeStamp_ = situation.timeStamp;
     obj_.setNextSpatial(toSpatialVariant(situation, threshold_));
@@ -151,11 +149,16 @@ inline bool SettableDeadReckoner<T>::setSpatial(const GeodeticSituation& situati
   const auto ecefPosition = impl::toEcef(situation.worldLocation);
   const auto ecefOrientation = impl::nedToEcef(situation.orientation, situation.worldLocation);
   const auto extrapolation = Parent::extrapolate(obj_.getSpatial(), situation.timeStamp, lastTimeStamp_);
-  if (impl::maxDistanceExceeded(ecefPosition, extrapolation.worldLocation, threshold_.distanceThreshold) ||
-      impl::maxRotationExceeded(ecefOrientation, extrapolation.orientation, orientationThresholdCos))
+  if (exceedsThreshold(ecefPosition,
+                       ecefOrientation,
+                       extrapolation.worldLocation,
+                       extrapolation.orientation,
+                       threshold_.distanceThreshold,
+                       orientationThresholdCos))
   {
     lastTimeStamp_ = situation.timeStamp;
-    obj_.setNextSpatial(toSpatialVariant(impl::toSituation(situation, ecefPosition, ecefOrientation), threshold_));
+    obj_.setNextSpatial(toSpatialVariant(
+      impl::toSituation(situation, ecefPosition, ecefOrientation, threshold_.referenceSystem), threshold_));
     return true;
   }
 
@@ -182,97 +185,46 @@ inline typename SettableDeadReckoner<T>::SpatialVariant SettableDeadReckoner<T>:
   const Situation& situation,
   const DrThreshold& threshold)
 {
-  const auto isMoving = impl::isMoving(situation.velocityVector);
-  const auto isAccelerating = impl::isAccelerating(situation.accelerationVector);
-  const auto isRotating = impl::isRotating(situation.angularVelocity);
+  const auto location = impl::toRpr<RprLocation>(situation.worldLocation);
+  const auto orientation = impl::toRpr<RprOrientation>(situation.orientation);
+  const auto velocity = impl::toRpr<RprVelocity>(situation.velocityVector);
+  const auto acceleration = impl::toRpr<RprAcceleration>(situation.accelerationVector);
+  const auto angularVelocity = impl::toRpr<RprAngularVelocity>(situation.angularVelocity);
 
-  // A static spatial carries no angular velocity, so an entity turning on the spot must not take it.
-  if (!isMoving && !isAccelerating && !isRotating)
+  switch (classify(situation, threshold.referenceSystem))
   {
-    return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drStatic)>,
-                           StaticSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                          situation.isFrozen,
-                                          impl::toRpr<RprOrientation>(situation.orientation)}};
-  }
-
-  const auto isWorld = threshold.referenceSystem == ReferenceSystem::world;
-
-  // not accelerating; a motionless entity has already gone to the static case
-  if (!isAccelerating)
-  {
-    // not rotating
-    if (!isRotating)
-    {
-      if (isWorld)
-      {
-        return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFPW)>,
-                               FpsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                           situation.isFrozen,
-                                           impl::toRpr<RprOrientation>(situation.orientation),
-                                           impl::toRpr<RprVelocity>(situation.velocityVector)}};
-      }
+    case SpatialAlgorithm::drStatic:
+      return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drStatic)>,
+                             StaticSpatial {location, situation.isFrozen, orientation}};
+    case SpatialAlgorithm::drFPW:
+      return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFPW)>,
+                             FpsSpatial {location, situation.isFrozen, orientation, velocity}};
+    case SpatialAlgorithm::drFPB:
       return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFPB)>,
-                             FpsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                         situation.isFrozen,
-                                         impl::toRpr<RprOrientation>(situation.orientation),
-                                         impl::toRpr<RprVelocity>(situation.velocityVector)}};
-    }
-
-    // rotating
-    if (isWorld)
-    {
+                             FpsSpatial {location, situation.isFrozen, orientation, velocity}};
+    case SpatialAlgorithm::drRPW:
       return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRPW)>,
-                             RpsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                         situation.isFrozen,
-                                         impl::toRpr<RprOrientation>(situation.orientation),
-                                         impl::toRpr<RprVelocity>(situation.velocityVector),
-                                         impl::toRpr<RprAngularVelocity>(situation.angularVelocity)}};
-    }
-    return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRPB)>,
-                           RpsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                       situation.isFrozen,
-                                       impl::toRpr<RprOrientation>(situation.orientation),
-                                       impl::toRpr<RprVelocity>(situation.velocityVector),
-                                       impl::toRpr<RprAngularVelocity>(situation.angularVelocity)}};
-  }
-  // fast-moving not rotating
-  if (!isRotating)
-  {
-    if (isWorld)
-    {
+                             RpsSpatial {location, situation.isFrozen, orientation, velocity, angularVelocity}};
+    case SpatialAlgorithm::drRPB:
+      return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRPB)>,
+                             RpsSpatial {location, situation.isFrozen, orientation, velocity, angularVelocity}};
+    case SpatialAlgorithm::drFVW:
       return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFVW)>,
-                             FvsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                         situation.isFrozen,
-                                         impl::toRpr<RprOrientation>(situation.orientation),
-                                         impl::toRpr<RprVelocity>(situation.velocityVector),
-                                         impl::toRpr<RprAcceleration>(situation.accelerationVector)}};
-    }
-    return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFVB)>,
-                           FvsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                       situation.isFrozen,
-                                       impl::toRpr<RprOrientation>(situation.orientation),
-                                       impl::toRpr<RprVelocity>(situation.velocityVector),
-                                       impl::toRpr<RprAcceleration>(situation.accelerationVector)}};
+                             FvsSpatial {location, situation.isFrozen, orientation, velocity, acceleration}};
+    case SpatialAlgorithm::drFVB:
+      return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFVB)>,
+                             FvsSpatial {location, situation.isFrozen, orientation, velocity, acceleration}};
+    case SpatialAlgorithm::drRVW:
+      return SpatialVariant {
+        std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRVW)>,
+        RvsSpatial {location, situation.isFrozen, orientation, velocity, acceleration, angularVelocity}};
+    case SpatialAlgorithm::drRVB:
+      return SpatialVariant {
+        std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRVB)>,
+        RvsSpatial {location, situation.isFrozen, orientation, velocity, acceleration, angularVelocity}};
+    default:
+      SEN_UNREACHABLE();
   }
-
-  // fast-moving rotating
-  if (isWorld)
-  {
-    return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRVW)>,
-                           RvsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                       situation.isFrozen,
-                                       impl::toRpr<RprOrientation>(situation.orientation),
-                                       impl::toRpr<RprVelocity>(situation.velocityVector),
-                                       impl::toRpr<RprAcceleration>(situation.accelerationVector),
-                                       impl::toRpr<RprAngularVelocity>(situation.angularVelocity)}};
-  }
-  return SpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drRVB)>,
-                         RvsSpatial {impl::toRpr<RprLocation>(situation.worldLocation),
-                                     situation.isFrozen,
-                                     impl::toRpr<RprOrientation>(situation.orientation),
-                                     impl::toRpr<RprVelocity>(situation.velocityVector),
-                                     impl::toRpr<RprAcceleration>(situation.accelerationVector),
-                                     impl::toRpr<RprAngularVelocity>(situation.angularVelocity)}};
 }
 
 }  // namespace sen::util

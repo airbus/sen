@@ -1,0 +1,25 @@
+package counter_model;
+
+// A counter that adds its step to its value every cycle while it runs.
+class Counter
+{
+  // How much the value grows each cycle.
+  var step : i32 [static];
+
+  // The current value.
+  var value : i32;
+
+  // Whether the counter runs; another component may ask to change it.
+  var running : bool [writable];
+
+  // The highest value the counter reaches; its owner refuses a limit below the current value.
+  var limit : i32 [writable];
+
+  // Sets the value back to zero.
+  fn reset();
+
+  // Emitted each time the value reaches a multiple of ten.
+  //
+  // @param value the value reached.
+  event reachedTen(value: i32);
+}

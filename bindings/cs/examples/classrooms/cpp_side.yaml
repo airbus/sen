@@ -1,0 +1,19 @@
+# The C++ side of Tutorial 7: a classroom that school_cpp implements, published over ether. Its addStudents builds
+# students and publishes them. Run it with `sen run cpp_side.yaml`, then start the C# program in another terminal.
+kernel:
+  appName: classrooms_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: school
+    freqHz: 10
+    group: 3
+    imports: [school_cpp]
+    objects:
+      - class: school_cpp.ClassroomImpl
+        name: cppRoom
+        bus: examples.school
+        studentsBus: examples.school

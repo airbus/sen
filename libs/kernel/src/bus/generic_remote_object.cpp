@@ -249,6 +249,27 @@ void GenericRemoteObject::senImplWriteDynamicPropertiesToStream(OutputStream& ou
   }
 }
 
+void GenericRemoteObject::senImplWriteChangedPropertiesToStream(OutputStream& out) const
+{
+  for (const auto& prop: metaProperties_)
+  {
+    if (const auto category = prop->getCategory();
+        category == PropertyCategory::dynamicRO || category == PropertyCategory::dynamicRW)
+    {
+      const auto id = prop->getId();
+      if (const auto itr = properties_.find(id); itr != properties_.end() && itr->second.flags.changedInLastCycle())
+      {
+        const auto& var = itr->second.value[itr->second.flags.currentIndex()];  // NOLINT
+        const auto* type = prop->getType().type();
+
+        out.writeUInt32(id.get());
+        out.writeUInt32(::sen::impl::getSerializedSize(var, type));
+        ::sen::impl::writeToStream(var, out, *type);
+      }
+    }
+  }
+}
+
 void GenericRemoteObject::invokeAllPropertyCallbacks()
 {
   EventInfo info {};

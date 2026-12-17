@@ -1,0 +1,18 @@
+# The C++ side of Tutorial 5: a calculator that calculator_cpp implements, published over ether. Its fibonacci answers
+# at the calculator's next cycle. Run it with `sen run cpp_side.yaml`, then start the C# program in another terminal.
+kernel:
+  appName: deferred_methods_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: calculators
+    freqHz: 20
+    group: 3
+    imports: [calculator_cpp]
+    objects:
+      - class: calculator_cpp.CalculatorImpl
+        name: calc
+        bus: examples.calculators

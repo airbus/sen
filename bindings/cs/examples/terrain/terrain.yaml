@@ -1,0 +1,16 @@
+# The client of Sen's request and response servers, without its terminal and ether: the kernel imports the C++
+# package and builds the terrain client, which asks every terrain server on my.tutorial for heights. The server is
+# the C# one the program adds.
+kernel:
+  appName: terrain
+
+build:
+  - name: client
+    group: 4
+    freqHz: 5
+    imports: [terrain_server]
+    objects:
+      - name: terrainClient
+        class: terrain_server.TerrainClientImpl
+        bus: my.tutorial
+        serverBus: my.tutorial

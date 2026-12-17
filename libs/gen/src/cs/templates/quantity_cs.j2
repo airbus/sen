@@ -1,0 +1,65 @@
+
+    /// <summary>{{ csDocLead }}The unit and the bounds belong to the type; a value is the number alone.</summary>
+    public readonly struct {{ name }} : global::System.IEquatable<{{ name }}>
+    {
+        /// <summary>The unit as the model writes it, which is Sen's abbreviation; empty when the quantity has none.</summary>
+        public const string {{ csOwn.Unit }} = "{{ csUnit }}";
+
+        /// <summary>The unit's name; empty when the quantity has none.</summary>
+        public const string {{ csOwn.UnitName }} = "{{ csUnitName }}";
+
+        /// <summary>The unit's category; empty when the quantity has none.</summary>
+        public const string {{ csOwn.UnitCategory }} = "{{ csUnitCategory }}";
+## if exists("csMin")
+
+        /// <summary>The smallest value Sen accepts.</summary>
+        public const double {{ csOwn.Min }} = {{ csMin }};
+## endif
+## if exists("csMax")
+
+        /// <summary>The largest value Sen accepts.</summary>
+        public const double {{ csOwn.Max }} = {{ csMax }};
+## endif
+
+        /// <summary>The number, in the unit.</summary>
+        public readonly {{ csElement.csType }} {{ csOwn.Value }};
+
+        /// <summary>A value of the number, not checked against the bounds here: Sen checks it at the write.</summary>
+        /// <param name="value">The number, in the unit.</param>
+        public {{ name }}({{ csElement.csType }} value)
+        {
+            {{ csOwn.Value }} = value;
+        }
+
+        /// <summary>The value of a number, without a cast.</summary>
+        /// <param name="value">The number, in the unit.</param>
+        /// <returns>The value.</returns>
+        public static implicit operator {{ name }}({{ csElement.csType }} value)
+        {
+            return new {{ name }}(value);
+        }
+
+        /// <summary>Decodes one value: the number.</summary>
+        /// <param name="wire">The cursor the value is read from.</param>
+        /// <returns>The value.</returns>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public static {{ name }} {{ csOwn.ReadFrom }}(ref global::Sen.Impl.WireCursor wire)
+        {
+            return new {{ name }}({{ csElement.read }});
+        }
+
+        /// <summary>Whether the two hold equal numbers.</summary>
+        /// <param name="other">The value to compare with.</param>
+        /// <returns>True when the numbers are equal.</returns>
+        public bool Equals({{ name }} other)
+        {
+            return global::System.Collections.Generic.EqualityComparer<{{ csElement.csType }}>.Default.Equals({{ csOwn.Value }}, other.{{ csOwn.Value }});
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            return global::System.Collections.Generic.EqualityComparer<{{ csElement.csType }}>.Default.GetHashCode({{ csOwn.Value }});
+        }
+{{ csEqualityOperators }}
+    }

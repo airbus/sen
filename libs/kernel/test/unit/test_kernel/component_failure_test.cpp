@@ -20,10 +20,13 @@
 #include <gtest/gtest.h>
 
 // std
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <exception>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -117,30 +120,118 @@ private:
   How how_;
 };
 
+/// Runs until the kernel stops it, and keeps whether the kernel had recorded a failed start-up when that stop came.
+/// It keeps asking for the stop, because the kernel ignores a stop requested while it is still starting up.
+class StartUpWatcher: public sen::kernel::Component
+{
+  SEN_NOCOPY_NOMOVE(StartUpWatcher)
+
+public:
+  StartUpWatcher() = default;
+  ~StartUpWatcher() override = default;
+
+  void watch(const sen::kernel::Kernel& kernel) noexcept { kernel_ = &kernel; }
+  [[nodiscard]] bool wasStopped() const noexcept { return wasStopped_; }
+  [[nodiscard]] bool sawAFailedStartUp() const noexcept { return sawAFailedStartUp_; }
+
+  sen::kernel::FuncResult run(sen::kernel::RunApi& api) override
+  {
+    // Bounded, so a stop that never comes fails the test instead of hanging it. The error stops the kernel.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!api.stopRequested())
+    {
+      if (std::chrono::steady_clock::now() >= deadline)
+      {
+        return sen::Err(
+          sen::kernel::ExecError {sen::kernel::ErrorCategory::runtimeError, "the kernel never stopped the watcher"});
+      }
+      api.requestKernelStop(0);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    wasStopped_ = true;
+    sawAFailedStartUp_ = kernel_->startUpFailed();
+    return sen::Ok();
+  }
+
+private:
+  const sen::kernel::Kernel* kernel_ = nullptr;
+  std::atomic<bool> wasStopped_ {false};
+  std::atomic<bool> sawAFailedStartUp_ {false};
+};
+
+/// A configuration holding no component, with its bus named. The kernel's own component passes the bus straight to
+/// getSource, which throws on an empty address. Left unset, every assertion below would be reading that throw instead.
+sen::kernel::KernelConfig configWithABus()
+{
+  sen::kernel::KernelConfig config;
+  auto params = config.getParams();
+  params.bus = "local.kernel";
+  config.setParams(params);
+  return config;
+}
+
+void addInGroup(sen::kernel::KernelConfig& config, sen::kernel::Component& component, const char* name, uint32_t group)
+{
+  sen::kernel::KernelConfig::ComponentToLoad toLoad;
+  toLoad.config.group = group;
+  toLoad.component.instance = &component;
+  toLoad.component.config.group = group;
+  toLoad.component.info.name = name;
+  config.addToLoad(toLoad);
+}
+
 /// Runs a kernel holding one failing component and returns what run() returned. A startup failure
 /// leaves by throwing, so the callers that expect one catch it instead.
 int runToCompletion(Where where, How how)
 {
   FailingComponent component {where, how};
 
-  sen::kernel::KernelConfig::ComponentToLoad toLoad;
-  toLoad.config.group = 2;
-  toLoad.component.instance = &component;
-  toLoad.component.config.group = 2;
-  toLoad.component.info.name = failingComponentName;
-
-  sen::kernel::KernelConfig config;
-  config.addToLoad(toLoad);
-
-  // The bus is named here because the kernel's own component passes it straight to getSource,
-  // which throws on an empty address. Left unset, every assertion below would be reading that
-  // throw instead.
-  auto params = config.getParams();
-  params.bus = "local.kernel";
-  config.setParams(params);
+  sen::kernel::KernelConfig config = configWithABus();
+  addInGroup(config, component, failingComponentName, 2U);
 
   sen::kernel::Kernel kernel(config);
   return kernel.run();
+}
+
+/// What a kernel said of its start-up: to a component it had started, as that component's stop reached it, and to the
+/// caller once the run had returned or thrown.
+struct StartUpSeen
+{
+  bool runThrew = false;
+  bool watcherStopped = false;
+  bool byAStartedComponent = false;
+  bool afterTheRun = false;
+};
+
+/// Runs a kernel holding a watcher in group 2 and, when asked for, a component in group 3 whose load fails.
+StartUpSeen runWatched(bool withAFailingLoad)
+{
+  StartUpWatcher watcher;
+  FailingComponent failing {Where::load, How::returningError};
+
+  sen::kernel::KernelConfig config = configWithABus();
+  addInGroup(config, watcher, "watcher", 2U);
+  if (withAFailingLoad)
+  {
+    addInGroup(config, failing, failingComponentName, 3U);
+  }
+
+  sen::kernel::Kernel kernel(config);
+  watcher.watch(kernel);
+
+  StartUpSeen seen;
+  try
+  {
+    std::ignore = kernel.run();
+  }
+  catch (const std::exception&)
+  {
+    seen.runThrew = true;
+  }
+  seen.watcherStopped = watcher.wasStopped();
+  seen.byAStartedComponent = watcher.sawAFailedStartUp();
+  seen.afterTheRun = kernel.startUpFailed();
+  return seen;
 }
 
 /// The message of whatever escaped the kernel, or an empty string if nothing did.
@@ -244,4 +335,23 @@ TEST(ComponentFailure, AHealthyComponentRunsAndStopsCleanly)
 {
   EXPECT_EQ(runToCompletion(Where::nowhere, How::throwing), 0);
   EXPECT_EQ(runToCompletion(Where::nowhere, How::returningError), 0);
+}
+
+/// @test
+/// A start-up that fails is recorded before the components it had started are stopped, so one of them finds the
+/// record as its stop reaches it. A start-up that succeeds records nothing.
+/// @requirements(SEN-362)
+TEST(ComponentFailure, AFailedStartUpIsRecordedBeforeTheStartedComponentsAreStopped)
+{
+  const StartUpSeen failed = runWatched(true);
+  ASSERT_TRUE(failed.watcherStopped) << "the kernel never stopped the watcher after a failed start-up";
+  EXPECT_TRUE(failed.runThrew) << "a load that reports an error fails the start-up";
+  EXPECT_TRUE(failed.byAStartedComponent) << "the stop reached the started component before the record";
+  EXPECT_TRUE(failed.afterTheRun);
+
+  const StartUpSeen succeeded = runWatched(false);
+  ASSERT_TRUE(succeeded.watcherStopped) << "the kernel never stopped the watcher";
+  EXPECT_FALSE(succeeded.runThrew);
+  EXPECT_FALSE(succeeded.byAStartedComponent);
+  EXPECT_FALSE(succeeded.afterTheRun);
 }

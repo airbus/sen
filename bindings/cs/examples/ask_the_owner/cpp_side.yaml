@@ -1,0 +1,21 @@
+# The C++ side of Tutorial 4: a counter that counter_cpp implements, published over ether. Its owner, the C++ code,
+# decides what another process may change. Run it with `sen run cpp_side.yaml`, then start the C# program.
+kernel:
+  appName: ask_the_owner_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: counters
+    freqHz: 10
+    group: 3
+    imports: [counter_cpp]
+    objects:
+      - class: counter_cpp.CounterImpl
+        name: counter1
+        bus: examples.counters
+        step: 1
+        running: true
+        limit: 1000

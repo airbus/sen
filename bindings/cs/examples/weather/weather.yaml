@@ -1,0 +1,16 @@
+# The weather server of Sen's request and response servers, without its terminal and ether: the kernel imports the
+# C++ package and builds one server, which publishes what it is asked for as objects on my.tutorial. The client is
+# the C# component the program adds.
+kernel:
+  appName: weather
+
+build:
+  - name: weather
+    group: 4
+    freqHz: 30
+    imports: [weather_server]
+    objects:
+      - name: weatherServer
+        class: weather_server.WeatherServerImpl
+        bus: my.tutorial
+        targetBus: my.tutorial

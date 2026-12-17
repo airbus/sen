@@ -1,0 +1,93 @@
+
+## if length(csDoc) > 0
+    /// <summary>{{ csDoc }}</summary>
+## endif
+    public readonly struct {{ name }} : global::System.IEquatable<{{ name }}>
+    {
+## for field in csFields
+## if field.isBool
+        private readonly byte {{ field.csName }}_;
+
+## endif
+## if length(field.csDoc) > 0
+        /// <summary>{{ field.csDoc }}</summary>
+## endif
+## if field.isBool
+        public bool {{ field.csName }}
+        {
+            get { return {{ field.csName }}_ != 0; }
+        }
+
+## else
+        public readonly {{ field.csType }} {{ field.csName }};
+## endif
+## endfor
+## if length(csFields) != 0
+
+        /// <summary>A value of the given fields, in declaration order, parents' first.</summary>
+## for field in csFields
+        /// <param name="{{ field.paramName }}">{{ field.csParamDoc }}</param>
+## endfor
+        public {{ name }}({% for field in csFields %}{{ field.csType }} {{ field.csArg }}{% if not loop.is_last %}, {% endif %}{% endfor %})
+        {
+## for field in csFields
+## if field.isBool
+            this.{{ field.csName }}_ = {{ field.csArg }} ? (byte)1 : (byte)0;
+## else
+            this.{{ field.csName }} = {{ field.csArg }};
+## endif
+## endfor
+        }
+## endif
+
+        /// <summary>Decodes one value: the fields in declaration order, parents' first.{% if csKeeps %} It points into the cursor's kept bytes.{% endif %}</summary>
+        /// <param name="wire">The cursor the value is read from.</param>
+        /// <returns>The value.</returns>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public static {{ name }} {{ csOwn.ReadFrom }}(ref global::Sen.Impl.WireCursor wire)
+        {
+## if length(csFields) == 0
+            return default;
+## else
+## for field in csFields
+            {{ field.csType }} {{ field.csArg }} = {{ field.read }};
+## endfor
+            return new {{ name }}({% for field in csFields %}{{ field.csArg }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+## endif
+        }
+
+        /// <summary>Encodes the value: the fields in declaration order, parents' first.</summary>
+        /// <param name="wire">The writer the value is written to.</param>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public void {{ csOwn.WriteTo }}(ref global::Sen.Impl.WireWriter wire)
+        {
+## for field in csFields
+            {{ field.write }};
+## endfor
+        }
+
+        /// <summary>Whether the two hold equal fields.</summary>
+        /// <param name="other">The value to compare with.</param>
+        /// <returns>True when each field equals the other's.</returns>
+        public bool Equals({{ name }} other)
+        {
+## for field in csFields
+            if (!global::System.Collections.Generic.EqualityComparer<{{ field.csType }}>.Default.Equals({{ field.csName }}, other.{{ field.csName }}))
+            {
+                return false;
+            }
+## endfor
+            return true;
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            int hash = 17;
+## for field in csFields
+            hash = unchecked((hash * 31) + global::System.Collections.Generic.EqualityComparer<{{ field.csType }}>.Default.GetHashCode({{ field.csName }}));
+## endfor
+            return hash;
+        }
+{{ csEqualityOperators }}
+    }

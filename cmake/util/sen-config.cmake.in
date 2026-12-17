@@ -25,3 +25,10 @@ foreach(_sen_interface_target IN ITEMS sen::db sen::recorder sen::replayer)
 endforeach()
 unset(_sen_interface_target)
 unset(_sen_package_prefix)
+
+# The C# runtime, when this Sen was built with it: sen_generate_cs compiles a model's assembly against it.
+if(EXISTS "${SEN_INSTALL_DIR}@CMAKE_INSTALL_LIBDIR@/dotnet/net8.0/Sen.dll")
+  get_filename_component(_sen_dotnet "${SEN_INSTALL_DIR}@CMAKE_INSTALL_LIBDIR@/dotnet" ABSOLUTE)
+  set_property(GLOBAL PROPERTY SEN_CS_INSTALLED_RUNTIME "${_sen_dotnet}")
+  unset(_sen_dotnet)
+endif()

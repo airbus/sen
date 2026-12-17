@@ -597,3 +597,24 @@ add_sen_cli_gen_smoke_test(
     ${PROJECT_SOURCE_DIR}/libs/core/test
   WORKING_DIRECTORY ${working_dir}
 )
+
+# The C# and glue generators take the same STL options and write the same depfile.
+add_sen_cli_gen_smoke_test(
+  cli_gen_cs_depfile_names_one_target DESCRIPTION
+  "The C# generator writes one depfile target, unchanged from what it was given."
+  COMMAND
+    ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_depfile.py $<TARGET_FILE:sen::cli_gen>
+    ${PROJECT_SOURCE_DIR}/libs/core/test/lang/stl/stl_resolver_test/importing_leaf.stl
+    ${PROJECT_SOURCE_DIR}/libs/core/test cs
+  WORKING_DIRECTORY ${working_dir}
+)
+
+add_sen_cli_gen_smoke_test(
+  cli_gen_glue_depfile_names_one_target DESCRIPTION
+  "The glue generator writes one depfile target, unchanged from what it was given."
+  COMMAND
+    ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_depfile.py $<TARGET_FILE:sen::cli_gen>
+    ${PROJECT_SOURCE_DIR}/libs/core/test/lang/stl/stl_resolver_test/importing_leaf.stl
+    ${PROJECT_SOURCE_DIR}/libs/core/test glue
+  WORKING_DIRECTORY ${working_dir}
+)

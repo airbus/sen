@@ -1,0 +1,24 @@
+
+        /// <inheritdoc/>
+        public override bool Equals(object obj)
+        {
+            return obj is {{ name }} other && Equals(other);
+        }
+
+        /// <summary>Whether the two are equal, as Equals compares them.</summary>
+        /// <param name="left">A value.</param>
+        /// <param name="right">Another value.</param>
+        /// <returns>True when Equals is true.</returns>
+        public static bool operator ==({{ name }} left, {{ name }} right)
+        {
+            return left.Equals(right);
+        }
+
+        /// <summary>Whether the two differ, as Equals compares them.</summary>
+        /// <param name="left">A value.</param>
+        /// <param name="right">Another value.</param>
+        /// <returns>True when Equals is false.</returns>
+        public static bool operator !=({{ name }} left, {{ name }} right)
+        {
+            return !left.Equals(right);
+        }

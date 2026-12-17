@@ -1,0 +1,56 @@
+package sen_c_recorded;
+
+// The classes of the recording the recording tests read: a property of each kind of value.
+
+enum Mode : u8
+{
+  idle,
+  busy
+}
+
+struct Point
+{
+  x : f64,
+  y : f64
+}
+
+variant Reading
+{
+  f64,
+  string
+}
+
+variant Choice
+{
+  Mode,
+  string
+}
+
+sequence<u16> Samples;
+
+optional<string> MaybeNote;
+
+quantity<f32, m> Height [min: 0.0, max: 100.0];
+
+class Recorded
+{
+  var mode    : Mode;
+  var where   : Point;
+  var reading : Reading [confirmed];
+  var samples : Samples [confirmed];
+  var note    : MaybeNote [confirmed];
+  var height  : Height;
+  var armed   : bool;
+  var tilt    : i16;
+  var serial  : u64;
+  var label   : string [confirmed];
+  var stamp   : TimeStamp;
+  var elapsed : Duration;
+
+  event moved(to: Point, why: string);
+}
+
+class RecordedChild : extends Recorded
+{
+  var extra : u32;
+}

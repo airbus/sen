@@ -1,0 +1,7 @@
+<Project>
+  <!-- The artifacts layout has to be chosen here and not in the project file; the build passes ArtifactsPath, so
+       nothing lands in the source tree. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+  </PropertyGroup>
+</Project>

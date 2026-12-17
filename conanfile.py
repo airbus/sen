@@ -206,6 +206,7 @@ class SenConan(ConanFile):
         # Sources are located in the same place as this recipe, copy them to the recipe
         include_patterns = [
             "apps/*",
+            "bindings/*",
             "cmake/*",
             "components/*",
             "docs/*",

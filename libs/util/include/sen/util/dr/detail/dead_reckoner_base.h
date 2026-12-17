@@ -52,10 +52,8 @@ public:
   /// the following coordinates:
   /// - World position: Geodetic Latitude, Longitude and Altitude
   /// - Orientation: Euler angles of the body reference system (x forward, y right, z down) with respect to NED
-  /// - Velocity: In NED coordinates for world-referenced algorithms, in body coordinates for body-referenced
-  /// algorithms.
-  /// - Acceleration: In NED coordinates for world-referenced algorithms, in body coordinates for body-referenced
-  /// algorithms.
+  /// - Velocity: In NED coordinates, rotated from the body axes for a body-referenced algorithm.
+  /// - Acceleration: In NED coordinates, rotated from the body axes for a body-referenced algorithm.
   /// - AngularVelocity: In body coordinates.
   /// - AngularAcceleration: In body coordinates.
   [[nodiscard]] virtual GeodeticSituation geodeticSituation(sen::TimeStamp timeStamp);
@@ -65,7 +63,8 @@ public:
   void updateSituation(const Situation& value);
 
   /// Updates the last known real time GeodeticSituation. A valid timestamp is needed inside the GeodeticSituation
-  /// provided as argument.
+  /// provided as argument. Its velocity and acceleration, against NED, are turned into the frame the configured
+  /// algorithm reads: ECEF for a world-referenced one, the body axes for a body-referenced one.
   void updateGeodeticSituation(const GeodeticSituation& value);
 
 public:  // config

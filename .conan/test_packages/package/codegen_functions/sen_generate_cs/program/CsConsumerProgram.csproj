@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The installed Sen's runtime, by path, and the model's assembly that sen_generate_cs builds; the build passes
+         both locations. -->
+    <Reference Include="Sen">
+      <HintPath>$(SenDotnet)/net8.0/Sen.dll</HintPath>
+    </Reference>
+    <ProjectReference Include="$(SenModelProject)" SetTargetFramework="TargetFramework=net8.0" />
+  </ItemGroup>
+</Project>

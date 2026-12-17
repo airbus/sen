@@ -1,0 +1,11 @@
+# What a C interface and its tests do that the root configuration refuses, relaxed here and nowhere else.
+#
+# The extern "C" entries name their parameters as sen.h does, in C's style (method_id, args_len), and a definition
+# must keep its declaration's names; the entries walk the caller's buffers by pointer, and the tests read the store's
+# view as a C caller does. Everything else still applies.
+InheritParentConfig: true
+Checks: >
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic
+CheckOptions:
+  - key: readability-identifier-naming.ParameterIgnoredRegexp
+    value: '^[a-z][a-z0-9]*(_[a-z0-9]+)+$'

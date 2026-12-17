@@ -1,0 +1,7 @@
+# The C# side of Tutorial 6: a kernel that loads ether, so it finds the aircraft another process publishes.
+kernel:
+  appName: rpr_aircraft_csharp
+
+load:
+  - name: ether
+    group: 10

@@ -30,9 +30,10 @@ struct StlArgs
 {
   std::vector<std::filesystem::path> inputs;
   std::vector<std::filesystem::path> includePaths;
-  // Read by the cpp generator only; ignored on other paths so the shared CLI surface
-  // can still accept the flags.
+  // Read by the cpp and glue generators; ignored on other paths so the shared CLI surface
+  // can still accept the flag.
   std::string basePath;
+  // Read by the cpp, cs and glue generators; ignored on other paths.
   std::string codegenOptionsFile;
   // Where to record the files read. Empty writes none.
   std::filesystem::path depFile;

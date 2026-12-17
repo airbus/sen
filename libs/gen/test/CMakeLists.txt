@@ -16,6 +16,8 @@ set(gen_tests
     plantuml_fixture_test.h
     plantuml_stl_generator_test.cpp
     plantuml_fom_generator_test.cpp
+    glue_generator_test.cpp
+    cs_generator_test.cpp
     every_kind_model.h
 )
 
@@ -33,3 +35,6 @@ set_target_properties(
 )
 
 target_compile_definitions(gen_test PRIVATE TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+
+# The glue generator's tests read the glue's version from sen/c/glue.h, which needs no part of the C library built.
+target_include_directories(gen_test PRIVATE ${PROJECT_SOURCE_DIR}/bindings/c/include)

@@ -1,0 +1,57 @@
+package school_model;
+
+// A student working on a task.
+struct Working
+{
+  task     : string,  // What the student is doing.
+  progress : f32      // How far along, from 0 to 1.
+}
+
+// A student resting.
+struct Resting
+{
+  since : TimeStamp  // Since when.
+}
+
+// What a student is doing.
+variant Activity
+{
+  Working,
+  Resting
+}
+
+// A person in the school.
+class Person
+{
+  // The person's full name.
+  var fullName : string [static];
+
+  // Asks the person a question.
+  //
+  // @param question what is asked.
+  fn ask(question: string) -> string;
+}
+
+// A student: a person with an activity.
+class Student : extends Person
+{
+  // What the student is doing.
+  var activity : Activity [confirmed];
+
+  // Asks the student to start a task; false when the student is already working.
+  //
+  // @param task what to do.
+  fn startTask(task: string) -> bool;
+}
+
+// A classroom, which builds its students and publishes them on its bus.
+class Classroom
+{
+  // Where the students are published.
+  var studentsBus : string [static];
+
+  // Builds and publishes students; answers how many the room now holds.
+  //
+  // @param count how many to add.
+  fn addStudents(count: u32) -> u32;
+}

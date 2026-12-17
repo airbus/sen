@@ -191,6 +191,27 @@ Situation toSituation(const GeodeticSituation& value) noexcept
   return toSituation(value, toEcef(value.worldLocation), nedToEcef(value.orientation, value.worldLocation));
 }
 
+Situation toSituation(const GeodeticSituation& value,
+                      const Location& ecefPosition,
+                      const Orientation& ecefOrientation,
+                      ReferenceSystem referenceSystem) noexcept
+{
+  if (referenceSystem == ReferenceSystem::world)
+  {
+    return toSituation(value, ecefPosition, ecefOrientation);
+  }
+
+  // The orientation against NED is the one that turns NED vectors into the body axes.
+  return Situation {value.isFrozen,
+                    value.timeStamp,
+                    ecefPosition,
+                    ecefOrientation,
+                    toVelocity(nedToBody(fromVelocity(value.velocityVector), value.orientation)),
+                    value.angularVelocity,
+                    toAcceleration(nedToBody(fromAcceleration(value.accelerationVector), value.orientation)),
+                    value.angularAcceleration};
+}
+
 Velocity bodyToNed(const Velocity& value, const Orientation& orientationNed) noexcept
 {
   return toVelocity(bodyToNed(fromVelocity(value), orientationNed));

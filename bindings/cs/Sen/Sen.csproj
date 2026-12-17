@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <AssemblyName>Sen</AssemblyName>
+    <RootNamespace>Sen</RootNamespace>
+    <!-- Annotated for nullable references, so a caller's compiler and completion show where null is allowed. -->
+    <Nullable>enable</Nullable>
+    <!-- The runtime reads the store's C memory through a pointer (Interop/Memory.cs), and WireCursor and WireWriter
+         move a float's bits through one; nothing an author writes needs unsafe. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+    <!-- Sen.xml beside Sen.dll, for completion's text; a public member without a comment is an error. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sen.Tests" />
+    <InternalsVisibleTo Include="Sen.Model.Tests" />
+    <InternalsVisibleTo Include="Sen.Mono.Scenario" />
+    <InternalsVisibleTo Include="Sen.Harness.Host" />
+    <!-- Sen's dead reckoning in C#, which reads a property where the runtime holds it and stages its bytes. -->
+    <InternalsVisibleTo Include="Sen.Util" />
+  </ItemGroup>
+</Project>

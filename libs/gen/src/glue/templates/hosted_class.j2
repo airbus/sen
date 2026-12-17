@@ -1,0 +1,248 @@
+## if hostable
+
+namespace {{ namespace }}
+{
+
+// {{ senQual }} as an owned object: the generated base, every body, check and hook forwarded to the binding.
+class {{ hostedName }} final: public {{ qualBase }}
+{
+public:
+  using SenGlueBase = {{ qualBase }};
+
+  {{ hostedName }}(std::shared_ptr<::sen::c::OwnedLink> senGlueLink, std::string senGlueName{% for arg in ctorArgs %}, {{ arg.qualType }} {{ arg.name }}{% endfor %})
+    : SenGlueBase(std::move(senGlueName){% for arg in ctorArgs %}, std::move({{ arg.name }}){% endfor %}), senGlueLink_(std::move(senGlueLink))
+  {
+  }
+
+  ~{{ hostedName }}() override = default;
+  {{ hostedName }}(const {{ hostedName }}&) = delete;
+  {{ hostedName }}({{ hostedName }}&&) = delete;
+  {{ hostedName }}& operator=(const {{ hostedName }}&) = delete;
+  {{ hostedName }}& operator=({{ hostedName }}&&) = delete;
+
+public:
+  // The hooks go to NativeObject's own, which is what the base's would reach: a member of the model named like a
+  // hook would hide it in the base.
+  void registered(::sen::kernel::RegistrationApi& api) override
+  {
+    ::sen::NativeObject::registered(api);
+    senGlueLink_->lifecycleWithApi(::sen::c::Lifecycle::registered, &api, nullptr, {});
+  }
+
+  void update(::sen::kernel::RunApi& api) override
+  {
+    ::sen::NativeObject::update(api);
+    senGlueLink_->lifecycleWithApi(::sen::c::Lifecycle::update, nullptr, &api, api.getTime());
+  }
+
+  void unregistered(::sen::kernel::RegistrationApi& api) override
+  {
+    ::sen::NativeObject::unregistered(api);
+    senGlueLink_->lifecycleWithApi(::sen::c::Lifecycle::unregistered, &api, nullptr, {});
+  }
+
+  [[nodiscard]] bool needsPreDrainOrPreCommit() const noexcept override { return senGlueLink_->wantsPreDrainOrPreCommit(); }
+
+  void preDrain() override
+  {
+    ::sen::NativeObject::preDrain();
+    senGlueLink_->lifecycle(::sen::c::Lifecycle::preDrain);
+  }
+
+  void preCommit() override
+  {
+    ::sen::NativeObject::preCommit();
+    senGlueLink_->lifecycle(::sen::c::Lifecycle::preCommit);
+  }
+
+## for method in localMethods
+  {{ method.qualType }} {{ method.name }}({{ argList(method.args) }}){% if method.constant %} const{% endif %} override
+  {
+## for arg in method.args
+    std::ignore = {{ arg.name }};
+## endfor
+    throw std::runtime_error("{{ method.name }} is local, and only the binding that owns this object calls it");
+  }
+
+## endfor
+public:
+  // The constructor's values in the constructor's order, parents' first.
+  static std::shared_ptr<::sen::NativeObject> senGlueMake(const std::string& senGlueName,
+                                                          ::sen::InputStream& senGlueIn,
+                                                          std::shared_ptr<::sen::c::OwnedLink> senGlueLink)
+  {
+    std::ignore = senGlueIn;
+## for arg in ctorArgs
+    {{ arg.qualType }} {{ arg.name }} {};
+    ::sen::SerializationTraits<{{ arg.qualType }}>::read(senGlueIn, {{ arg.name }});
+## endfor
+    ::sen::c::glueRequireEnd(senGlueIn);
+    return std::make_shared<{{ hostedName }}>(std::move(senGlueLink), senGlueName{% for arg in ctorArgs %}, std::move({{ arg.name }}){% endfor %});
+  }
+
+  // Through the generated setter, so the checked hook and a quantity's range apply.
+  static void senGlueStage(::sen::NativeObject& object, uint32_t propertyId, ::sen::InputStream& in)
+  {
+    auto& self = static_cast<{{ hostedName }}&>(object);
+    std::ignore = self;
+    std::ignore = in;
+    switch (propertyId)
+    {
+## for prop in stageProps
+      case {{ prop.id }}U:
+      {
+        {{ prop.qualType }} value {};
+        ::sen::SerializationTraits<{{ prop.qualType }}>::read(in, value);
+        ::sen::c::glueRequireEnd(in);
+        self.{{ prop.declBase }}::{{ prop.setter }}(value);
+        return;
+      }
+## endfor
+      default:
+        break;
+    }
+    throw std::logic_error("{{ senQual }} stages no property under that id");
+  }
+
+  // The next value of a dynamic property, the one value of a static one.
+  static void senGlueStaged(const ::sen::NativeObject& object, uint32_t propertyId, ::sen::OutputStream& out)
+  {
+    const auto& self = static_cast<const {{ hostedName }}&>(object);
+    std::ignore = self;
+    std::ignore = out;
+    switch (propertyId)
+    {
+## for prop in readProps
+      case {{ prop.id }}U:
+        ::sen::SerializationTraits<{{ prop.qualType }}>::write(out, self.{{ prop.declBase }}::{{ prop.reader }}());
+        return;
+## endfor
+      default:
+        break;
+    }
+    throw std::logic_error("{{ senQual }} has no property under that id");
+  }
+
+  // The current value, what the last commit published, through the generated getter.
+  static void senGlueCurrent(const ::sen::NativeObject& object, uint32_t propertyId, ::sen::OutputStream& out)
+  {
+    const auto& self = static_cast<const {{ hostedName }}&>(object);
+    std::ignore = self;
+    std::ignore = out;
+    switch (propertyId)
+    {
+## for prop in readProps
+      case {{ prop.id }}U:
+        ::sen::SerializationTraits<{{ prop.qualType }}>::write(out, self.{{ prop.declBase }}::{{ prop.getter }}());
+        return;
+## endfor
+      default:
+        break;
+    }
+    throw std::logic_error("{{ senQual }} has no property under that id");
+  }
+
+  // Through the generated emitter, so the event leaves as a C++ owner's would: Emit::now when asked, onCommit otherwise.
+  static void senGlueRaise(::sen::NativeObject& senGlueObject,
+                           uint32_t senGlueEventId,
+                           ::sen::InputStream& senGlueIn,
+                           bool senGlueNow)
+  {
+    auto& senGlueSelf = static_cast<{{ hostedName }}&>(senGlueObject);
+    std::ignore = senGlueEventId;
+    std::ignore = senGlueSelf;
+    std::ignore = senGlueIn;
+    std::ignore = senGlueNow;
+## if length(raiseEvents) > 0
+    switch (senGlueEventId)
+    {
+## for event in raiseEvents
+      case {{ event.id }}U:
+      {
+## for arg in event.args
+        {{ arg.qualType }} {{ arg.name }} {};
+        ::sen::SerializationTraits<{{ arg.qualType }}>::read(senGlueIn, {{ arg.name }});
+## endfor
+        ::sen::c::glueRequireEnd(senGlueIn);
+        senGlueSelf.{{ event.declBase }}::{{ event.name }}({% for arg in event.args %}{{ arg.name }}, {% endfor %}senGlueNow ? ::sen::Emit::now : ::sen::Emit::onCommit);
+        return;
+      }
+## endfor
+      default:
+        break;
+    }
+## endif
+    throw std::logic_error("{{ senQual }} raises no event under that id");
+  }
+
+protected:
+## for method in methods
+## if method.deferred
+  void {{ method.nameImpl }}({{ argList(method.args, true) }}std::promise<{{ method.qualType }}>&& promise){% if method.constant %} const{% endif %} override
+  {
+    std::vector<uint8_t> senGlueArgs;
+    {
+      ::sen::ResizableBufferWriter senGlueWriter(senGlueArgs);
+      ::sen::OutputStream senGlueOut(senGlueWriter);
+      std::ignore = senGlueOut;
+## for arg in method.args
+      ::sen::SerializationTraits<{{ arg.qualType }}>::write(senGlueOut, {{ arg.name }});
+## endfor
+    }
+    senGlueLink_->callDeferred({{ method.slot }}U, senGlueArgs, std::make_unique<::sen::c::TypedDeferredAnswer<{{ method.qualType }}>>(std::move(promise)));
+  }
+
+## else
+  {{ method.qualType }} {{ method.nameImpl }}({{ argList(method.args) }}){% if method.constant %} const{% endif %} override
+  {
+    std::vector<uint8_t> senGlueArgs;
+    {
+      ::sen::ResizableBufferWriter senGlueWriter(senGlueArgs);
+      ::sen::OutputStream senGlueOut(senGlueWriter);
+      std::ignore = senGlueOut;
+## for arg in method.args
+      ::sen::SerializationTraits<{{ arg.qualType }}>::write(senGlueOut, {{ arg.name }});
+## endfor
+    }
+## if method.qualType == "void"
+    std::ignore = senGlueLink_->call({{ method.slot }}U, senGlueArgs);
+## else
+    const std::vector<uint8_t> senGlueResult = senGlueLink_->call({{ method.slot }}U, senGlueArgs);
+    ::sen::InputStream senGlueIn(::sen::Span<const uint8_t>(senGlueResult.data(), senGlueResult.size()));
+    {{ method.qualType }} senGlueValue {};
+    ::sen::SerializationTraits<{{ method.qualType }}>::read(senGlueIn, senGlueValue);
+    ::sen::c::glueRequireEnd(senGlueIn);
+    return senGlueValue;
+## endif
+  }
+
+## endif
+## endfor
+## for prop in checkedProps
+  [[nodiscard]] bool {{ prop.checkerMethodName }}({{ passedType(prop) }} val) const override
+  {
+    if (senGlueLink_->acceptsAnyValue())
+    {
+      return true;
+    }
+    senGlueChecked_.clear();
+    {
+      ::sen::ResizableBufferWriter senGlueWriter(senGlueChecked_);
+      ::sen::OutputStream senGlueOut(senGlueWriter);
+      ::sen::SerializationTraits<{{ prop.qualType }}>::write(senGlueOut, val);
+    }
+    const ::sen::Span<const uint8_t> senGlueValue(senGlueChecked_.data(), senGlueChecked_.size());
+    return senGlueLink_->accepts({{ prop.id }}U, senGlueValue);
+  }
+
+## endfor
+private:
+  std::shared_ptr<::sen::c::OwnedLink> senGlueLink_;
+## if length(checkedProps) > 0
+  // A checked value's encoding, reused: Sen calls a checker from the setter, on the owner's runner, one at a time.
+  mutable std::vector<uint8_t> senGlueChecked_;
+## endif
+};
+
+}  // namespace {{ namespace }}
+## endif

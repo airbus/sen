@@ -80,6 +80,15 @@ runs:
       shell: bash
       run: echo "SEN_GCC_VERSION=${{ inputs.compiler-version }}" >> "$GITHUB_ENV"
 
+    # The C# bindings build with the .NET 8 SDK. The Windows runner carries newer ones beside it, and dotnet
+    # takes the newest it finds, so this one goes in a folder of its own, ahead of the others on PATH.
+    - name: Install the .NET SDK
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+      env:
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      with:
+        dotnet-version: 8.0.x
+
     - name: Setup conan profile
       shell: bash
       run: |

@@ -1,0 +1,7 @@
+package my_model;
+
+// A model a C# program owns.
+class Thing
+{
+  var value : i32;
+}

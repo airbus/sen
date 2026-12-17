@@ -38,6 +38,10 @@ not_in_nav: |
   snippets/*
   includes/*
 
+# Included into pages and never a page of its own: its link is relative to the page that includes it.
+exclude_docs: |
+  includes/csharp-alpha.md
+
 # Copyright
 copyright: "&copy; Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS."
 
@@ -135,6 +139,8 @@ markdown_extensions:
         - .
       # A snippet whose file has moved is a build failure, not an empty block.
       check_paths: true
+      # A marked region of a method or a class shows without the indentation it has in its file.
+      dedent_subsections: true
       # Appended to every page so the `abbr` definitions above apply site-wide.
       # One file to maintain, and no page has to remember to include it.
       auto_append:
@@ -214,6 +220,34 @@ nav:
           - sen::gen: users_guide/gen_library.md
           - sen::kernel: users_guide/kernel_library.md
           - sen::util: users_guide/util_library.md
+      - Bindings:
+          - bindings/index.md
+          - C# (alpha):
+              - bindings/csharp/index.md
+              - Setting up: bindings/csharp/setting_up.md
+              - The first program: bindings/csharp/first_program.md
+              - Your own model: bindings/csharp/your_own_model.md
+              - Tutorials:
+                  - bindings/csharp/tutorials.md
+                  - "1: Print what a running system publishes": bindings/csharp/reading_a_running_system.md
+                  - "2: Call methods and listen to events": bindings/csharp/calls_and_events.md
+                  - "3: Build a C# class from YAML": bindings/csharp/a_csharp_class_from_yaml.md
+                  - "4: Ask an owner to change a property": bindings/csharp/asking_an_owner.md
+                  - "5: Deferred methods": bindings/csharp/deferred_methods.md
+                  - "6: Work with an HLA FOM": bindings/csharp/an_hla_fom.md
+                  - "7: Objects built from a method": bindings/csharp/objects_from_a_method.md
+                  - "8: Host Sen in a .NET service": bindings/csharp/a_dotnet_service.md
+              - Coming from C++: bindings/csharp/coming_from_cpp.md
+              - The generated C# code: bindings/csharp/generated_code.md
+              - Threads and lifetime: bindings/csharp/threads.md
+              - The cycle and the values you read: bindings/csharp/cycle.md
+              - Errors: bindings/csharp/errors.md
+              - Testing a component: bindings/csharp/testing.md
+              - Reading a recording: bindings/csharp/recordings.md
+              - Examples: bindings/csharp/examples.md
+              - Reference: bindings/csharp/reference.md
+              - Status and limits: bindings/csharp/status.md
+              - Troubleshooting and deployment: bindings/csharp/troubleshooting.md
       - FAQ: users_guide/faq.md
       - Glossary: users_guide/glossary.md
   - Components:

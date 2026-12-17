@@ -1,0 +1,25 @@
+package hosting;
+
+// Every kind of member a hosted class forwards to a binding, for the publishing tests.
+class Vessel
+{
+  var hull  : string [static];
+  var draft : f64;
+  fn dock(berth: u32) -> bool;
+}
+
+class Ship : extends Vessel
+{
+  var flag    : string [static_no_config];
+  var speed   : f64 [writable];
+  var heading : f64 [writable];
+  fn steer(course: f64);
+  fn plot(to: string) -> string;
+  fn secret() -> u32 [local];
+  event sailed(at: TimeStamp);
+}
+
+abstract class Squadron
+{
+  var size : u32;
+}

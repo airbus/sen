@@ -12,7 +12,12 @@
 // sen
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/duration.h"
+#include "sen/core/base/numbers.h"
 #include "sen/core/base/timestamp.h"
+#include "sen/core/io/buffer_writer.h"
+#include "sen/core/io/output_stream.h"
+#include "sen/core/meta/class_type.h"
+#include "sen/core/meta/property.h"
 #include "sen/core/obj/interest.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
@@ -28,6 +33,7 @@
 #include "stl/replay_test_class.stl.h"
 #include "stl/sen/components/replayer/replayer.stl.h"
 #include "stl/sen/db/basic_types.stl.h"
+#include "stl/sen/kernel/basic_types.stl.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -534,6 +540,75 @@ TEST(ReplayTest, PayloadApplication)
   setup.step();
 
   EXPECT_EQ(replay.getNextStatus(), ReplayStatus::paused);
+}
+
+/// A dummy object whose values a test commits, so that a keyframe records them.
+class CommittedDummy final: public DummyReplayObjImpl
+{
+public:
+  SEN_NOCOPY_NOMOVE(CommittedDummy)
+  using DummyReplayObjImpl::DummyReplayObjImpl;
+  ~CommittedDummy() override = default;
+
+  void commitTestProp(float64_t value)
+  {
+    setNextTestProp(value);
+    commit(sen::TimeStamp {});
+  }
+};
+
+[[nodiscard]] float64_t testPropOf(const sen::ObjectList<sen::Object>& objects, std::string_view name)
+{
+  for (const auto* object: objects.getObjects())
+  {
+    if (object != nullptr && object->getName() == name)
+    {
+      return object->getPropertyUntyped(object->getClass()->searchPropertyByName("testProp")).getCopyAs<float64_t>();
+    }
+  }
+  throw std::runtime_error("testPropOf: no object of that name");
+}
+
+/// @test
+/// A seek over an object already replayed leaves it with its value at the target: the keyframe's,
+/// then the property change recorded between the keyframe and the target.
+/// @requirements(SEN-364)
+TEST(ReplayTest, SeekGivesAnExistingObjectItsValueAtTheTarget)
+{
+  ReplaySetup setup("test_seek_existing_object",
+                    [](sen::db::Output& output, sen::kernel::TestKernel&)
+                    {
+                      auto dummy = std::make_shared<CommittedDummy>("dummy", sen::VarMap {});
+                      const auto* testProp = dummy->getClass()->searchPropertyByName("testProp");
+
+                      dummy->commitTestProp(1.0);
+                      output.creation(makeTime(0), makeObjectInfo(dummy, "local", "replay_test"), true);
+                      output.keyframe(makeTime(0), {makeObjectInfo(dummy, "local", "replay_test")});
+
+                      dummy->commitTestProp(2.0);
+                      output.keyframe(makeTime(10), {makeObjectInfo(dummy, "local", "replay_test")});
+
+                      ::sen::kernel::Buffer three;
+                      sen::ResizableBufferWriter writer(three);
+                      sen::OutputStream out(writer);
+                      out.writeFloat64(3.0);
+                      output.propertyChange(makeTime(11), dummy->getId(), testProp->getId(), std::move(three));
+
+                      dummy->commitTestProp(4.0);
+                      output.keyframe(makeTime(20), {makeObjectInfo(dummy, "local", "replay_test")});
+                    });
+
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+
+  replay.advanceDirect(std::chrono::seconds(5));
+  setup.step();
+  ASSERT_DOUBLE_EQ(testPropOf(objects.list, "dummy"), 1.0);
+
+  replay.seekDirect(makeTime(15));
+  setup.step();
+  EXPECT_DOUBLE_EQ(testPropOf(objects.list, "dummy"), 3.0);
 }
 
 /// @test

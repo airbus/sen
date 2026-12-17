@@ -1,0 +1,19 @@
+package heating;
+
+// A thermostat that brings a room to a target temperature, half a degree each cycle.
+class Thermostat
+{
+  // The room's temperature, in degrees Celsius.
+  var temperature : f32;
+
+  // The temperature the thermostat brings the room to, in degrees Celsius.
+  var target : f32;
+
+  // Sets the target and returns the target minus the temperature, in degrees.
+  fn setTarget(target: f32) -> f32;
+
+  // Emitted when the room reaches the target.
+  //
+  // @param temperature the room's temperature.
+  event targetReached(temperature: f32);
+}

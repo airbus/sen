@@ -46,7 +46,7 @@ class MessageDispatcher
   static constexpr std::chrono::milliseconds dequeueTimeout {5};
   static constexpr size_t queuePressureCutoff {8000 * 8000};  // allows roughly 8000 messages to be in queue
   static constexpr size_t maxThreads {8};
-  static constexpr size_t defaultThreads {2};
+  static constexpr size_t defaultThreads {1};  // more than one would run a peer's messages out of order
 
 public:
   UniqueByteBufferManager& getByteBufferManager() { return bufferManager_; }

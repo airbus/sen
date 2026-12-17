@@ -12,6 +12,8 @@ on:
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
       - "[0-9]+.[0-9]+.[0-9]+-rc[0-9]+"
+      # A candidate with the C# bindings, for trying them. Its files stay with the run: it makes no release.
+      - "[0-9]+.[0-9]+.[0-9]+-rc[0-9]+-csharp"
 
 # Only the job that creates the release needs write access; the build jobs
 # run the toolchain over the tagged sources.
@@ -144,9 +146,15 @@ jobs:
           if [ "${{ matrix.build_type }}" = "Release" ]; then
               symbols='-o sen/*:with_release_symbols=True'
           fi
-          conan install . --lockfile=.conan/conan.lock --build=missing -s "&:build_type=${{ matrix.build_type }}" $symbols
-          # conan build regenerates the toolchain, so it needs the same setting.
-          conan build . --lockfile=.conan/conan.lock -s "&:build_type=${{ matrix.build_type }}" $symbols
+          # Off in a plain release, as in a plain build; on Windows the C library is too.
+          csharp=()
+          if [[ "${{ github.ref_name }}" == *-csharp ]]; then
+              csharp=(-c "tools.cmake.cmaketoolchain:extra_variables={'SEN_BUILD_BINDINGS': 'ON', 'SEN_BUILD_CS_BINDINGS': 'ON'}")
+          fi
+          conan install . --lockfile=.conan/conan.lock --build=missing -s "&:build_type=${{ matrix.build_type }}" $symbols \
+              "${csharp[@]}"
+          # conan build regenerates the toolchain, so it needs the same settings.
+          conan build . --lockfile=.conan/conan.lock -s "&:build_type=${{ matrix.build_type }}" $symbols "${csharp[@]}"
           build=build/${{ matrix.compiler.name }}/${{ matrix.build_type }}
           cmake --build "$build" --target package
 
@@ -221,6 +229,9 @@ jobs:
           if [ -n "$symbols" ]; then
               expect='--expect-symbols'
           fi
+          if [ ${#csharp[@]} -gt 0 ]; then
+              expect="$expect --expect-csharp"
+          fi
           python .github/scripts/check_package_archive.py "$build" $expect --expect-sbom
           IN
 
@@ -234,7 +245,18 @@ jobs:
           name: release-${{ matrix.compiler.name }}-${{ matrix.build_type }}
           # sen-0.1.0-x86_64-linux-gnu-12.4.0-release.tar.gz
           # sen-0.1.0-amd64-windows-msvc-19.44.35223.0-release.zip
-          path: build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/sen-${{ github.ref_name }}-*
+          path: |
+            build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/sen-${{ github.ref_name }}-*
+            !build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/sen-${{ github.ref_name }}-*-symbols.*
+
+      # Apart, since it is many times the size of the archive it belongs to. Only the shipping configuration has it,
+      # and the step above has already checked that it is there.
+      - name: Archive the debug information
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          if-no-files-found: ignore
+          name: release-${{ matrix.compiler.name }}-${{ matrix.build_type }}-symbols
+          path: build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/sen-${{ github.ref_name }}-*-symbols.*
 
   # The tag adds no commit, so the tests behind this release are the ones that ran on the commit
   # it points at. Their results are taken from that run and the documents are written again here,
@@ -296,6 +318,7 @@ jobs:
 
   attach_release_artifacts:
     name: "Create Release Draft"
+    if: ${{ !endsWith(github.ref_name, '-csharp') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -390,3 +413,27 @@ jobs:
           git archive "origin/gh-pages" "$TAG" | tar -x -C "$staged"
           tar -czf "sen-docs-$TAG.tar.gz" -C "$staged" "$TAG"
           gh release upload "$TAG" "sen-docs-$TAG.tar.gz" --clobber
+
+  # A preview makes no release, so its pages stay with the run, beside its archives. The offline plugin
+  # links the site by file: a reader unpacks it and opens index.html.
+  preview_documentation:
+    name: "Build the preview's documentation"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    if: endsWith(github.ref_name, '-csharp')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/build_documentation
+
+      - name: Check the C# pages are in it
+        run: test -s build/gcc/Release/docs/site/bindings/csharp/index.html
+
+      - name: Archive the documentation
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: sen-docs-${{ github.ref_name }}
+          if-no-files-found: error
+          path: build/gcc/Release/docs/site

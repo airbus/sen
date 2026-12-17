@@ -183,7 +183,7 @@ one.
 | `smoothing` | `bool` | — | `true` | Smooth incoming position and orientation to remove noise |
 | `maxDistance` | `f64` | meters | `100000.0` | Displacements larger than this are not smoothed |
 | `maxDeltaTime` | `sen::Duration` | — | `1 s` | Time deltas larger than this are not smoothed |
-| `smoothingInterval` | `sen::Duration` | — | `20 ms` | Longest interval used to update the smoothed solution; caps it to keep the solution stable |
+| `smoothingInterval` | `sen::Duration` | — | `20 ms` | Longest interval used to update the smoothed solution; caps it to keep the solution stable. Zero or less turns smoothing off |
 | `positionConvergenceTime` | `sen::Duration` | — | `500 ms` | How long the smoothed position takes to reach the updated position |
 | `positionDamping` | `f64` | — | `1.0` | Damping of the smoothed position |
 | `orientationConvergenceTime` | `sen::Duration` | — | `50 ms` | How long the smoothed orientation takes to reach the updated orientation |
@@ -306,11 +306,10 @@ $$
   `BaseEntityBase` object. Spatial dead reckoning algorithms use two different reference systems,
   body (x forward, y right, z down) and world (ECEF). This setting picks which of the two the
   written `Spatial` is tagged with, and it applies to both `setSpatial` overloads. The
-  `GeodeticSituation` overload converts its position, orientation, velocity and acceleration to
-  ECEF before writing them, so leaving this at its `world` default is what matches that data;
-  setting it to `body` on that path produces a `Spatial` holding world vectors under a body-frame
-  algorithm. It does not change what the two thresholds above are compared in: those are always
-  measured per axis in ECEF, whichever reference system you choose.
+  `GeodeticSituation` overload converts its position and orientation to ECEF, and its velocity and
+  acceleration, which it takes against NED, into the frame this setting names: ECEF for `world`,
+  the body axes for `body`. It does not change what the two thresholds above are compared in:
+  those are always measured per axis in ECEF, whichever reference system you choose.
 
 The two main methods of the `SettableDeadReckoner<T>` class are the two overloads of the
 `setSpatial` method, which take a Situation and a GeodeticSituation as inputs. These two overloads

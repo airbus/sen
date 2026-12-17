@@ -1,0 +1,5 @@
+asker: running = false: Accepted
+asker: the counter has stopped
+asker: limit = 0: Refused
+asker: limit = value + 100: Accepted
+asker: done

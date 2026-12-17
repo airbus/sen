@@ -1,0 +1,62 @@
+package test_writers;
+
+quantity<f32, m> Metres;
+enum Colour : u8 { red, green, blue }
+
+struct Point { x : Metres, y : Metres }
+struct Circle : Point { centre : Point, radius : Metres }
+struct Nothing;
+
+sequence<string> Words;
+optional<Colour> MaybeColour;
+
+// Strings, a sequence, an optional, a bool and the two times, inside one struct.
+struct Label
+{
+  text  : string,
+  shown : bool,
+  tags  : Words,
+  tint  : MaybeColour,
+  at    : TimeStamp,
+  lasts : Duration
+}
+
+variant Figure { Point, Circle }
+variant Scalar { u32, string, bool }
+alias Shape Figure;
+
+sequence<Point, 8> Track;      // Bounded, its elements of one size, so held as bytes.
+sequence<string, 4> Names;     // Bounded, its elements of any size, so held as an array.
+sequence<Words> Lines;         // A sequence of sequences.
+sequence<bool> Flags;          // One byte each.
+sequence<Colour, 3> Colours;   // Enumerators, held as bytes.
+sequence<Figure> Figures;      // Variants.
+array<Metres, 3> Triple;       // Fixed, held as bytes.
+array<string, 2> Couple;       // Fixed, held as an array.
+
+optional<Words> MaybeWords;
+optional<Circle> MaybeCircle;
+
+class Constructs
+{
+  var point       : Point [writable];
+  var circle      : Circle [writable];
+  var nothing     : Nothing [writable];
+  var label       : Label [writable, confirmed];
+  var figure      : Figure [writable];
+  var scalar      : Scalar [writable, confirmed];
+  var toggle      : Scalar [writable, confirmed];      // The bool alternative, where scalar takes the string.
+  var shape       : Shape [writable];
+  var track       : Track [writable];
+  var names       : Names [writable, confirmed];
+  var words       : Words [writable, confirmed];
+  var lines       : Lines [writable, confirmed];
+  var flags       : Flags [writable, confirmed];
+  var colours     : Colours [writable];
+  var figures     : Figures [writable, confirmed];
+  var triple      : Triple [writable];
+  var couple      : Couple [writable, confirmed];
+  var tint        : MaybeColour [writable];
+  var maybeWords  : MaybeWords [writable, confirmed];
+  var maybeCircle : MaybeCircle [writable];
+}

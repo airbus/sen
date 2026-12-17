@@ -72,6 +72,13 @@ constexpr std::array<SpatialAlgorithm, 4U> bodyAlgorithms {SpatialAlgorithm::drF
                                                            SpatialAlgorithm::drRVB,
                                                            SpatialAlgorithm::drFVB};
 
+/// Enumeration of the reference system: world-centered or body-centered
+enum class ReferenceSystem : u32
+{
+  world,
+  body
+};
+
 // The structs below are also tabulated in docs/users_guide/util_library.md, with their
 // units and frames spelled out for readers who do not read C++. Update both together.
 // --8<-- [start:dr_config]
@@ -88,7 +95,7 @@ struct DrConfig
   sen::Duration maxDeltaTime {std::chrono::seconds(1)};
 
   /// Maximum time interval used to update the smoothed solution. It is used to prevent the smoothed solution from
-  /// becoming unstable.
+  /// becoming unstable. Zero or less turns smoothing off.
   sen::Duration smoothingInterval {std::chrono::milliseconds(20)};
 
   /// Convergence time for the smoothed position to match the updated position
@@ -257,6 +264,42 @@ struct GeodeticSituation
 
 /// Returns the extrapolated situation using the FVB algorithm
 [[nodiscard]] Situation drFvb(const Situation& value, sen::TimeStamp time) noexcept;
+
+/// True when the algorithm expresses its velocity and acceleration in body coordinates.
+[[nodiscard]] bool isBodyReferenced(SpatialAlgorithm algorithm) noexcept;
+
+/// Returns the situation at @p time under @p algorithm. drStatic holds position and orientation and replaces only
+/// the instant.
+[[nodiscard]] Situation extrapolate(SpatialAlgorithm algorithm, const Situation& value, sen::TimeStamp time);
+
+/// Advances @p state towards @p update with Sen's smoothing, in place. The state is replaced outright when the
+/// update is frozen, when it is further ahead than the configured time, when it is further away than the
+/// configured distance, or when the smoothing interval is not positive. Returns false when the state was replaced,
+/// and true when it was smoothed.
+bool smooth(Situation& state, const Situation& update, const DrConfig& config);
+
+/// Returns the algorithm a writer stages for @p situation: the family its dynamics call for, world- or
+/// body-referenced as @p referenceSystem selects. A situation with no velocity, acceleration or angular velocity is
+/// static, and a static spatial carries no angular velocity, so an entity turning on the spot is not static.
+[[nodiscard]] SpatialAlgorithm classify(const Situation& situation, ReferenceSystem referenceSystem);
+
+/// Sen's staging test: true when the position differs on any ECEF axis by @p distanceThreshold or more, or when
+/// the orientations' quaternion dot product falls below @p orientationThresholdCos. The threshold is a cosine, so a
+/// caller computes it once.
+[[nodiscard]] bool exceedsThreshold(const Location& location,
+                                    const Orientation& orientation,
+                                    const Location& extrapolatedLocation,
+                                    const Orientation& extrapolatedOrientation,
+                                    f64 distanceThreshold,
+                                    f64 orientationThresholdCos);
+
+/// Converts @p value from ECEF to geodetic. The velocity and acceleration are rotated to NED from ECEF for a
+/// world-referenced @p algorithm and from the body axes for a body-referenced one, as the reckoner reads them.
+[[nodiscard]] GeodeticSituation toGeodeticSituation(SpatialAlgorithm algorithm, const Situation& value);
+
+/// Converts @p value from geodetic to ECEF. The velocity and acceleration are rotated from NED to ECEF under the world
+/// @p referenceSystem and to the body axes under the body one, which is what a spatial of that frame carries.
+[[nodiscard]] Situation toSituation(const GeodeticSituation& value, ReferenceSystem referenceSystem);
 
 /// @}
 

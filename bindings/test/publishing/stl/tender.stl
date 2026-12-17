@@ -1,0 +1,28 @@
+package hosting;
+
+// Every kind of member a hosted class forwards, over every construct, so that the glue compiles each.
+quantity<f64, m> Sounding [min: 0.0, max: 100.0];
+enum Side : u8 { port, starboard }
+struct Mooring { side : Side, depth : Sounding }
+variant Cargo { u32, string, Mooring }
+sequence<Mooring> Moorings;
+optional<Mooring> MaybeMooring;
+array<f64, 2> Fix;
+
+class Tender
+{
+  var keel     : Mooring [static];
+  var side     : Side [writable];
+  var mooring  : Mooring [writable];
+  var cargo    : Cargo [writable, confirmed];
+  var moorings : Moorings [writable, confirmed];
+  var maybe    : MaybeMooring [writable];
+  var fix      : Fix [writable];
+  fn moor(how: string, side: Side);
+  fn survey(around: Mooring, fix: Fix) -> Moorings;
+  fn load(cargo: Cargo, maybe: MaybeMooring) -> Cargo;
+  fn sound() -> Sounding [const];
+  fn jot(at: Mooring) [local];
+  event cast();
+  event moored(at: Mooring, cargo: Cargo, all: Moorings, maybe: MaybeMooring, fix: Fix, side: Side);
+}

@@ -1,0 +1,21 @@
+# The C++ side of Tutorial 8: a counter that counter_cpp implements, published over ether. Run it with
+# `sen run cpp_side.yaml`, then start the service in another terminal.
+kernel:
+  appName: counter_service_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: counters
+    freqHz: 10
+    group: 3
+    imports: [counter_cpp]
+    objects:
+      - class: counter_cpp.CounterImpl
+        name: myCounter
+        bus: examples.counters
+        step: 5
+        running: true
+        limit: 1000000

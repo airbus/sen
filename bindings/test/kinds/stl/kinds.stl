@@ -1,0 +1,269 @@
+package test_kinds;
+
+// Every construct the C# generator emits, for a compile that the acceptance models do not reach.
+
+quantity<f32, m> Metres;
+quantity<i64, s> Ticks [max: 9223372036854775807];
+quantity<u64, s> Count [max: 9223372036854775807];
+
+enum Colour : u8 { red, green, blue }
+enum Delta : i32 { down, level, up }
+
+struct Point { x : Metres, y : Metres }
+struct Circle : Point { centre : Point, radius : Metres }
+struct Nothing;
+
+variant Figure { Point, Circle }
+variant Scalar { u32, string }
+variant Empty {}
+
+sequence<Point, 8> Track;
+sequence<string, 4> Names;
+sequence<string> Words;
+sequence<Words> Lines;
+array<Metres, 3> Triple;
+array<Point, 2> Pair;
+
+optional<Colour> MaybeColour;
+optional<Words> MaybeWords;
+optional<Circle> MaybeCircle;
+
+alias Distance Metres;
+alias Shape Figure;
+
+struct Record
+{
+  lock     : bool,
+  params   : Delta,
+  equals   : string,
+  toString : Lines,
+  wire     : Duration,
+  at       : TimeStamp,
+  record   : Triple,
+  shape    : Shape,
+  maybe    : MaybeWords,
+  ticks    : Ticks
+}
+
+class Wide
+{
+  var p00 : u8;
+  var p01 : u8;
+  var p02 : u8;
+  var p03 : u8;
+  var p04 : u8;
+  var p05 : u8;
+  var p06 : u8;
+  var p07 : u8;
+  var p08 : u8;
+  var p09 : u8;
+  var p10 : u8;
+  var p11 : u8;
+  var p12 : u8;
+  var p13 : u8;
+  var p14 : u8;
+  var p15 : u8;
+  var p16 : u8;
+  var p17 : u8;
+  var p18 : u8;
+  var p19 : u8;
+  var p20 : u8;
+  var p21 : u8;
+  var p22 : u8;
+  var p23 : u8;
+  var p24 : u8;
+  var p25 : u8;
+  var p26 : u8;
+  var p27 : u8;
+  var p28 : u8;
+  var p29 : u8;
+  var p30 : u8;
+  var p31 : u8;
+  var p32 : u8;
+  var p33 : u8;
+  var p34 : u8;
+  var p35 : u8;
+  var p36 : u8;
+  var p37 : u8;
+  var p38 : u8;
+  var p39 : u8;
+  var p40 : u8;
+  var p41 : u8;
+  var p42 : u8;
+  var p43 : u8;
+  var p44 : u8;
+  var p45 : u8;
+  var p46 : u8;
+  var p47 : u8;
+  var p48 : u8;
+  var p49 : u8;
+  var p50 : u8;
+  var p51 : u8;
+  var p52 : u8;
+  var p53 : u8;
+  var p54 : u8;
+  var p55 : u8;
+  var p56 : u8;
+  var p57 : u8;
+  var p58 : u8;
+  var p59 : u8;
+  var p60 : u8;
+  var p61 : u8;
+  var p62 : u8;
+  var p63 : u8;
+  var p64 : u8;
+  var p65 : u8;
+  var p66 : u8;
+  var p67 : u8;
+  var p68 : u8;
+  var p69 : u8;
+}
+
+class Probe : extends Wide
+{
+  var record : Record [confirmed];
+  var trail  : Track;
+  var pair   : Pair;
+  var count  : Count;
+  var scalar : Scalar [confirmed];
+  var tint   : MaybeColour;
+  var span   : Distance;
+}
+
+// Every native writer a request can use, and names the generated members would otherwise clash with.
+class Requestable
+{
+  var flag     : bool [writable];
+  var octet    : u8 [writable];
+  var half     : i16 [writable];
+  var uhalf    : u16 [writable];
+  var whole    : i32 [writable];
+  var uwhole   : u32 [writable];
+  var big      : i64 [writable];
+  var ubig     : u64 [writable];
+  var single   : f32 [writable];
+  var real     : f64 [writable];
+  var wait     : Duration [writable];
+  var at       : TimeStamp [writable];
+  var name     : string [writable, confirmed];
+  var colour   : Colour [writable];
+  var delta    : Delta [writable];
+  var metres   : Metres [writable];
+  var ticks    : Ticks [writable];
+  var count    : Count [writable];
+  var span     : Distance [writable];
+  var requests : u8 [writable];
+  var toString : u8 [writable];
+  var row      : u8 [writable];
+}
+
+// A writable property of each construct test_writers.Constructs has none of, so its writer compiles behind a request:
+// a struct whose field names clash with C#, an empty variant and an array of structs.
+class Writable
+{
+  var record : Record [writable, confirmed];
+  var empty  : Empty [writable];
+  var pair   : Pair [writable];
+}
+
+// Names a generated Base, the runtime's NativeObject and System.Object declare, which the class's own members take.
+class Reserved
+{
+  var name              : u8 [static];
+  var wire              : u8 [static];
+  var dispose           : u8;
+  var build             : u8;
+  var stage             : u8;
+  var staged            : u8;
+  var invokeBody        : u8;
+  var acceptsSet        : u8;
+  var registered        : u8;
+  var update            : u8;
+  var unregistered      : u8;
+  var preDrain          : u8;
+  var preCommit         : u8;
+  var body              : u8;
+  var bodies            : u8;
+  var construction      : u8;
+  var encodeConstructor : u8;
+  var meta              : u8;
+  var memberwiseClone   : u8;
+  var finalize          : u8;
+  var id                : u8;
+  var lastCommitTime    : u8;
+  fn ping() -> u8;
+}
+
+// A method taking each construct, a method answering with each, and an event carrying each.
+class Callable
+{
+  var level : u8;
+
+  fn takeNatives(flag: bool, octet: u8, half: i16, uhalf: u16, whole: i32, uwhole: u32, big: i64, ubig: u64);
+  fn takeReals(single: f32, real: f64, text: string, wait: Duration, at: TimeStamp) [const];
+  fn takeValues(colour: Colour, delta: Delta, metres: Metres, ticks: Ticks, count: Count, span: Distance);
+  fn takeStructs(point: Point, circle: Circle, nothing: Nothing, record: Record) [confirmed];
+  fn takeVariants(figure: Figure, scalar: Scalar, empty: Empty, shape: Shape) [bestEffort];
+  fn takeSequences(track: Track, names: Names, words: Words, lines: Lines, triple: Triple, pair: Pair);
+  fn takeOptionals(tint: MaybeColour, maybeWords: MaybeWords, maybeCircle: MaybeCircle);
+  fn takeNamedLikeLocals(wire: u8, deadline: u8, value: u8, result: u8, slot: u8, answer: u8, a0: u8);
+  fn takeKeywords(params: u8, lock: u8, base: u8, in: u8, out: u8, ref: u8, object: u8);
+  fn bare();
+
+  fn answerFlag() -> bool;
+  fn answerOctet() -> u8;
+  fn answerHalf() -> i16;
+  fn answerUhalf() -> u16;
+  fn answerWhole() -> i32;
+  fn answerUwhole() -> u32;
+  fn answerBig() -> i64;
+  fn answerUbig() -> u64;
+  fn answerSingle() -> f32;
+  fn answerReal() -> f64;
+  fn answerText() -> string [const];
+  fn answerWait() -> Duration;
+  fn answerAt() -> TimeStamp;
+  fn answerColour() -> Colour;
+  fn answerMetres() -> Metres;
+  fn answerTicks() -> Ticks;
+  fn answerSpan() -> Distance;
+  fn answerPoint() -> Point;
+  fn answerCircle() -> Circle;
+  fn answerNothing() -> Nothing;
+  fn answerRecord() -> Record;
+  fn answerFigure() -> Figure;
+  fn answerScalar() -> Scalar;
+  fn answerEmpty() -> Empty;
+  fn answerShape() -> Shape;
+  fn answerTrack() -> Track;
+  fn answerNames() -> Names;
+  fn answerLines() -> Lines;
+  fn answerTriple() -> Triple;
+  fn answerPair() -> Pair;
+  fn answerTint() -> MaybeColour;
+  fn answerWords() -> MaybeWords;
+  fn answerMaybeCircle() -> MaybeCircle;
+
+  event natives(flag: bool, octet: u8, half: i16, uhalf: u16, whole: i32, uwhole: u32, big: i64, ubig: u64);
+  event reals(single: f32, real: f64, text: string, wait: Duration, at: TimeStamp) [confirmed];
+  event values(colour: Colour, delta: Delta, metres: Metres, ticks: Ticks, count: Count, span: Distance);
+  event structs(point: Point, circle: Circle, nothing: Nothing, record: Record);
+  event variants(figure: Figure, scalar: Scalar, empty: Empty, shape: Shape) [bestEffort];
+  event sequences(track: Track, names: Names, words: Words, lines: Lines, triple: Triple, pair: Pair);
+  event optionals(tint: MaybeColour, maybeWords: MaybeWords, maybeCircle: MaybeCircle);
+  event namedLikeLocals(wire: u8, mode: u8, handler: u8, args: u8, info: u8, payload: u8, namedLikeLocalsArgs: u8);
+  event keywords(params: u8, lock: u8, base: u8, in: u8, out: u8, ref: u8, object: u8, toString: u8);
+  event levelChanged(to: u8);
+  event rang();
+}
+
+// A parent's methods and events beside the class's own, deferred and immediate, and local methods.
+class Deferring : extends Callable
+{
+  fn later(point: Point) -> Record;
+  fn laterBare(lines: Lines);
+  fn now(scalar: Scalar) -> Figure;
+  fn tally(track: Track) -> MaybeCircle [local];
+  fn note(text: string) [local];
+  event done(record: Record);
+}

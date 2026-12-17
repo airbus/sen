@@ -5,6 +5,8 @@
 //                   © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
 // =====================================================================================================================
 
+#include "../support/property_stream.h"
+
 // sen
 #include "sen/core/base/timestamp.h"
 #include "sen/core/meta/type.h"
@@ -21,10 +23,12 @@
 #include <gtest/gtest.h>
 
 // std
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -34,6 +38,9 @@ using sen::EventCallback;
 using sen::PropertyCallback;
 using sen::TimeStamp;
 using sen::VarList;
+using sen::test::allBlocks;
+using sen::test::changedBlocks;
+using sen::test::idsOf;
 
 struct TestOwner final: example_class::ExampleClassBase
 {
@@ -403,4 +410,40 @@ TEST(NativeObjectProxy, RemoveDuringEmitNoCrashAndCallbackInvalidated)
   }
 
   EXPECT_FALSE(callbackTriggered);
+}
+
+/// @test
+/// The changed-properties writer carries the properties the last drain found different from the proxy's copy: none at
+/// the defaults, then the one property that changed, and none after a commit that changed nothing. The all-properties
+/// writer carries both properties every time.
+/// @requirements(SEN-351, SEN-573)
+TEST(NativeObjectProxy, TheChangedPropertiesWriterCarriesWhatTheLastDrainFound)
+{
+  const ProxyTestFixture fixture;
+  const auto* type = example_class::ExampleClassInterface::meta().type();
+  const uint32_t prop1 = type->searchPropertyByName("prop1")->getId().get();
+  const uint32_t prop2 = type->searchPropertyByName("prop2")->getId().get();
+  const std::vector<uint32_t> both {prop1, prop2};
+
+  fixture.proxy->drainInputs();
+  EXPECT_TRUE(changedBlocks(*fixture.proxy).empty());
+  EXPECT_EQ(idsOf(allBlocks(*fixture.proxy)), both);
+
+  fixture.owner->setNextProp1("first");  // prop2 stays at its default, so the first drain must not mark it
+  fixture.owner->commit(TimeStamp {100});
+  fixture.proxy->drainInputs();
+  EXPECT_EQ(idsOf(changedBlocks(*fixture.proxy)), (std::vector<uint32_t> {prop1}));
+  EXPECT_EQ(idsOf(allBlocks(*fixture.proxy)), both);
+
+  fixture.owner->setNextProp2(6U);
+  fixture.owner->commit(TimeStamp {200});
+  fixture.proxy->drainInputs();
+  EXPECT_EQ(idsOf(changedBlocks(*fixture.proxy)), (std::vector<uint32_t> {prop2}));
+  EXPECT_EQ(fixture.proxy->getProp2(), 6U);
+  EXPECT_EQ(idsOf(allBlocks(*fixture.proxy)), both);
+
+  fixture.owner->commit(TimeStamp {300});
+  fixture.proxy->drainInputs();
+  EXPECT_TRUE(changedBlocks(*fixture.proxy).empty());
+  EXPECT_EQ(idsOf(allBlocks(*fixture.proxy)), both);
 }

@@ -168,4 +168,4 @@ repos:
       files: \.stl$
 
 # Global Configuration
-exclude: (examples/packages/hla_fom/.*|test/util/dummy_entities/hla/.*|.*.svg|.*.excalidraw|stl.tmLanguage.json)
+exclude: (examples/packages/hla_fom/.*|test/util/dummy_entities/hla/.*|bindings/test/fom/.*|bindings/test/airfield/hla/.*|.*.svg|.*.excalidraw|stl.tmLanguage.json)

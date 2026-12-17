@@ -1,0 +1,170 @@
+
+    /// <summary>{{ csDocLead }}{{ csOwn.Kind }} names the alternative the value holds; only that field is meaningful.</summary>
+## if csOverlaps
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]
+## endif
+    public readonly struct {{ name }} : global::System.IEquatable<{{ name }}>
+    {
+        /// <summary>The alternatives, each with its key.</summary>
+        public enum {{ csOwn.Kinds }} : uint
+        {
+## for alt in csAlternatives
+## if length(alt.csDoc) > 0
+            /// <summary>{{ alt.csDoc }}</summary>
+## endif
+            {{ alt.csName }} = {{ alt.key }}U,
+## endfor
+        }
+
+        /// <summary>The alternative the value holds.</summary>
+## if csOverlaps
+        [global::System.Runtime.InteropServices.FieldOffset(0)]
+## endif
+        public readonly {{ csOwn.Kinds }} {{ csOwn.Kind }};
+## for alt in csAlternatives
+
+## if alt.isBool
+## if csOverlaps
+        [global::System.Runtime.InteropServices.FieldOffset(8)]
+## endif
+        private readonly byte {{ alt.csName }}_;
+
+## if length(alt.csDoc) > 0
+        /// <summary>{{ alt.csDoc }}</summary>
+## endif
+        public bool {{ alt.csName }}
+        {
+            get { return {{ alt.csName }}_ != 0; }
+        }
+## else
+## if length(alt.csDoc) > 0
+        /// <summary>{{ alt.csDoc }}</summary>
+## endif
+## if csOverlaps
+        [global::System.Runtime.InteropServices.FieldOffset(8)]
+## endif
+        public readonly {{ alt.csType }} {{ alt.csName }};
+## endif
+## endfor
+## for ctor in csCtors
+
+        private {{ name }}({{ csOwn.Kinds }} kind, {{ ctor.type }} value)
+            : this()
+        {
+            {{ csOwn.Kind }} = kind;
+## if length(ctor.alternatives) == 1
+## for alt in ctor.alternatives
+## if alt.isBool
+            {{ alt.csName }}_ = value ? (byte)1 : (byte)0;
+## else
+            {{ alt.csName }} = value;
+## endif
+## endfor
+## else
+            switch (kind)
+            {
+## for alt in ctor.alternatives
+                case {{ csOwn.Kinds }}.{{ alt.csName }}:
+## if alt.isBool
+                    {{ alt.csName }}_ = value ? (byte)1 : (byte)0;
+## else
+                    {{ alt.csName }} = value;
+## endif
+                    break;
+## endfor
+            }
+## endif
+        }
+## endfor
+## for alt in csAlternatives
+
+        /// <summary>A value holding {{ alt.csName }}.</summary>
+        /// <param name="value">{% if length(alt.csDoc) > 0 %}{{ alt.csDoc }}{% else %}The alternative's value.{% endif %}</param>
+        /// <returns>The value.</returns>
+        public static {{ name }} {{ alt.csFrom }}({{ alt.csType }} value)
+        {
+            return new {{ name }}({{ csOwn.Kinds }}.{{ alt.csName }}, value);
+        }
+## endfor
+
+        /// <summary>Decodes one value: the key, then the alternative it names.{% if csKeeps %} It may point into the cursor's kept bytes.{% endif %}</summary>
+        /// <param name="wire">The cursor the value is read from.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="global::Sen.SenException">The key names no alternative, or the bytes end early.</exception>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public static {{ name }} {{ csOwn.ReadFrom }}(ref global::Sen.Impl.WireCursor wire)
+        {
+            uint key = wire.ReadUInt32();
+## if length(csAlternatives) == 0
+            throw wire.UnknownKey("{{ senQual }}", key);
+## else
+            switch (key)
+            {
+## for alt in csAlternatives
+                case {{ alt.key }}U:
+                    return new {{ name }}({{ csOwn.Kinds }}.{{ alt.csName }}, {{ alt.read }});
+## endfor
+                default:
+                    throw wire.UnknownKey("{{ senQual }}", key);
+            }
+## endif
+        }
+
+        /// <summary>Encodes the value: the key, then the alternative it names.</summary>
+        /// <param name="wire">The writer the value is written to.</param>
+        /// <exception cref="global::System.InvalidOperationException">{{ csOwn.Kind }} names no alternative.</exception>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public void {{ csOwn.WriteTo }}(ref global::Sen.Impl.WireWriter wire)
+        {
+## if length(csAlternatives) == 0
+            throw new global::System.InvalidOperationException("{{ senQual }} has no alternatives, so it has no value to write");
+## else
+            switch ({{ csOwn.Kind }})
+            {
+## for alt in csAlternatives
+                case {{ csOwn.Kinds }}.{{ alt.csName }}:
+                    wire.WriteUInt32({{ alt.key }}U);
+                    {{ alt.write }};
+                    break;
+## endfor
+                default:
+                    throw new global::System.InvalidOperationException("{{ senQual }} has no alternative with key " + (uint){{ csOwn.Kind }});
+            }
+## endif
+        }
+
+        /// <summary>Whether the two hold the same alternative, of equal values.</summary>
+        /// <param name="other">The value to compare with.</param>
+        /// <returns>True when the alternatives and their values are equal.</returns>
+        public bool Equals({{ name }} other)
+        {
+            if ({{ csOwn.Kind }} != other.{{ csOwn.Kind }})
+            {
+                return false;
+            }
+            switch ({{ csOwn.Kind }})
+            {
+## for alt in csAlternatives
+                case {{ csOwn.Kinds }}.{{ alt.csName }}:
+                    return global::System.Collections.Generic.EqualityComparer<{{ alt.csType }}>.Default.Equals({{ alt.csName }}, other.{{ alt.csName }});
+## endfor
+                default:
+                    return true;
+            }
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            switch ({{ csOwn.Kind }})
+            {
+## for alt in csAlternatives
+                case {{ csOwn.Kinds }}.{{ alt.csName }}:
+                    return unchecked(((int){{ csOwn.Kind }} * 31) + global::System.Collections.Generic.EqualityComparer<{{ alt.csType }}>.Default.GetHashCode({{ alt.csName }}));
+## endfor
+                default:
+                    return (int){{ csOwn.Kind }};
+            }
+        }
+{{ csEqualityOperators }}
+    }

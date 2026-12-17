@@ -22,6 +22,12 @@ set(packages
     my_counter
     lifecycle
     crash_demo
+    counter_model
+    counter_cpp
+    calculator_model
+    calculator_cpp
+    school_model
+    school_cpp
 )
 
 # add the subdirectories and fetch the schemas

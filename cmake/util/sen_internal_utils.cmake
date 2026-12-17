@@ -595,7 +595,7 @@ if(NOT SEN_DISABLE_CLANG_TIDY)
             _sen_source_dir_regex
             "${PROJECT_SOURCE_DIR}"
   )
-  set(SEN_CLANG_TIDY_HEADER_FILTER "^${_sen_source_dir_regex}/(libs|components|apps|test)/")
+  set(SEN_CLANG_TIDY_HEADER_FILTER "^${_sen_source_dir_regex}/(libs|components|apps|bindings|test)/")
 
   # The warning suppressions moved into sen_enable_static_analysis, which every consumer gets. Only
   # the header filter is ours alone, because it is anchored at this checkout.

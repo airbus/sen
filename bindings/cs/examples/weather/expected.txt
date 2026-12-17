@@ -1,0 +1,4 @@
+watcher: found weatherServer
+watcher: the weather at 40.42 N 3.70 W is
+watcher: asked again as an object, the answer names one
+watcher: found weatherServer.object0, the object the answer named

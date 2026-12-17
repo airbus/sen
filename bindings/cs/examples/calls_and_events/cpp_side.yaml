@@ -1,0 +1,18 @@
+# The C++ side of Tutorial 2: a calculator that calculator_cpp implements, published over ether. Run it with
+# `sen run cpp_side.yaml`, then start the C# program in another terminal.
+kernel:
+  appName: calls_and_events_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: calculators
+    freqHz: 20
+    group: 3
+    imports: [calculator_cpp]
+    objects:
+      - class: calculator_cpp.CalculatorImpl
+        name: calc
+        bus: examples.calculators

@@ -44,6 +44,9 @@ public:
   /// Throws std::exception on failure.
   void startUp(bool tryToLockPages, bool tryToLimitCpuIdleLatency);
 
+  /// Whether the last startUp() failed. Set before it shuts down the runners already started.
+  [[nodiscard]] bool startUpFailed() const noexcept { return startUpFailed_.load(); }
+
   /// Goes through each group, shutting down all runners.
   /// Throws std::exception on failure.
   void shutDown();
@@ -86,6 +89,7 @@ private:
   std::condition_variable startedCondition_;
   std::mutex startedConditionMutex_;
   std::atomic_bool startupFinished_;
+  std::atomic_bool startUpFailed_;
   bool memoryLocked_ = false;
   int cpuIdleLatencyFd_ = -1;
 };

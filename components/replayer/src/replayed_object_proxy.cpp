@@ -13,6 +13,7 @@
 // sen
 #include "sen/core/base/timestamp.h"
 #include "sen/core/io/output_stream.h"
+#include "sen/core/meta/property.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
@@ -38,6 +39,7 @@ ReplayedObjectProxy::ReplayedObjectProxy(ReplayedObject* owner, std::string_view
   {
     timeCache_.try_emplace(prop->getId(), owner->getPropertyLastTime(prop.get()));
   }
+  changed_.reserve(owner_->getAllProps().size());
 }
 
 ReplayedObjectProxy::~ReplayedObjectProxy() = default;
@@ -46,6 +48,7 @@ void ReplayedObjectProxy::drainInputsImpl(TimeStamp lastCommitTime)
 {
   std::ignore = lastCommitTime;
 
+  changed_.clear();
   for (const auto& prop: owner_->getAllProps())
   {
     const auto ownersPropTime = owner_->getPropertyLastTime(prop.get());
@@ -56,6 +59,11 @@ void ReplayedObjectProxy::drainInputsImpl(TimeStamp lastCommitTime)
       info.creationTime = ownersPropTime;
 
       timeItr->second = ownersPropTime;
+      if (const auto category = prop->getCategory();
+          category == PropertyCategory::dynamicRO || category == PropertyCategory::dynamicRW)
+      {
+        changed_.push_back(prop.get());
+      }
 
       senImplEventEmitted(prop->getId(), []() { return VarList {}; }, info);
     }
@@ -70,20 +78,40 @@ Var ReplayedObjectProxy::senImplGetPropertyImpl(MemberHash propertyId) const
 
 void ReplayedObjectProxy::senImplWriteAllPropertiesToStream(OutputStream& out) const
 {
-  std::ignore = out;
-  throw std::logic_error("calling senImplWriteAllPropertiesToStream on a ReplayedObjectProxy");
+  writeProperties(out, true, true);
 }
 
 void ReplayedObjectProxy::senImplWriteStaticPropertiesToStream(OutputStream& out) const
 {
-  std::ignore = out;
-  throw std::logic_error("calling senImplWriteStaticPropertiesToStream on a ReplayedObjectProxy");
+  writeProperties(out, true, false);
 }
 
 void ReplayedObjectProxy::senImplWriteDynamicPropertiesToStream(OutputStream& out) const
 {
-  std::ignore = out;
-  throw std::logic_error("calling senImplWriteStaticPropertiesToStream on a ReplayedObjectProxy");
+  writeProperties(out, false, true);
+}
+
+void ReplayedObjectProxy::senImplWriteChangedPropertiesToStream(OutputStream& out) const
+{
+  auto readLock = owner_->getReplayerReadLock();
+  for (const auto* prop: changed_)
+  {
+    owner_->writePropertyToStream(out, prop);
+  }
+}
+
+void ReplayedObjectProxy::writeProperties(OutputStream& out, bool wantStatic, bool wantDynamic) const
+{
+  auto readLock = owner_->getReplayerReadLock();
+  for (const auto& prop: owner_->getAllProps())
+  {
+    const auto category = prop->getCategory();
+    const bool isStatic = category == PropertyCategory::staticRO || category == PropertyCategory::staticRW;
+    if (isStatic ? wantStatic : wantDynamic)
+    {
+      owner_->writePropertyToStream(out, prop.get());
+    }
+  }
 }
 
 void ReplayedObjectProxy::senImplRemoveTypedConnection(ConnId id)

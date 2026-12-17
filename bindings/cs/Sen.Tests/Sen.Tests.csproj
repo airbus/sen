@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Which face of the runtime the tests run over, both on this test host: net8.0 or netstandard2.0. -->
+    <SenFramework Condition="'$(SenFramework)' == ''">net8.0</SenFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sen/Sen.csproj" SetTargetFramework="TargetFramework=$(SenFramework)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The face baked into the test assembly, so a test can check it is the face that loaded. -->
+    <AssemblyMetadata Include="SenFramework" Value="$(SenFramework)" />
+  </ItemGroup>
+</Project>

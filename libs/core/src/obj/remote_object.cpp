@@ -56,7 +56,27 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
   const auto numOfArgs = metaArgs.size();
   const auto mode = method->getTransportMode();
 
-  SEN_ASSERT(args.size() == numOfArgs);
+  // Every failure below sends nothing and answers through the caller's queue, as the typed calls do.
+  const auto failCall = [&onDone, mode](std::string reason)
+  {
+    if (auto callbackLock = onDone.lock(); callbackLock.isValid())
+    {
+      auto err = std::make_exception_ptr(std::runtime_error(std::move(reason)));
+      callbackLock.pushAnswer([rcb = std::move(onDone), err]() mutable { rcb.invoke({}, ::sen::Err(err)); },
+                              impl::cannotBeDropped(mode));
+    }
+  };
+
+  if (args.size() != numOfArgs)
+  {
+    std::string err;
+    err.append("expected ");
+    err.append(std::to_string(numOfArgs));
+    err.append(" argument(s) and got ");
+    err.append(std::to_string(args.size()));
+    failCall(std::move(err));
+    return;
+  }
 
   // create a buffer containing the arguments
   auto argsBuffer = std::make_shared<ResizableHeapBlock>();
@@ -67,16 +87,24 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
     ResizableBufferWriter writer(*argsBuffer);
     OutputStream out(writer);
 
-    if (info_.writerSchema)
+    try
     {
-      for (size_t i = 0; i < numOfArgs; ++i)
+      if (info_.writerSchema)
       {
-        writeToStream(args[i], out, *metaArgs[i].type);
+        for (size_t i = 0; i < numOfArgs; ++i)
+        {
+          writeToStream(args[i], out, *metaArgs[i].type);
+        }
+      }
+      else
+      {
+        serializeMethodArgumentsFromVariants(methodId, args, out);
       }
     }
-    else
+    catch (const std::exception& e)
     {
-      serializeMethodArgumentsFromVariants(methodId, args, out);
+      failCall(e.what());
+      return;
     }
   }
 
@@ -121,7 +149,10 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
           // the remote object is gone
           lock.pushAnswer(
             [callback = std::move(cb)]() mutable
-            { callback.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error("object deleted")))); },
+            {
+              callback.invoke(
+                {}, ::sen::Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists))));
+            },
             impl::cannotBeDropped(mode));
         }
       }
@@ -135,7 +166,7 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
     // we have a failed call, notify the user, if there's a callback
     if (auto callbackLock = onDone.lock(); callbackLock.isValid())
     {
-      onDone.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(callId.getError()))));
+      onDone.invoke({}, ::sen::Err(std::make_exception_ptr(MethodCallError(reasonOf(callId.getError())))));
     }
   }
 }
@@ -398,18 +429,18 @@ std::weak_ptr<kernel::impl::RemoteParticipant> RemoteObject::getParticipant() co
 
 MaybeConstTypeHandle<ClassType> RemoteObject::getWriterSchema() const noexcept { return info_.writerSchema; }
 
-Result<CallId, std::string> RemoteObject::sendCall(TransportMode mode,
-                                                   ObjectOwnerId ownerId,
-                                                   ObjectId receiverId,
-                                                   MemberHash id,
-                                                   MemBlockPtr&& args) const
+Result<CallId, SendCallError> RemoteObject::sendCall(TransportMode mode,
+                                                     ObjectOwnerId ownerId,
+                                                     ObjectId receiverId,
+                                                     MemberHash id,
+                                                     MemBlockPtr&& args) const
 {
 
   if (info_.sendCallFunc)
   {
     return info_.sendCallFunc(mode, ownerId, receiverId, id, std::move(args));
   }
-  return Err(std::string("invalidated transport"));
+  return Err(SendCallError::transportInvalidated);
 }
 
 void RemoteObject::cancelPendingCalls()
@@ -420,8 +451,7 @@ void RemoteObject::cancelPendingCalls()
   {
     MethodResponseData responseData {};
     responseData.callId = id;
-    responseData.result = RemoteCallResult::runtimeError;
-    responseData.error = "connection lost";
+    responseData.result = RemoteCallResult::connectionLost;
 
     // this will put this response in the caller's work queue
     callback(std::move(responseData));

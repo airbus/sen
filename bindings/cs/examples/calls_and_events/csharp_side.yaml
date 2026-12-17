@@ -1,0 +1,7 @@
+# The C# side of Tutorial 2: a kernel that loads ether, so it finds the calculator another process publishes.
+kernel:
+  appName: calls_and_events_csharp
+
+load:
+  - name: ether
+    group: 10

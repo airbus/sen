@@ -1,0 +1,36 @@
+# The C++ side of Tutorial 6: the aircraft of Sen's aircraft tutorial, a class that extends the RPR FOM's rpr.Aircraft,
+# flying north at 250 m/s, published over ether. Run it with `sen run cpp_side.yaml`, then start the C# program.
+kernel:
+  appName: rpr_aircraft_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: aircraft
+    freqHz: 30
+    group: 3
+    imports: [aircrafts]
+    objects:
+      - class: aircrafts.DummyAircraftImpl
+        name: myAircraft
+        bus: examples.aircraft
+        speed:
+          north: 250
+          east: 0
+          down: 0
+        entityType: &theType
+          entityKind: 1
+          domain: 2
+          countryCode: 198
+          category: 1
+          subcategory: 3
+          specific: 0
+          extra: 0
+        alternateEntityType: *theType
+        entityIdentifier:
+          entityNumber: 1
+          federateIdentifier:
+            siteID: 1
+            applicationID: 1

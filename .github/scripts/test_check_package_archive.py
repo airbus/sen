@@ -154,13 +154,14 @@ def test_unexpected_name_is_reported(tmp_path):
     "stem",
     [
         "sen-0.6.0-rc1-x86_64-linux-gnu-12.4.0-release",
+        "sen-0.6.0-rc1-csharp-x86_64-linux-gnu-12.4.0-release",
         "sen-latest-aarch64-linux-gnu-12.3.0-release",
         "sen-0.6.0-x86_64-linux-gnu-12.4.0-debug",
         "sen-0.6.0-x86_64-linux-gnu-12.4.0-relwithdebinfo",
     ],
 )
 def test_names_cpack_really_produces_are_accepted(tmp_path, stem):
-    """Release candidates, untagged builds and Debug archives are all valid names."""
+    """Release candidates, previews, untagged builds and Debug archives are all valid names."""
     assert check_archive(write_archive(tmp_path, stem, LINUX_MEMBERS)) == []
 
 
@@ -353,6 +354,40 @@ def test_expect_symbols_accepts_the_pair(tmp_path, monkeypatch):
     write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)
     write_archive(tmp_path, SYMBOLS_STEM, SYMBOLS_MEMBERS)
     assert run_main(monkeypatch, tmp_path, "--expect-symbols") == 0
+
+
+# What the C# bindings add to a Linux archive, written out for the reason in the module docstring.
+CSHARP_MEMBERS = (
+    "lib/libsen_c.so.0.0.0",
+    "lib/dotnet/net8.0/Sen.dll",
+    "lib/dotnet/net8.0/Sen.Util.dll",
+    "lib/dotnet/net8.0/Sen.Hla.dll",
+    "lib/dotnet/netstandard2.0/Sen.dll",
+    "lib/dotnet/netstandard2.0/Sen.Util.dll",
+    "lib/dotnet/netstandard2.0/Sen.Hla.dll",
+)
+
+
+def test_expect_csharp_accepts_an_archive_that_carries_the_bindings(tmp_path, monkeypatch):
+    """Both platforms' spellings, and the symbols archive beside one is not asked for them."""
+    write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS + CSHARP_MEMBERS)
+    write_archive(tmp_path, WINDOWS_NAME, (*WINDOWS_MEMBERS, "bin/sen_c.dll", *CSHARP_MEMBERS[1:]), ".zip")
+    write_archive(tmp_path, SYMBOLS_STEM, SYMBOLS_MEMBERS)
+    assert run_main(monkeypatch, tmp_path, "--expect-csharp") == 0
+
+
+@pytest.mark.parametrize("dropped", CSHARP_MEMBERS)
+def test_expect_csharp_names_the_file_that_is_missing(tmp_path, dropped):
+    """A build that asked for the bindings and shipped part of them must not pass."""
+    members = LINUX_MEMBERS + tuple(member for member in CSHARP_MEMBERS if member != dropped)
+    missing = "sen_c (shared library)" if "libsen_c" in dropped else dropped
+    archive = write_archive(tmp_path, LINUX_NAME, members)
+    assert check_archive(archive, expect_csharp=True) == [f"missing entry: {missing}"]
+
+
+def test_an_archive_without_the_bindings_passes_where_they_were_not_asked_for(tmp_path):
+    """They are off by default, so a plain release ships none of it."""
+    assert check_archive(write_archive(tmp_path, LINUX_NAME, LINUX_MEMBERS)) == []
 
 
 def test_a_leg_that_asks_for_nothing_still_passes_alone(tmp_path, monkeypatch):

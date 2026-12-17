@@ -1,0 +1,50 @@
+package sen_c_model;
+
+enum Colour : u8 { red, green, blue }
+
+// A class with no methods and no checked property, so a package generator emits an instance maker
+// for it and the glue hands one over.
+class Plain
+{
+  var label  : string [writable, confirmed];
+  var count  : u32 [writable];
+  var colour : Colour [writable];
+}
+
+// The class the test's glue hands over with a null maker, as a generated glue does for a class whose
+// body it hosts.
+class Other
+{
+  var label : string [writable, confirmed];
+}
+
+// Extends Plain with one property of its own, so a description is seen to name its parent and list
+// only what the class adds, and a parent's property is read through the child.
+class Child : extends Plain
+{
+  var extra : u32 [writable];
+}
+
+// Never instantiated: what the ids of a method and an event are compared against.
+class Talker
+{
+  fn ping(n: u32) -> u32;
+  event pinged(n: u32);
+}
+
+// A ranged quantity, so a request outside the range meets Sen's own refusal with its range text.
+quantity<f64, rad> Heading [min: 0.0, max: 6.5];
+
+// The class the calls tests publish and call: a method with a result, one that answers when the test lets
+// it, one whose body throws, a local one, an event, a writable number and a writable ranged quantity.
+class Caller
+{
+  var fixed   : u32;
+  var count   : u32 [writable];
+  var heading : Heading [writable];
+  fn ping(n: u32) -> u32;
+  fn hold(n: u32) -> u32;
+  fn fail();
+  fn hidden() [local];
+  event pinged(n: u32);
+}

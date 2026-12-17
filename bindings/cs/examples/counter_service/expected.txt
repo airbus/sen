@@ -1,0 +1,3 @@
+service: the kernel started
+service: the host is stopping, so the kernel is asked to stop
+service: the kernel stopped with 0

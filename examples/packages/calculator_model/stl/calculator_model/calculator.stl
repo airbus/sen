@@ -1,0 +1,20 @@
+package calculator_model;
+
+// A calculator: calls that answer, a call that fails, an event, and a call answered later.
+class Calculator
+{
+  // The last result.
+  var current : f64;
+
+  // Returns a + b and makes it the current result.
+  fn add(a: f64, b: f64) -> f64;
+
+  // Returns a / b and makes it the current result. For b zero it raises divisionByZero and the call fails.
+  fn divide(a: f64, b: f64) -> f64;
+
+  // Emitted when a division by zero is asked for.
+  event divisionByZero();
+
+  // Returns the n-th Fibonacci number, answered when the work is done.
+  fn fibonacci(n: u32) -> u64;
+}

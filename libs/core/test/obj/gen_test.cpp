@@ -38,7 +38,7 @@ sen::impl::RemoteObjectInfo createTestProxyInfo()
                                       "TestProxy",
                                       sen::ObjectId {88U},
                                       nullptr,
-                                      [](auto&&...) -> sen::Result<sen::impl::CallId, std::string>
+                                      [](auto&&...) -> sen::Result<sen::impl::CallId, sen::impl::SendCallError>
                                       { return sen::Ok(sen::impl::CallId {1U}); },
                                       "localTestProxy",
                                       nullptr,

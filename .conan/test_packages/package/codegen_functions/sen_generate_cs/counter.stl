@@ -1,0 +1,7 @@
+package cs_consumer;
+
+// A counter that the test's C# program owns and reads back.
+class Counter
+{
+  var value : i32;
+}

@@ -1,0 +1,46 @@
+# Makes the recording the replay example reads: the aircraft of Sen's aircraft example, flying north at 250 m/s, and
+# Sen's recorder, which records its bus into airspace_recording. Run it with `sen run record.yaml`, and stop it with
+# Ctrl+C after a few seconds.
+kernel:
+  appName: replay_record
+
+load:
+  - name: recorder
+    group: 2
+    recordings:
+      - name: airspace_recording
+        folder: .
+        indexKeyframes: true
+        indexObjects: true
+        keyframePeriod: 1 s
+        autoStart: true
+        selections:
+          - SELECT * FROM examples.airspace
+
+build:
+  - name: aircraft
+    freqHz: 30
+    group: 3
+    imports: [aircrafts]
+    objects:
+      - class: aircrafts.DummyAircraftImpl
+        name: myAircraft
+        bus: examples.airspace
+        speed:
+          north: 250
+          east: 0
+          down: 0
+        entityType: &theType
+          entityKind: 1
+          domain: 2
+          countryCode: 198
+          category: 1
+          subcategory: 3
+          specific: 0
+          extra: 0
+        alternateEntityType: *theType
+        entityIdentifier:
+          entityNumber: 1
+          federateIdentifier:
+            siteID: 1
+            applicationID: 1

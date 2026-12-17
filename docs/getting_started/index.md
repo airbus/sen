@@ -21,6 +21,8 @@ After that, the [examples](../examples/index.md) are a graded set of working pac
 [how-to guides](../howto_guides/index.md) answer specific questions, and the
 [manual](../users_guide/index.md) explains how Sen works underneath.
 
+To use Sen from a language other than C++, such as C#, start at [Bindings](../bindings/index.md).
+
 ---
 
 [Running the tests](testing.md) is a different kind of page. It covers building and testing **Sen

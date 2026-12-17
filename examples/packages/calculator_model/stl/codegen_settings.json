@@ -1,0 +1,1 @@
+{ "classes": { "calculator_model.Calculator": { "deferredMethods": ["fibonacci"] } } }

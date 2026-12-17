@@ -1,0 +1,3 @@
+printer: found fast, step 5
+printer: found slow, step 1
+printer: printed 5 values of each counter

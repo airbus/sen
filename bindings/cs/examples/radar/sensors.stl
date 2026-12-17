@@ -1,0 +1,54 @@
+package sensors;
+
+// A distance, in metres.
+quantity<f64, m> Distance;
+
+// An angle, in degrees.
+quantity<f64, deg> Angle;
+
+// A place on the earth.
+struct Position
+{
+  latitude  : Angle,    // north of the equator
+  longitude : Angle,    // east of Greenwich
+  altitude  : Distance  // above the ellipsoid
+}
+
+// What the radar knows of one aircraft it sees.
+struct Track
+{
+  name     : string,    // the aircraft's name
+  range    : Distance,  // from the radar
+  bearing  : Angle,     // clockwise from north
+  altitude : Distance   // above the ellipsoid
+}
+
+sequence<Track> Tracks;
+
+// A radar on the ground that tracks every aircraft within its range.
+class Radar
+{
+  // Where the radar stands.
+  var site : Position [static];
+
+  // How far the radar sees.
+  var range : Distance [static];
+
+  // The bus the radar looks for aircraft on.
+  var airspace : string [static];
+
+  // The aircraft within range, nearest first.
+  var tracks : Tracks [confirmed];
+
+  // Emitted when an aircraft comes within range.
+  //
+  // @param name the aircraft's name.
+  // @param range how far it is.
+  // @param bearing where it is, clockwise from north.
+  event contactGained(name: string, range: Distance, bearing: Angle);
+
+  // Emitted when an aircraft leaves the range, or leaves the bus.
+  //
+  // @param name the aircraft's name.
+  event contactLost(name: string);
+}

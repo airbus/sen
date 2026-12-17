@@ -49,6 +49,7 @@ protected:
   void senImplWriteAllPropertiesToStream(OutputStream& out) const override;
   void senImplWriteStaticPropertiesToStream(OutputStream& out) const override;
   void senImplWriteDynamicPropertiesToStream(OutputStream& out) const override;
+  void senImplWriteChangedPropertiesToStream(OutputStream& out) const override;
   void invokeAllPropertyCallbacks() override;
 
 private:

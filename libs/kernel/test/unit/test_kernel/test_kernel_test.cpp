@@ -27,6 +27,7 @@
 #include <gtest/gtest.h>
 
 // std
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -35,12 +36,14 @@
 #include <exception>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -625,6 +628,38 @@ TEST(TestKernel, SafeTeardownWithPendingWork)
   sen::kernel::impl::MessageDispatcher::WorkItem work([buf = std::move(buffer)]() mutable {}, true);
   dispatcher->enqueueMessage(std::move(work));
   dispatcher.reset();
+}
+
+/// @test
+/// Work enqueued by one thread runs in the order it was enqueued. A message that ran before the one announcing its
+/// sender would be lost.
+TEST(TestKernel, DispatchedWorkRunsInTheOrderItWasEnqueued)
+{
+  constexpr std::size_t count = 10000;
+  std::mutex mutex;
+  std::vector<std::size_t> order;
+  std::promise<void> finished;
+
+  sen::kernel::impl::MessageDispatcher dispatcher(sen::kernel::getDefaultTracerFactory());
+  dispatcher.start();
+  for (std::size_t i = 0; i < count; ++i)
+  {
+    dispatcher.enqueueMessage(sen::kernel::impl::MessageDispatcher::Work(
+      [&, i]()
+      {
+        const std::lock_guard lock(mutex);
+        order.push_back(i);
+        if (order.size() == count)
+        {
+          finished.set_value();
+        }
+      },
+      /*ensureNotDropped=*/true));
+  }
+  finished.get_future().wait();
+  dispatcher.stop();
+
+  EXPECT_TRUE(std::is_sorted(order.begin(), order.end()));
 }
 
 /// @test

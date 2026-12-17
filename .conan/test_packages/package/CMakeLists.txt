@@ -40,6 +40,12 @@ add_subdirectory(package_functions/sen_add_build_info build_info)
 
 # codegen tests
 add_subdirectory(codegen_functions/sen_generate_cpp gen_cpp)
+# Sen builds its C library by default except on Windows, where a package has it only when asked for.
+if(NOT WIN32 OR TARGET sen::sen_c)
+  add_subdirectory(codegen_functions/sen_generate_cs gen_cs)
+  add_subdirectory(package_functions/add_sen_cs_package cs_package)
+  add_subdirectory(package_functions/add_sen_cs_package_target cs_package_target)
+endif()
 add_subdirectory(codegen_functions/sen_generate_python gen_python)
 add_subdirectory(codegen_functions/sen_generate_uml gen_uml)
 add_subdirectory(codegen_functions/sen_generate_yaml gen_yaml)

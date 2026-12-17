@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Which face of the runtime the tests run over, both on this test host: net8.0 or netstandard2.0. -->
+    <SenFramework Condition="'$(SenFramework)' == ''">net8.0</SenFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sen/Sen.csproj" SetTargetFramework="TargetFramework=$(SenFramework)" />
+    <ProjectReference Include="../Sen.Util/Sen.Util.csproj" SetTargetFramework="TargetFramework=$(SenFramework)" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SenFramework" Value="$(SenFramework)" />
+  </ItemGroup>
+  <!-- The generated assemblies exist only in a configured build tree, which passes the file that names them. -->
+  <Import Project="$(SenModelReferences)" Condition="'$(SenModelReferences)' != ''" />
+</Project>

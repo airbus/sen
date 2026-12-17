@@ -1,0 +1,20 @@
+package hosting;
+
+// In a directory of its own, so the package's glue spans two. A static value with a range, which the constructor's
+// own read refuses, and a bounded sequence, whose bound the read enforces.
+quantity<f64, m> Depth [min: 0.0, max: 50.0];
+sequence<f64, 4> Marks;
+
+class Buoy
+{
+  var depth : Depth [static];
+  var marks : Marks;
+}
+
+// A method and an event taking the ranged value, so a call or a raise outside the range meets its type's refusal.
+class Gauge
+{
+  var reading : f64;
+  fn sound(to: Depth) -> f64;
+  event sounded(at: Depth);
+}

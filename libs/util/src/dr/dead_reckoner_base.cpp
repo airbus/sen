@@ -8,54 +8,14 @@
 #include "sen/util/dr/detail/dead_reckoner_base.h"
 
 // sen
-#include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/timestamp.h"
 #include "sen/util/dr/algorithms.h"
-#include "sen/util/dr/detail/dead_reckoner_impl.h"
 
 // std
-#include <algorithm>
 #include <utility>
 
 namespace sen::util
 {
-
-namespace
-{
-
-[[nodiscard]] bool isBodyReferenced(SpatialAlgorithm algorithm) noexcept
-{
-  return std::find(bodyAlgorithms.begin(), bodyAlgorithms.end(), algorithm) != bodyAlgorithms.end();
-}
-
-[[nodiscard]] Situation applyAlgorithm(SpatialAlgorithm algorithm, const Situation& value, sen::TimeStamp time)
-{
-  switch (algorithm)
-  {
-    case SpatialAlgorithm::drRVW:
-      return drRvw(value, time);
-    case SpatialAlgorithm::drFVW:
-      return drFvw(value, time);
-    case SpatialAlgorithm::drFPW:
-      return drFpw(value, time);
-    case SpatialAlgorithm::drRPW:
-      return drRpw(value, time);
-    case SpatialAlgorithm::drRVB:
-      return drRvb(value, time);
-    case SpatialAlgorithm::drFVB:
-      return drFvb(value, time);
-    case SpatialAlgorithm::drFPB:
-      return drFpb(value, time);
-    case SpatialAlgorithm::drRPB:
-      return drRpb(value, time);
-    case SpatialAlgorithm::drStatic:
-      return {value.isFrozen, time, value.worldLocation, value.orientation};
-    default:
-      SEN_UNREACHABLE();
-  }
-}
-
-}  // namespace
 
 DeadReckonerBase::DeadReckonerBase(DrConfig config): config_ {std::move(config)} {}
 
@@ -63,7 +23,7 @@ Situation DeadReckonerBase::situation(sen::TimeStamp timeStamp)
 {
   if (!isSituationCached(timeStamp))
   {
-    const auto update = applyAlgorithm(config_.algorithm, lastSituation_, timeStamp);
+    const auto update = extrapolate(config_.algorithm, lastSituation_, timeStamp);
     // Smoothing is only available for world centered algorithms, as in DeadReckoner.
     setCachedSituation(isBodyReferenced(config_.algorithm) ? update : smoothIfEnabled(update));
   }
@@ -75,7 +35,7 @@ GeodeticSituation DeadReckonerBase::geodeticSituation(sen::TimeStamp timeStamp)
 {
   if (!isGeodeticSituationCached(timeStamp))
   {
-    setCachedGeodeticSituation(impl::toGeodeticSituation(situation(timeStamp)));
+    setCachedGeodeticSituation(sen::util::toGeodeticSituation(config_.algorithm, situation(timeStamp)));
   }
 
   return cachedGeodeticSituation_;
@@ -89,7 +49,8 @@ void DeadReckonerBase::updateSituation(const Situation& value)
 
 void DeadReckonerBase::updateGeodeticSituation(const GeodeticSituation& value)
 {
-  lastSituation_ = impl::toSituation(value);
+  lastSituation_ =
+    sen::util::toSituation(value, isBodyReferenced(config_.algorithm) ? ReferenceSystem::body : ReferenceSystem::world);
   invalidateCache();
 }
 
@@ -111,17 +72,6 @@ const Situation& DeadReckonerBase::smoothIfEnabled(const Situation& update)
   return smoothSituation_;
 }
 
-void DeadReckonerBase::smooth(const Situation& update)
-{
-  // do not smooth when frozen and for long differences in time or distance
-  if (update.isFrozen || update.timeStamp - smoothSituation_.timeStamp > config_.maxDeltaTime ||
-      impl::computeDistance(smoothSituation_.worldLocation, update.worldLocation) > config_.maxDistance)
-  {
-    smoothSituation_ = update;
-    return;
-  }
-
-  impl::smoothImpl(smoothSituation_, update, config_);
-}
+void DeadReckonerBase::smooth(const Situation& update) { sen::util::smooth(smoothSituation_, update, config_); }
 
 }  // namespace sen::util

@@ -1,0 +1,71 @@
+
+    /// <summary>{{ csDocLead }}A presence byte, then the value when present.</summary>
+    public readonly struct {{ name }} : global::System.IEquatable<{{ name }}>
+    {
+        private readonly {{ csElement.csType }} value_;
+
+        /// <summary>Whether the value is present; false in a default value.</summary>
+        public readonly bool {{ csOwn.HasValue }};
+
+        /// <summary>A value that is present.</summary>
+        /// <param name="value">The value.</param>
+        public {{ name }}({{ csElement.csType }} value)
+        {
+            value_ = value;
+            {{ csOwn.HasValue }} = true;
+        }
+
+        /// <summary>The value, when present.</summary>
+        /// <exception cref="global::System.InvalidOperationException">The value is not present.</exception>
+        public {{ csElement.csType }} {{ csOwn.Value }}
+        {
+            get
+            {
+                if (!{{ csOwn.HasValue }})
+                {
+                    throw new global::System.InvalidOperationException("{{ senQual }} holds no value");
+                }
+                return value_;
+            }
+        }
+
+        /// <summary>Decodes one value: the presence byte, then the value when present.</summary>
+        /// <param name="wire">The cursor the value is read from.</param>
+        /// <returns>The value.</returns>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public static {{ name }} {{ csOwn.ReadFrom }}(ref global::Sen.Impl.WireCursor wire)
+        {
+            return wire.ReadBool() ? new {{ name }}({{ csElement.read }}) : default({{ name }});
+        }
+
+        /// <summary>Encodes the value: the presence byte, then the value when present.</summary>
+        /// <param name="wire">The writer the value is written to.</param>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public void {{ csOwn.WriteTo }}(ref global::Sen.Impl.WireWriter wire)
+        {
+            wire.WriteBool({{ csOwn.HasValue }});
+            if ({{ csOwn.HasValue }})
+            {
+                {{ csElement.writeHeld }};
+            }
+        }
+
+        /// <summary>Whether both are absent, or both present with equal values.</summary>
+        /// <param name="other">The value to compare with.</param>
+        /// <returns>True when both are absent, or both hold equal values.</returns>
+        public bool Equals({{ name }} other)
+        {
+            if ({{ csOwn.HasValue }} != other.{{ csOwn.HasValue }})
+            {
+                return false;
+            }
+            return !{{ csOwn.HasValue }} || global::System.Collections.Generic.EqualityComparer<{{ csElement.csType }}>.Default.Equals(value_, other.value_);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            return {{ csOwn.HasValue }} ? global::System.Collections.Generic.EqualityComparer<{{ csElement.csType }}>.Default.GetHashCode(value_) : 0;
+        }
+{{ csEqualityOperators }}
+    }

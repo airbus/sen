@@ -1,0 +1,19 @@
+# The C# side of Tutorial 7: a kernel that loads ether, so it finds the classroom another process publishes, and the
+# other process finds the one this file builds, from the C# class the program exports.
+kernel:
+  appName: classrooms_csharp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: school
+    freqHz: 10
+    group: 3
+    imports: []
+    objects:
+      - class: school_model.ClassroomImpl
+        name: csharpRoom
+        bus: examples.school
+        studentsBus: examples.school

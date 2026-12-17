@@ -1,0 +1,807 @@
+
+## if length(csDoc) > 0
+    /// <summary>{{ csDoc }}</summary>
+## else
+    /// <summary>One {{ senQual }} of a subscription.</summary>
+## endif
+    /// <remarks>
+    /// As C++'s {{ name }}Interface: the object's name, its properties as the last cycle read them, its methods and
+    /// its events. Kept in a field it stays the same object; once the object has left, {{ csOwn.IsAlive }} is false, a
+    /// read throws a SenException, Detached, and a call fails with ObjectGone.
+    /// </remarks>
+    public readonly partial struct {{ name }} : global::Sen.IObject, global::System.IEquatable<{{ name }}>
+    {
+        private readonly global::Sen.Impl.ObjectCore core_;
+
+        internal {{ name }}(in global::Sen.Impl.ObjectCore core)
+        {
+            core_ = core;
+        }
+
+        /// <summary>The class's qualified name and id in Sen.</summary>
+        public static class {{ csOwn.Meta }}
+        {
+            /// <summary>The class's qualified name, as Sen writes it.</summary>
+            public const string QualifiedName = "{{ senQual }}";
+
+            /// <summary>The class's id, as Sen computes it from its qualified name.</summary>
+            public const uint ClassId = {{ csClassId }}U;
+
+            /// <summary>The package whose glue the class's subscriptions and owners link on first use, if it has one.</summary>
+## if length(csPackage) > 0
+            internal static readonly global::Sen.Impl.ModelPackage Package = new {{ csPackage }}();
+## else
+            internal static readonly global::Sen.Impl.ModelPackage Package = null;
+## endif
+
+            /// <summary>The properties' ids, parents' first: the order of {{ csOwn.Select }}'s bits.</summary>
+            internal static readonly uint[] PropertyIds = new uint[] { {% for prop in csProps %}{{ prop.id }}U{% if not loop.is_last %}, {% endif %}{% endfor %} };
+        }
+## if csBuildable
+
+        /// <summary>
+        /// The static properties a YAML objects entry gives a {{ senQual }}, parents' first: what an export's factory
+        /// passes to the constructor of {{ csOwn.Base }}.
+        /// </summary>
+        public readonly struct {{ csOwn.Statics }}
+        {
+            /// <summary>Decodes the values, in the order of the class's constructor.</summary>
+            /// <param name="wire">The cursor the values are read from.</param>
+            [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+            public {{ csOwn.Statics }}(ref global::Sen.Impl.WireCursor wire)
+            {
+## for arg in csStatics
+                {{ arg.member }} = {{ arg.read }};
+## endfor
+            }
+## for arg in csStatics
+
+            /// <summary>{{ arg.csDoc }}</summary>
+            public {{ arg.type }} {{ arg.member }} { get; }
+## endfor
+        }
+## endif
+
+        /// <summary>
+        /// Which properties a subscription's rows carry: one value for each property, combined with | and &amp;, and
+        /// inverted with ~. A property left out keeps its default in the rows. All is the default.
+        /// </summary>
+        public readonly struct {{ csOwn.Select }} : global::System.IEquatable<{{ csOwn.Select }}>
+        {
+## for word in csSelectWords
+            private readonly ulong {{ word.field }};
+## endfor
+
+            private {{ csOwn.Select }}({% for word in csSelectWords %}ulong {{ word.arg }}{% if not loop.is_last %}, {% endif %}{% endfor %})
+            {
+## for word in csSelectWords
+                {{ word.field }} = {{ word.arg }};
+## endfor
+            }
+
+            /// <summary>No property.</summary>
+            public static {{ csOwn.Select }} None
+            {
+                get { return default({{ csOwn.Select }}); }
+            }
+
+            /// <summary>Every property.</summary>
+            public static {{ csOwn.Select }} All
+            {
+                get { return new {{ csOwn.Select }}({{ csSelectAll }}); }
+            }
+## for prop in csProps
+
+## if length(prop.csDoc) > 0
+            /// <summary>{{ prop.csDoc }}</summary>
+            /// <remarks>Selects {{ prop.senName }}.</remarks>
+## else
+            /// <summary>Selects {{ prop.senName }}.</summary>
+## endif
+            public static {{ csOwn.Select }} {{ prop.csSelect }}
+            {
+                get { return new {{ csOwn.Select }}({{ prop.csSelectBit }}); }
+            }
+## endfor
+
+            /// <summary>The properties either selection holds.</summary>
+            /// <param name="left">A selection.</param>
+            /// <param name="right">Another selection.</param>
+            /// <returns>The properties of both.</returns>
+            public static {{ csOwn.Select }} operator |({{ csOwn.Select }} left, {{ csOwn.Select }} right)
+            {
+                return new {{ csOwn.Select }}({% for word in csSelectWords %}left.{{ word.field }} | right.{{ word.field }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+            }
+
+            /// <summary>The properties both selections hold.</summary>
+            /// <param name="left">A selection.</param>
+            /// <param name="right">Another selection.</param>
+            /// <returns>The properties the two share.</returns>
+            public static {{ csOwn.Select }} operator &({{ csOwn.Select }} left, {{ csOwn.Select }} right)
+            {
+                return new {{ csOwn.Select }}({% for word in csSelectWords %}left.{{ word.field }} & right.{{ word.field }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+            }
+
+            /// <summary>The properties a selection leaves out.</summary>
+            /// <param name="value">A selection.</param>
+            /// <returns>Every property the selection does not hold.</returns>
+            public static {{ csOwn.Select }} operator ~({{ csOwn.Select }} value)
+            {
+                return new {{ csOwn.Select }}({% for word in csSelectWords %}~value.{{ word.field }} & {{ word.mask }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+            }
+
+            /// <summary>Whether the two hold the same properties.</summary>
+            /// <param name="other">The selection to compare with.</param>
+            /// <returns>True when both hold the same properties.</returns>
+            public bool Equals({{ csOwn.Select }} other)
+            {
+                return {% for word in csSelectWords %}{{ word.field }} == other.{{ word.field }}{% if not loop.is_last %} && {% endif %}{% endfor %};
+            }
+
+            /// <inheritdoc/>
+            public override int GetHashCode()
+            {
+                int hash = 17;
+## for word in csSelectWords
+                hash = unchecked((hash * 31) + {{ word.field }}.GetHashCode());
+## endfor
+                return hash;
+            }
+{{ csSelectEqualityOperators }}
+
+            internal bool Has(int bit)
+            {
+                switch (bit / 64)
+                {
+## for word in csSelectWords
+                    case {{ loop.index }}:
+                        return ({{ word.field }} & (1UL << (bit % 64))) != 0UL;
+## endfor
+                    default:
+                        return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// One {{ senQual }} as a subscription holds it: its producer's commit time, then every property, parents'
+        /// first. A property the selection left out keeps its default. A row is good for the cycle it was read in.
+        /// </summary>
+        public struct {{ csOwn.Row }}
+        {
+            /// <summary>The instant of the commit these values come from.</summary>
+            public global::Sen.TimeStamp CommitTime { get; internal set; }
+## for prop in csProps
+
+## if prop.isBool
+            internal byte {{ prop.csName }}_;
+
+## endif
+## if length(prop.csDoc) > 0
+            /// <summary>{{ prop.csDoc }}</summary>
+## endif
+## if prop.isBool
+            public readonly bool {{ prop.csName }}
+            {
+                get { return {{ prop.csName }}_ != 0; }
+            }
+## else
+            public {{ prop.csType }} {{ prop.csName }} { get; internal set; }
+## endif
+## endfor
+        }
+
+## for event in csOwnEvents
+        /// <summary>
+        /// The arguments of {{ event.senName }} as a handler receives them, in declaration order. A string is a view valid
+        /// inside the handler only, kept with ToString().
+        /// </summary>
+        public readonly struct {{ event.csArgs }}
+        {
+## if length(event.args) > 0
+            /// <summary>The arguments, in declaration order.</summary>
+## for arg in event.args
+            /// <param name="{{ arg.paramName }}">{{ arg.csDoc }}</param>
+## endfor
+            public {{ event.csArgs }}({% for arg in event.args %}{{ arg.rowType }} {{ arg.name }}{% if not loop.is_last %}, {% endif %}{% endfor %})
+            {
+## for arg in event.args
+                this.{{ arg.field }} = {{ arg.name }};
+## endfor
+            }
+## endif
+## for arg in event.args
+
+            /// <summary>{{ arg.csDoc }}</summary>
+            public readonly {{ arg.rowType }} {{ arg.field }};
+## endfor
+        }
+
+        /// <summary>What {{ event.csOn }} calls at each delivery, on the component's thread.</summary>
+        /// <param name="args">The event's arguments.</param>
+        /// <param name="info">What comes with the delivery: the owner's last commit time before the raise.</param>
+        public delegate void {{ event.csHandler }}(in {{ event.csArgs }} args, in global::Sen.EventInfo info);
+
+## endfor
+        /// <summary>The object's id, as C++'s getId().</summary>
+        public global::Sen.ObjectId {{ csOwn.Id }}
+        {
+            get { return core_.Id; }
+        }
+
+        /// <summary>The object's name, as C++'s getName().</summary>
+        public string {{ csOwn.Name }}
+        {
+            get { return core_.Name; }
+        }
+
+        /// <summary>Whether the object is still in its subscription, where a call can reach it.</summary>
+        public bool {{ csOwn.IsAlive }}
+        {
+            get { return core_.IsAlive; }
+        }
+
+        /// <summary>The instant of the commit these values come from, as C++'s getLastCommitTime().</summary>
+        /// <exception cref="global::Sen.SenException">Detached when the object has left its subscription.</exception>
+        public global::Sen.TimeStamp {{ csOwn.LastCommitTime }}
+        {
+            get { return global::Sen.Subscription<{{ csOwn.Row }}, {{ name }}>.RowOf(in core_).CommitTime; }
+        }
+## if csOwn.Id != "Id"
+
+        global::Sen.ObjectId global::Sen.IObject.Id
+        {
+            get { return {{ csOwn.Id }}; }
+        }
+## endif
+## if csOwn.Name != "Name"
+
+        string global::Sen.IObject.Name
+        {
+            get { return {{ csOwn.Name }}; }
+        }
+## endif
+## if csOwn.IsAlive != "IsAlive"
+
+        bool global::Sen.IObject.IsAlive
+        {
+            get { return {{ csOwn.IsAlive }}; }
+        }
+## endif
+## for prop in csProps
+
+## if length(prop.csDoc) > 0
+        /// <summary>{{ prop.csDoc }}</summary>
+        /// <remarks>As C++'s get{{ prop.csGetter }}(): the value the last cycle read.</remarks>
+## else
+        /// <summary>As C++'s get{{ prop.csGetter }}(): the value the last cycle read.</summary>
+## endif
+        /// <exception cref="global::Sen.SenException">Detached when the object has left its subscription.</exception>
+        public {% if prop.isBool %}bool{% else %}{{ prop.csType }}{% endif %} {{ prop.csObject }}
+        {
+            get { return global::Sen.Subscription<{{ csOwn.Row }}, {{ name }}>.RowOf(in core_).{{ prop.csName }}; }
+        }
+## endfor
+
+        /// <summary>Whether both are the same object of the same subscription.</summary>
+        /// <param name="other">The object to compare with.</param>
+        /// <returns>True for the same object of the same subscription.</returns>
+        public bool Equals({{ name }} other)
+        {
+            return core_.Equals(other.core_);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            return core_.GetHashCode();
+        }
+{{ csEqualityOperators }}
+## for prop in csWritable
+
+## if length(prop.csDoc) > 0
+        /// <summary>{{ prop.csDoc }}</summary>
+## else
+        /// <summary>Asks the owner to set {{ prop.senName }}.</summary>
+## endif
+        /// <remarks>
+        /// As C++'s setNext{{ prop.csRequest }}. Accepted means the owner staged the value, readable after its next
+        /// commit; a refusal carries Sen's text.
+        /// </remarks>
+        /// <param name="value">The value asked for.</param>
+        /// <param name="deadline">The bound on the request; the default leaves it to Sen, which sets none.</param>
+        /// <returns>A task that ends with the owner's answer, or faults with a CallFailedException.</returns>
+        /// <exception cref="global::Sen.SenException">The request cannot be started.</exception>
+        /// <exception cref="global::System.InvalidOperationException">
+        /// The value has no encoding, as a variant with no alternatives; nothing is sent.
+        /// </exception>
+        public global::System.Threading.Tasks.Task<global::Sen.RequestOutcome> {{ prop.csMember }}({{ prop.csArgType }} value, global::Sen.Deadline deadline = default)
+        {
+            global::Sen.Impl.WireWriter wire = new global::Sen.Impl.WireWriter({{ prop.csCapacity }});
+            {{ prop.csWrite }};
+            return core_.Request({{ prop.id }}U, wire.ToArray(), deadline);
+        }
+## endfor
+## for method in csCalls
+
+## if length(method.csDoc) > 0
+        /// <summary>{{ method.csDoc }}</summary>
+## else
+        /// <summary>Calls {{ method.senName }} on its owner.</summary>
+## endif
+        /// <remarks>
+        /// As C++'s {{ method.senName }} with a MethodCallback. The answer arrives on the component's thread, so a
+        /// blocking wait for the task from that thread never returns.
+        /// </remarks>
+## for arg in method.args
+        /// <param name="{{ arg.paramName }}">{{ arg.csDoc }}</param>
+## endfor
+        /// <param name="deadline">The bound on the call; the default leaves it to Sen, which sets none.</param>
+        /// <returns>A task that ends {% if method.returns %}with the answer{% else %}when the call is done{% endif %}, or faults with a CallFailedException.</returns>
+        /// <exception cref="global::Sen.SenException">The call cannot be started.</exception>
+        public global::System.Threading.Tasks.Task{% if method.returns %}<{{ method.returnType }}>{% endif %} {{ method.csCall }}({% for arg in method.args %}{{ arg.type }} {{ arg.name }}, {% endfor %}global::Sen.Deadline deadline = default)
+        {
+            global::Sen.Impl.WireWriter wire = new global::Sen.Impl.WireWriter({{ method.capacity }});
+## for arg in method.args
+            {{ arg.write }};
+## endfor
+## if method.returns
+            return core_.Call({{ method.id }}U, wire.ToArray(), deadline, {{ method.csDecode }});
+## else
+            return core_.Call({{ method.id }}U, wire.ToArray(), deadline);
+## endif
+        }
+## if method.returns
+
+        private static {{ method.returnType }} {{ method.csDecode }}(byte[] answer)
+        {
+            global::Sen.Impl.WireCursor wire = new global::Sen.Impl.WireCursor(answer, 0, answer.Length);
+            return {{ method.read }};
+        }
+## endif
+## endfor
+## for event in csEvents
+
+## if length(event.csDoc) > 0
+        /// <summary>{{ event.csDoc }}</summary>
+## else
+        /// <summary>Registers for {{ event.senName }}.</summary>
+## endif
+        /// <remarks>
+        /// As C++'s on{{ event.csName }} with an EventCallback: the handler runs on the component's thread at each
+        /// delivery. Keep the registration in a field and dispose it in OnRunEnded. An exception from the handler, or
+        /// from decoding its arguments, fails the component at its next hook, as a hook's throw does.
+        /// </remarks>
+        /// <param name="handler">What runs at each delivery, with in parameters that pass the arguments without a copy.</param>
+        /// <returns>The registration, which ends when disposed.</returns>
+        /// <exception cref="global::System.ArgumentNullException">handler is null.</exception>
+        public global::System.IDisposable {{ event.csOn }}({{ event.handlerType }} handler)
+        {
+            if (handler == null)
+            {
+                throw new global::System.ArgumentNullException(nameof(handler));
+            }
+            return core_.OnEvent({{ event.id }}U, (payload, info) =>
+            {
+## if length(event.reads) > 0
+                global::Sen.Impl.WireCursor wire = new global::Sen.Impl.WireCursor(payload, 0, payload.Length);
+## endif
+                {{ event.argsType }} args = new {{ event.argsType }}({% for read in event.reads %}{{ read }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+                handler(in args, in info);
+            });
+        }
+
+## if length(event.csDoc) > 0
+        /// <summary>{{ event.csDoc }}</summary>
+## else
+        /// <summary>Registers for {{ event.senName }}.</summary>
+## endif
+        /// <remarks>As the overload that takes a {{ event.handlerName }}, with a handler of the arguments alone.</remarks>
+        /// <param name="handler">What runs at each delivery: a lambda without in parameters converts to it.</param>
+        /// <returns>The registration, which ends when disposed.</returns>
+        /// <exception cref="global::System.ArgumentNullException">handler is null.</exception>
+        public global::System.IDisposable {{ event.csOn }}(global::System.Action<{{ event.argsType }}> handler)
+        {
+            if (handler == null)
+            {
+                throw new global::System.ArgumentNullException(nameof(handler));
+            }
+            return {{ event.csOn }}((in {{ event.argsType }} args, in global::Sen.EventInfo info) => handler(args));
+        }
+
+## if length(event.csDoc) > 0
+        /// <summary>{{ event.csDoc }}</summary>
+## else
+        /// <summary>Registers for {{ event.senName }}.</summary>
+## endif
+        /// <remarks>
+        /// As the overload that takes a {{ event.handlerName }}, with a handler of the arguments and the EventInfo.
+        /// </remarks>
+        /// <param name="handler">What runs at each delivery: a lambda without in parameters converts to it.</param>
+        /// <returns>The registration, which ends when disposed.</returns>
+        /// <exception cref="global::System.ArgumentNullException">handler is null.</exception>
+        public global::System.IDisposable {{ event.csOn }}(global::System.Action<{{ event.argsType }}, global::Sen.EventInfo> handler)
+        {
+            if (handler == null)
+            {
+                throw new global::System.ArgumentNullException(nameof(handler));
+            }
+            return {{ event.csOn }}((in {{ event.argsType }} args, in global::Sen.EventInfo info) => handler(args, info));
+        }
+## endfor
+## for watch in csWatches
+
+        /// <summary>Watches {{ watch.senName }}, as C++'s on{{ watch.csName }}Changed does.</summary>
+        /// <remarks>
+        /// The handler gets the value the owner's getter reads at the delivery. An exception from the handler, or from
+        /// decoding the value, fails the component at its next hook, as a hook's throw does.
+        /// </remarks>
+        /// <param name="handler">What runs at each change, with the value and what comes with the delivery.</param>
+        /// <returns>The registration, which ends when disposed.</returns>
+        /// <exception cref="global::System.ArgumentNullException">handler is null.</exception>
+        public global::System.IDisposable {{ watch.csOn }}(global::Sen.ChangedHandler<{{ watch.type }}> handler)
+        {
+            if (handler == null)
+            {
+                throw new global::System.ArgumentNullException(nameof(handler));
+            }
+            return core_.OnChanged({{ watch.id }}U, (block, info) =>
+            {
+                // The block is the property's id, the value's size, then the value.
+                global::Sen.Impl.WireCursor wire = new global::Sen.Impl.WireCursor(block, 8, block.Length - 8);
+                {{ watch.type }} value = {{ watch.read }};
+                handler(value, info);
+            });
+        }
+## endfor
+
+        /// <summary>The {{ senQual }} objects a query selects: Objects, and their values as packed Rows.</summary>
+        public sealed class {{ csOwn.Subscription }} : global::Sen.Subscription<{{ csOwn.Row }}, {{ name }}>
+        {
+            internal {{ csOwn.Subscription }}(global::Sen.Impl.SubscriptionHandle handle)
+                : base(handle)
+            {
+            }
+
+            protected override void ReadCell(ref {{ csOwn.Row }} row, uint propertyId, in global::Sen.Impl.Cell cell)
+            {
+                switch (propertyId)
+                {
+## for prop in csProps
+                    case {{ prop.id }}U:
+                    {
+                        global::Sen.Impl.WireCursor wire = cell.{% if prop.keeps %}Keep{% else %}Cursor{% endif %}();
+## if prop.isBool
+                        row.{{ prop.csName }}_ = wire.ReadUInt8();
+## else
+                        row.{{ prop.csName }} = {{ prop.read }};
+## endif
+                        break;
+                    }
+## endfor
+                    default:
+                        throw new global::System.InvalidOperationException("{{ senQual }} has no property with id " + propertyId);
+                }
+            }
+
+            protected override void SetCommitTime(ref {{ csOwn.Row }} row, global::Sen.TimeStamp at)
+            {
+                row.CommitTime = at;
+            }
+
+            protected override {{ name }} MakeObject(in global::Sen.Impl.ObjectCore core)
+            {
+                return new {{ name }}(in core);
+            }
+## if csAnyKeeps
+
+            protected override bool KeepsBytes(uint propertyId)
+            {
+                switch (propertyId)
+                {
+## for prop in csProps
+## if prop.keeps
+                    case {{ prop.id }}U:
+## endif
+## endfor
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+## endif
+        }
+
+        /// <summary>
+        /// Opens a subscription to the {{ senQual }} objects the query selects, on the bus its FROM names, with every
+        /// property. Called on the component's thread.
+        /// </summary>
+        /// <param name="context">The run context of the component that reads the objects.</param>
+        /// <param name="query">The query, such as SELECT {{ senQual }} FROM a bus.</param>
+        /// <returns>The subscription, which the component disposes when it stops reading the objects.</returns>
+        /// <exception cref="global::System.ArgumentNullException">context or query is null.</exception>
+        public static {{ csOwn.Subscription }} {{ csOwn.Subscribe }}(global::Sen.RunContext context, string query)
+        {
+            return {{ csOwn.Subscribe }}(context, query, {{ csOwn.Select }}.All);
+        }
+
+        /// <summary>
+        /// Opens a subscription to the {{ senQual }} objects the query selects, on the bus its FROM names, with the
+        /// properties the selection names. Called on the component's thread.
+        /// </summary>
+        /// <param name="context">The run context of the component that reads the objects.</param>
+        /// <param name="query">The query, such as SELECT {{ senQual }} FROM a bus.</param>
+        /// <param name="select">The properties the rows carry; the others keep their defaults.</param>
+        /// <returns>The subscription, which the component disposes when it stops reading the objects.</returns>
+        /// <exception cref="global::System.ArgumentNullException">context or query is null.</exception>
+        /// <exception cref="global::System.ArgumentException">The selection holds no property, and the class has some.</exception>
+        public static {{ csOwn.Subscription }} {{ csOwn.Subscribe }}(global::Sen.RunContext context, string query, {{ csOwn.Select }} select)
+        {
+            return new {{ csOwn.Subscription }}(global::Sen.Impl.SubscriptionHandle.Open(context, query, {{ csOwn.Meta }}.QualifiedName, {{ csOwn.IdsOf }}(select), {{ csOwn.Meta }}.Package));
+        }
+
+## if length(csDoc) > 0
+        /// <summary>{{ csDoc }}</summary>
+## else
+        /// <summary>A {{ senQual }} this process publishes.</summary>
+## endif
+        /// <remarks>
+        /// As C++'s {{ name }}Base: built inside one of its component's hooks and published with Source.Add. A property
+        /// reads the next value, what was staged this cycle or else the current one, and stages on set.
+        /// </remarks>
+        public {% if csAbstractBase %}abstract {% endif %}partial class {{ csOwn.Base }} : {{ csParentBase }}
+        {
+## if length(csBodies) == 0
+            private static readonly Body[] Bodies = new Body[0];
+## else
+            private static readonly Body[] Bodies = new Body[] { {% for body in csBodies %}Body.{{ body }}{% if not loop.is_last %}, {% endif %}{% endfor %} };
+## endif
+## if csBuildable
+
+            /// <summary>Builds the object, which Source.Add publishes.</summary>
+            /// <param name="name">The object's name.</param>
+## for arg in csCtorArgs
+            /// <param name="{{ arg.paramName }}">{{ arg.csDoc }}</param>
+## endfor
+            /// <exception cref="global::Sen.SenException">
+            /// State when built before the run, Detached when built in OnRunEnded: an object is built inside one of its
+            /// component's hooks.
+            /// </exception>
+            {% if csAbstractBase %}protected{% else %}public{% endif %} {{ csOwn.Base }}(string name{% for arg in csCtorArgs %}, {{ arg.type }} {{ arg.name }}{% endfor %})
+                : this(Build({{ csOwn.Meta }}.Package, {{ csOwn.Meta }}.ClassId, name, EncodeConstructor({% for arg in csCtorArgs %}{{ arg.name }}{% if not loop.is_last %}, {% endif %}{% endfor %}), Bodies))
+            {
+            }
+## endif
+
+            /// <summary>For the Base of a class that extends this one, which builds the object.</summary>
+            /// <param name="construction">What the extending class built.</param>
+            [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+            protected {{ csOwn.Base }}(Construction construction)
+                : base(construction)
+            {
+            }
+## for prop in csOwnProps
+
+## if length(prop.csDoc) > 0
+            /// <summary>{{ prop.csDoc }}</summary>
+## else
+            /// <summary>The next value of {{ prop.senName }}.</summary>
+## endif
+## if prop.settable
+            /// <exception cref="global::Sen.SenException">
+            /// On set: Refused when Sen refuses the value, State when the set is not allowed.
+            /// </exception>
+## endif
+            public {{ prop.type }} {{ prop.csName }}
+            {
+                get
+                {
+                    byte[] bytes = Staged({{ prop.id }}U);
+                    global::Sen.Impl.WireCursor wire = new global::Sen.Impl.WireCursor(bytes, 0, bytes.Length);
+                    return {{ prop.read }};
+                }
+## if prop.settable
+                {% if prop.protectedSet %}protected {% endif %}set
+                {
+                    global::Sen.Impl.WireWriter wire = new global::Sen.Impl.WireWriter({{ prop.capacity }});
+                    {{ prop.write }};
+                    Stage({{ prop.id }}U, wire.ToArray());
+                }
+## endif
+            }
+## endfor
+## for prop in csChecked
+
+            /// <summary>The checked hook of {{ prop.senName }}, as C++'s: false refuses the value, the owner's own and a request's.</summary>
+            /// <param name="value">The value being set.</param>
+            /// <returns>Whether the value is accepted; true unless overridden.</returns>
+            protected virtual bool {{ prop.csName }}AcceptsSet({{ prop.type }} value)
+            {
+                return true;
+            }
+## endfor
+## if length(csChecked) > 0
+
+            /// <inheritdoc/>
+            [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+            protected override bool AcceptsSet(uint propertyId, ref global::Sen.Impl.WireCursor wire)
+            {
+                switch (propertyId)
+                {
+## for prop in csChecked
+                    case {{ prop.id }}U:
+                        return {{ prop.csName }}AcceptsSet({{ prop.read }});
+## endfor
+                    default:
+                        return base.AcceptsSet(propertyId, ref wire);
+                }
+            }
+## endif
+## for method in csMethods
+
+## if length(method.csDoc) > 0
+            /// <summary>{{ method.csDoc }}</summary>
+## else
+            /// <summary>The body of {{ method.senName }}, which Sen runs when a caller calls it.</summary>
+## endif
+## if method.deferred
+            /// <remarks>Deferred, as C++'s takes a std::promise: Sen's caller is answered when the task ends.</remarks>
+## endif
+## for arg in method.args
+            /// <param name="{{ arg.paramName }}">{{ arg.csDoc }}</param>
+## endfor
+## if method.deferred
+            /// <returns>A task that ends {% if method.returns %}with the answer{% else %}when the call is done{% endif %}.</returns>
+            protected abstract global::System.Threading.Tasks.Task{% if method.returns %}<{{ method.returnType }}>{% endif %} {{ method.csName }}Impl({% for arg in method.args %}{{ arg.type }} {{ arg.name }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+## else
+## if method.returns
+            /// <returns>The answer.</returns>
+## endif
+            protected abstract {% if method.returns %}{{ method.returnType }}{% else %}void{% endif %} {{ method.csName }}Impl({% for arg in method.args %}{{ arg.type }} {{ arg.name }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+## endif
+## if method.returns
+
+            private static void Write{{ method.csName }}Answer(ref global::Sen.Impl.WireWriter wire, {{ method.returnType }} value)
+            {
+                {{ method.write }};
+            }
+## endif
+## endfor
+## for method in csLocals
+
+## if length(method.csDoc) > 0
+            /// <summary>{{ method.csDoc }}</summary>
+## else
+            /// <summary>The local method {{ method.senName }}.</summary>
+## endif
+            /// <remarks>Local, as C++'s: the author writes it and only the owner's own code calls it.</remarks>
+## for arg in method.args
+            /// <param name="{{ arg.paramName }}">{{ arg.csDoc }}</param>
+## endfor
+## if method.returns
+            /// <returns>What the method returns.</returns>
+## endif
+            public abstract {% if method.returns %}{{ method.returnType }}{% else %}void{% endif %} {{ method.csName }}({% for arg in method.args %}{{ arg.type }} {{ arg.name }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+## endfor
+## for event in csOwnEvents
+
+## if length(event.csDoc) > 0
+            /// <summary>{{ event.csDoc }}</summary>
+## else
+            /// <summary>Raises {{ event.senName }}.</summary>
+## endif
+            /// <remarks>As C++'s {{ event.senName }}(..., Emit): dispatched at this object's commit, or as Emit.Now.</remarks>
+## for arg in event.args
+            /// <param name="{{ arg.paramName }}">{{ arg.csDoc }}</param>
+## endfor
+            /// <param name="mode">When the event is sent: at this object's commit unless given.</param>
+            /// <exception cref="global::Sen.SenException">
+            /// Refused when the event's type refuses a value, State when the object is not yet published.
+            /// </exception>
+            protected void {{ event.csRaise }}({% for arg in event.args %}{{ arg.argType }} {{ arg.name }}, {% endfor %}global::Sen.Emit mode = global::Sen.Emit.OnCommit)
+            {
+                global::Sen.Impl.WireWriter wire = new global::Sen.Impl.WireWriter({{ event.capacity }});
+## for arg in event.args
+                {{ arg.write }};
+## endfor
+                Raise({{ event.id }}U, wire.ToArray(), mode);
+            }
+## endfor
+## if csAnyImmediate
+
+            /// <inheritdoc/>
+            [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+            protected override bool InvokeBody(int slot, ref global::Sen.Impl.WireCursor wire, ref global::Sen.Impl.WireWriter result)
+            {
+                switch (slot)
+                {
+## for method in csMethods
+## if not method.deferred
+                    case {{ method.slot }}:
+                    {
+## for arg in method.args
+                        {{ arg.type }} {{ arg.local }} = {{ arg.read }};
+## endfor
+## if method.returns
+                        Write{{ method.csName }}Answer(ref result, {{ method.csName }}Impl({% for arg in method.args %}{{ arg.local }}{% if not loop.is_last %}, {% endif %}{% endfor %}));
+                        return true;
+## else
+                        {{ method.csName }}Impl({% for arg in method.args %}{{ arg.local }}{% if not loop.is_last %}, {% endif %}{% endfor %});
+                        return false;
+## endif
+                    }
+## endif
+## endfor
+                    default:
+                        return base.InvokeBody(slot, ref wire, ref result);
+                }
+            }
+## endif
+## if csAnyDeferred
+
+            /// <inheritdoc/>
+            [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+            protected override DeferredAnswer InvokeDeferred(int slot, ref global::Sen.Impl.WireCursor wire)
+            {
+                switch (slot)
+                {
+## for method in csMethods
+## if method.deferred
+                    case {{ method.slot }}:
+                    {
+## for arg in method.args
+                        {{ arg.type }} {{ arg.local }} = {{ arg.read }};
+## endfor
+## if method.returns
+                        return Answer({{ method.csName }}Impl({% for arg in method.args %}{{ arg.local }}{% if not loop.is_last %}, {% endif %}{% endfor %}), Write{{ method.csName }}Answer);
+## else
+                        return Answer({{ method.csName }}Impl({% for arg in method.args %}{{ arg.local }}{% if not loop.is_last %}, {% endif %}{% endfor %}));
+## endif
+                    }
+## endif
+## endfor
+                    default:
+                        return base.InvokeDeferred(slot, ref wire);
+                }
+            }
+## endif
+## if csBuildable
+
+            private static byte[] EncodeConstructor({% for arg in csCtorArgs %}{{ arg.type }} {{ arg.name }}{% if not loop.is_last %}, {% endif %}{% endfor %})
+            {
+                global::Sen.Impl.WireWriter wire = new global::Sen.Impl.WireWriter(64);
+## for arg in csCtorArgs
+                {{ arg.write }};
+## endfor
+                return wire.ToArray();
+            }
+## endif
+        }
+
+        private static uint[] {{ csOwn.IdsOf }}({{ csOwn.Select }} select)
+        {
+            uint[] all = {{ csOwn.Meta }}.PropertyIds;
+            int count = 0;
+            for (int bit = 0; bit < all.Length; bit++)
+            {
+                if (select.Has(bit))
+                {
+                    count++;
+                }
+            }
+            if (count == 0 && all.Length != 0)
+            {
+                throw new global::System.ArgumentException("a subscription selects at least one property", nameof(select));
+            }
+            uint[] ids = new uint[count];
+            int at = 0;
+            for (int bit = 0; bit < all.Length; bit++)
+            {
+                if (select.Has(bit))
+                {
+                    ids[at++] = all[bit];
+                }
+            }
+            return ids;
+        }
+    }
