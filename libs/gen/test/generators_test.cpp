@@ -8,6 +8,11 @@
 #include "every_kind_model.h"
 
 // sen
+#include "sen/core/base/checked_conversions.h"
+#include "sen/core/base/numbers.h"
+#include "sen/core/lang/stl_resolver.h"
+#include "sen/core/meta/native_types.h"
+#include "sen/core/meta/quantity_type.h"
 #include "sen/gen/cpp.h"
 #include "sen/gen/html.h"
 #include "sen/gen/json.h"
@@ -18,9 +23,12 @@
 
 // 3rd party
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
 // std
 #include <array>
+#include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -200,6 +208,133 @@ TEST(GeneratorsAndClasses, typeScriptRendersAnEventAsANotification)
   const auto output = renderedBy("typescript", model);
 
   EXPECT_NE(output.find("MovedNotification"), std::string::npos);
+}
+
+constexpr auto quantityBoundsStl = R"(package quantities.bounds;
+quantity<f32> Factor [min: 0.1, max: 10.0];
+quantity<f32, m> OnlyMinFloat [min: 0.1];
+quantity<f32, m> OnlyMaxFloat [max: 10.0];
+quantity<f64, m> PreciseMeters [min: 0.1, max: 10.0];
+quantity<u8> ByteRange [min: 0, max: 200];
+quantity<u16, m> Meters [min: 0, max: 1000];
+quantity<u32> CountRange [min: 0, max: 3000000000];
+quantity<u64> HugeUnsigned [min: 0, max: 5000000000];
+quantity<i16> ShortRange [min: 10, max: 100];
+quantity<i32> MediumRange [min: 10, max: 100000];
+quantity<i64> HugeSigned [min: 10, max: 5000000000];
+)";
+
+/// @test
+/// The cpp generator emits quantity bounds as literals matching the underlying numeric type in SEN_RANGED_QUANTITY and
+/// SEN_IMPL_GEN_QUANTITY_TRAITS.
+TEST(GeneratorsAndQuantities, cppEmitsTypedLiteralsForQuantityBounds)
+{
+  const ResolvedModel model {quantityBoundsStl};
+  const auto output = renderedBy("cpp", model);
+
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(Factor, f32, 0.1f, 10.0f)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_IMPL_GEN_QUANTITY_TRAITS(::quantities::bounds::Factor, 10.0f, 0.1f, false)"),
+            std::string::npos);
+
+  EXPECT_NE(output.find("SEN_NON_RANGED_QUANTITY(OnlyMinFloat, f32)"), std::string::npos);
+  EXPECT_NE(
+    output.find(
+      "SEN_IMPL_GEN_QUANTITY_TRAITS(::quantities::bounds::OnlyMinFloat, std::numeric_limits<ValueType>::max(), 0.1f, "
+      "false)"),
+    std::string::npos);
+
+  EXPECT_NE(output.find("SEN_NON_RANGED_QUANTITY(OnlyMaxFloat, f32)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_IMPL_GEN_QUANTITY_TRAITS(::quantities::bounds::OnlyMaxFloat, 10.0f, "
+                        "std::numeric_limits<ValueType>::lowest(), false)"),
+            std::string::npos);
+
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(PreciseMeters, f64, 0.1, 10.0)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_IMPL_GEN_QUANTITY_TRAITS(::quantities::bounds::PreciseMeters, 10.0, 0.1, false)"),
+            std::string::npos);
+
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(ByteRange, u8, 0U, 200U)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(Meters, u16, 0U, 1000U)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(CountRange, u32, 0U, 3000000000U)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(HugeUnsigned, u64, 0ULL, 5000000000ULL)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(ShortRange, i16, 10, 100)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(MediumRange, i32, 10, 100000)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(HugeSigned, i64, 10LL, 5000000000LL)"), std::string::npos);
+}
+
+/// @test
+/// The cpp generator handles negative bounds and numeric type extremes without emitting out of range integer or
+/// floating point literals.
+TEST(GeneratorsAndQuantities, cppEmitsNegativeAndExtremeQuantityBounds)
+{
+  using sen::std_util::checkedConversion;
+  using sen::std_util::ignoredLossyConversion;
+
+  sen::lang::TypeSet set;
+  set.fileName = "quantities.stl";
+  set.package = {"quantities", "extremes"};
+
+  set.types.emplace_back(sen::QuantityType::make(
+    {"NegFloat", "quantities.extremes.NegFloat", "", sen::Float32Type::get(), std::nullopt, -15.25, -0.5}));
+  set.types.emplace_back(sen::QuantityType::make({"FullFloat32",
+                                                  "quantities.extremes.FullFloat32",
+                                                  "",
+                                                  sen::Float32Type::get(),
+                                                  std::nullopt,
+                                                  checkedConversion<f64>(std::numeric_limits<f32>::lowest()),
+                                                  checkedConversion<f64>(std::numeric_limits<f32>::max())}));
+  set.types.emplace_back(sen::QuantityType::make({"FullInt32",
+                                                  "quantities.extremes.FullInt32",
+                                                  "",
+                                                  sen::Int32Type::get(),
+                                                  std::nullopt,
+                                                  checkedConversion<f64>(std::numeric_limits<i32>::lowest()),
+                                                  -100.0}));
+  set.types.emplace_back(sen::QuantityType::make({"FullInt64",
+                                                  "quantities.extremes.FullInt64",
+                                                  "",
+                                                  sen::Int64Type::get(),
+                                                  std::nullopt,
+                                                  checkedConversion<f64>(std::numeric_limits<i64>::lowest()),
+                                                  ignoredLossyConversion<f64>(std::numeric_limits<i64>::max())}));
+  set.types.emplace_back(sen::QuantityType::make({"FullUInt64",
+                                                  "quantities.extremes.FullUInt64",
+                                                  "",
+                                                  sen::UInt64Type::get(),
+                                                  std::nullopt,
+                                                  0.0,
+                                                  ignoredLossyConversion<f64>(std::numeric_limits<u64>::max())}));
+
+  std::string output;
+  for (const auto& [path, contents]: sen::gen::CppGenerator {}.generate(set))
+  {
+    output += contents;
+  }
+
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(NegFloat, f32, -15.25f, -0.5f)"), std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(FullFloat32, f32, std::numeric_limits<f32>::lowest(), "
+                        "std::numeric_limits<f32>::max())"),
+            std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(FullInt32, i32, std::numeric_limits<i32>::lowest(), -100)"),
+            std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(FullInt64, i64, std::numeric_limits<i64>::lowest(), "
+                        "std::numeric_limits<i64>::max())"),
+            std::string::npos);
+  EXPECT_NE(output.find("SEN_RANGED_QUANTITY(FullUInt64, u64, 0ULL, std::numeric_limits<u64>::max())"),
+            std::string::npos);
+}
+
+/// @test
+/// The JSON generator keeps plain numeric minimum and maximum values unaffected by C++ suffixes.
+TEST(GeneratorsAndQuantities, jsonSchemaKeepsPlainNumericBounds)
+{
+  const ResolvedModel model {quantityBoundsStl};
+  const auto parsed = nlohmann::json::parse(renderedBy("json", model));
+  const auto& defs = parsed.at("$defs");
+
+  EXPECT_DOUBLE_EQ(defs.at("quantities.bounds.Factor").at("minimum").get<double>(), 0.1);
+  EXPECT_DOUBLE_EQ(defs.at("quantities.bounds.Factor").at("maximum").get<double>(), 10.0);
+  EXPECT_DOUBLE_EQ(defs.at("quantities.bounds.Meters").at("minimum").get<double>(), 0.0);
+  EXPECT_DOUBLE_EQ(defs.at("quantities.bounds.Meters").at("maximum").get<double>(), 1000.0);
 }
 
 }  // namespace
