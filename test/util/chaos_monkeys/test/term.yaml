@@ -1,5 +1,5 @@
 load:
-  # Load sen shell
-  - name: shell
+  # Load sen term
+  - name: term
     group: 2
     open: [chaos_monkeys.bus]

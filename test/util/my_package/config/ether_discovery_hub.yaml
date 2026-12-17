@@ -3,6 +3,6 @@ load:
   - name: ether
     group: 1
     runDiscoveryHub: 64222
-  - name: shell
+  - name: term
     group: 2
     open: [my.tutorial]  # to see the created objects

@@ -1,5 +1,5 @@
 load:
-  - name: shell
+  - name: term
     group: 2
     open: [my.tutorial]  # to see the created objects
 

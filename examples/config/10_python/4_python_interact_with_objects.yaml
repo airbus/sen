@@ -1,9 +1,8 @@
 # $schema: ../base/schema.json
-include:
-  # the shell, not the term: the script finds the shell object and calls its methods
-  - ../base/shell.yaml
-
 load:
+  - name: term
+    group: 2
+    open: [local.kernel]
   - name: py
     group: 3
     freqHz: 1

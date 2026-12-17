@@ -42,15 +42,15 @@ REQUIRED_DIRECTORIES = (
 # libcore.dylib, core.dll. Nothing above covers a shared library, so an archive shipping none
 # satisfied every entry.
 #
-# core is linked by the sen executable. shell is a component, and a missing component is the
-# silent case: components are opened by name only when a config asks for one. shell ships in
+# core is linked by the sen executable. term is a component, and a missing component is the
+# silent case: components are opened by name only when a config asks for one. term ships in
 # basic and full; a barebones package has none.
 #
 # spdlog is the third-party library a consumer links. Without it the find module falls back to
 # header-only, so a consumer compiles its own registry and the kernel's logger configuration never
 # reaches it. That is a configure warning and nothing afterwards, so the archive is where it is
 # caught.
-REQUIRED_LIBRARIES = ("core", "shell", "spdlog")
+REQUIRED_LIBRARIES = ("core", "term", "spdlog")
 
 # LGPL-2.1-only, shipped shared so a recipient can replace it. Only Linux links it.
 LINUX_ONLY_LIBRARIES = ("dwarf",)

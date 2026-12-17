@@ -24,9 +24,9 @@ From the build directory:
 Then connect with anything that speaks JSON-RPC 2.0 over WebSocket. The `@sen/client` TS library
 is the canonical consumer; see `components/jsonrpc/clients/typescript/README.md` for a quick tour.
 
-## Why no shell
+## Why no term
 
 These configs deliberately omit `../base/term.yaml` (which most other example configs include).
-The audience is automated clients connecting over the wire; an interactive shell on stdin gets in
+The audience is automated clients connecting over the wire; an interactive terminal on stdin gets in
 the way of subprocess-based test runners. Add it back locally if you want one-shot manual
 inspection.

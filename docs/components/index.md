@@ -9,9 +9,7 @@ will be there.
 Sen ships components you load rather than write.
 
 - A full-screen terminal for interacting with the components and objects that are running in a
-  process: [*term*](term.md). It is in beta, and it replaces the *shell* below.
-- A command-line interface that does the same, which you can also connect to remotely:
-  [*shell*](shell.md). It will be deprecated in 0.8.0; use *term* for new work.
+  process: [*term*](term.md).
 - A graphic user interface to explore the set of components, objects and their interactions in an
   easy way. This component is called [*explorer*](explorer.md). It will be deprecated in 0.8.0.
 - The same thing in a browser, served by Sen itself: the [*web explorer*](webexplorer.md). It is in

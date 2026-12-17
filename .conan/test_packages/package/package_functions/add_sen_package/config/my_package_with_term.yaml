@@ -1,11 +1,6 @@
 # yaml-language-server: $schema=../../../schemas/sen_examples.json
-
-# Here we instantiate a shell, but it is meant to be accessed remotely.
-# We do so by setting the serverEnabled parameter to true. You can optionally
 load:
-  - name: shell
-    serverEnabled: true
-    serverPort: 9094
+  - name: term
     group: 2
     open: [my.tutorial]  # to see the created objects
 
@@ -16,5 +11,5 @@ build:
     objects:
       - class: my_package.MyClassImpl
         name: myClass
-        bus: local.tutorial
+        bus: my.tutorial
         prop1: some value

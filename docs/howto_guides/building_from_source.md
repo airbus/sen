@@ -150,7 +150,7 @@ fetches.
 | Mode        | Components enabled                                |
 | ----------- | ------------------------------------------------- |
 | `barebones` | none (libs only, for embedding Sen as a library)  |
-| `basic`     | `shell`, `ether` (minimum interactive set)        |
+| `basic`     | `term`, `ether` (minimum interactive set)        |
 | `full`      | every component (default)                         |
 
 ```shell

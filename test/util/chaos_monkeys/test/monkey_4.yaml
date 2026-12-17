@@ -1,5 +1,5 @@
 include:
-  - shell.yaml
+  - term.yaml
 
 build:
   - name: monkey_4

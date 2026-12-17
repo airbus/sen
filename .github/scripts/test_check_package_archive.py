@@ -39,7 +39,7 @@ LINUX_MEMBERS = (
     "LICENSE.txt",
     "bin/sen",
     "lib/libcore.so.0.0.0",
-    "lib/libshell.so",
+    "lib/libterm.so",
     "lib/libspdlog.so.1.17",
     "lib/libdwarf.so.2",
     "lib/cmake/sen/sen_targets.cmake",
@@ -55,7 +55,7 @@ LINUX_MEMBERS = (
 WINDOWS_SPELLINGS = {
     "bin/sen": "bin/sen.exe",
     "lib/libcore.so.0.0.0": "bin/core.dll",
-    "lib/libshell.so": "bin/shell.dll",
+    "lib/libterm.so": "bin/term.dll",
     "lib/libspdlog.so.1.17": "bin/spdlog.dll",
     "lib/libdwarf.so.2": None,
 }
