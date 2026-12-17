@@ -139,7 +139,7 @@ This example contains the following files:
 
 ## Using the interpreter from other components
 
-Here we publish the interpreter object and can use it from within our shell component.
+Here we publish the interpreter object and can use it from within our term component.
 
 ```shell
 sen run config/10_python/6_python_interpreter.yaml

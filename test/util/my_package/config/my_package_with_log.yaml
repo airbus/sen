@@ -25,7 +25,7 @@ kernel:
         level: trace  # has priority if more restrictive than the sinks' levels
 
 load:
-  - name: shell
+  - name: term
     group: 2
     open: [my.tutorial]  # to see the created objects
 

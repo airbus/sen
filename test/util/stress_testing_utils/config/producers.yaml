@@ -3,7 +3,7 @@ load:
     group: 1
   - name: ether
     group: 2
-  - name: shell
+  - name: term
     group: 3
 
 build:

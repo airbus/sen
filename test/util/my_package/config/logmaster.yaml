@@ -14,7 +14,7 @@ kernel:
         level: info
 
 load:
-  - name: shell
+  - name: term
     group: 2
     open: [local.log]
 

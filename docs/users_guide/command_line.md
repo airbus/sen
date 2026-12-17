@@ -21,12 +21,6 @@ sen explorer
 # open a sen terminal on the current terminal
 sen term
 
-# open the older sen shell, which will be deprecated in 0.8.0
-sen shell
-
-# connect to a remote sen application on localhost:8094
-sen rshell localhost:8094
-
 # starts a replay of an archive
 sen replay my_archive
 

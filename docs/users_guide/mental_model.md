@@ -198,7 +198,7 @@ change, so you never hold stale pointers.
 ## Why the code generator?
 
 Sen's type system requires that every object type be known at both compile time (for type safety in
-C++) and at runtime (for serialization, shell introspection, and network transport).
+C++) and at runtime (for serialization, term introspection, and network transport).
 
 Writing that boilerplate by hand for every class would mean hundreds of lines of serialization code,
 virtual dispatch tables, and metadata registration, all error-prone and tedious.

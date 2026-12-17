@@ -2,6 +2,8 @@
 load:
   - name: shell
     group: 2
+    timeStyle: timestampUTC
+    prompt: "sen> "
     open: [my.tutorial]  # to see the created objects
 
 build:

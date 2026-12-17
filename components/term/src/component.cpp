@@ -71,8 +71,7 @@ constexpr auto* internalSession = "local";
 #endif
 }
 
-/// Resolve the default persistent history file. Shared with the shell component so the user has
-/// one history across both tools.
+/// Resolve the default persistent history file.
 std::filesystem::path defaultHistoryPath()
 {
 #ifdef _WIN32

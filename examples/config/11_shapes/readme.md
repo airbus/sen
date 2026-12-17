@@ -9,7 +9,7 @@ The idea is:
 - You publish some shapes on a Sen bus.
 - Shapes move around, emit events and change color.
 - In another process, you instantiate a `ShapeListener`.
-- Using a Sen shell, you tell the listener to start/stop listening to shapes using some criteria.
+- Using a Sen terminal, you tell the listener to start/stop listening to shapes using some criteria.
 - You will see how the listener is automatically informed by Sen on the objects that match the given
   criteria.
 
@@ -108,7 +108,7 @@ In terminal C, type:
 
 ```text
 open my.tutorial
-my.tutorial.listener.startListeningTo "my.tutorial", null, null, null
+my.tutorial.listener.startListeningTo "my.tutorial" null null null
 ```
 
 In terminal `A` you will see:
@@ -130,25 +130,25 @@ In terminal `A` now you see that we don't get any new notification.
 Now, try the same as before, but specify a color:
 
 ```text
-my.tutorial.listener.startListeningTo "my.tutorial", "green", null, null
+my.tutorial.listener.startListeningTo "my.tutorial" "green" null null
 ```
 
 ### Filtering by location
 
 ```text
-my.tutorial.listener.startListeningTo "my.tutorial", null, {"min": 0, "max": 20}, null
+my.tutorial.listener.startListeningTo "my.tutorial" null {"min": 0, "max": 20} null
 ```
 
 In both dimensions:
 
 ```text
-my.tutorial.listener.startListeningTo "my.tutorial", null, {"min": 0, "max": 20}, {"min": 0, "max": 20}
+my.tutorial.listener.startListeningTo "my.tutorial" null {"min": 0, "max": 20} {"min": 0, "max": 20}
 ```
 
 ### Filtering by all criteria
 
 ```text
-my.tutorial.listener.startListeningTo "my.tutorial", "green", {"min": 0, "max": 20}, {"min": 0, "max": 20}
+my.tutorial.listener.startListeningTo "my.tutorial" "green" {"min": 0, "max": 20} {"min": 0, "max": 20}
 ```
 
 ## Using the explorer

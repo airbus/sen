@@ -167,8 +167,7 @@ has the commands.
 - *[Python Interpreter](https://airbus.github.io/sen/latest/components/py.html)* embedded. You can script your
   components and tests.
 - *[Term](https://airbus.github.io/sen/latest/components/term.html)* for terminal interaction, with auto-completion,
-  introspection, guided argument entry and log lines in the same stream as command output. In beta, and it replaces
-  the older *[Shell](https://airbus.github.io/sen/latest/components/shell.html)*, which will be deprecated in 0.8.0.
+  introspection, guided argument entry and log lines in the same stream as command output.
 - *[Grafana](https://grafana.com/) visualization* via the
   [InfluxDB component](https://airbus.github.io/sen/latest/components/influx.html).
 - *[Tracer](https://airbus.github.io/sen/latest/components/tracy.html)* based on the excellent

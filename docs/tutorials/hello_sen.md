@@ -61,7 +61,7 @@ my_counter/
 ```
 
 1. Tells CMake how to build the package. Uses `add_sen_package()`, a function Sen provides.
-2. A ready-to-run configuration file that instantiates the object and opens a shell.
+2. A ready-to-run configuration file that instantiates the object and opens the terminal.
 3. The interface definition for your `Counter` class. You will edit this next.
 
 ---
@@ -270,7 +270,7 @@ Finally, `shutdown` stops the kernel:
 
 Here is the execution in plain English:
 
-1. **`sen run config.yaml`** starts the kernel. It reads the config, loads the `shell` component
+1. **`sen run config.yaml`** starts the kernel. It reads the config, loads the `term` component
    (group 2), then builds the `counterComponent` (group 3). Groups ensure the term is ready before
    the component starts.
 
@@ -286,7 +286,7 @@ Here is the execution in plain English:
      everyone. The `valueIsDivisibleByTen` event is delivered to any subscribers.
 
 4. **When you called `hello`** in the term, the kernel queued the method call. On the next drain,
-   `helloImpl()` executed, and returned a string. Your shell received the result via
+   `helloImpl()` executed, and returned a string. The terminal received the result via
    a callback.
 
 ---
