@@ -110,8 +110,10 @@ int NativePosixAPI::pthread_setaffinity_np(pthread_t thread, std::size_t cpuSetS
 
   thread_affinity_policy_data_t policy = {static_cast<int>(core)};
   auto machThread = pthread_mach_thread_np(thread);
-  thread_policy_set(machThread, THREAD_AFFINITY_POLICY, (thread_policy_t)&policy, 1);
-  return 0;
+
+  // The result, not zero: Apple silicon does not implement affinity, and discarding this reported
+  // every pinning on it as applied.
+  return thread_policy_set(machThread, THREAD_AFFINITY_POLICY, (thread_policy_t)&policy, 1);
 #else
   return ::pthread_setaffinity_np(thread, cpuSetSize, cpuSet);
 #endif

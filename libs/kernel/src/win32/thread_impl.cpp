@@ -149,7 +149,9 @@ Result<void, ThreadCreateErr> ThreadImpl::configureAffinity() noexcept
 
   // SetThreadAffinityMask returns the thread's PREVIOUS mask, and zero only on failure. Testing
   // for non-zero reported every success as a failure.
-  const DWORD affinity = DWORD(config_.affinity);
+  // DWORD_PTR, not DWORD: the parameter is 64 bits wide on a 64-bit Windows, and narrowing it
+  // dropped every cpu above 31 from the mask without saying so.
+  const DWORD_PTR affinity = static_cast<DWORD_PTR>(config_.affinity);
   if (api_->SetThreadAffinityMask(thread_, affinity) == 0U)
   {
     // the thread is already running, so report this rather than failing its creation
