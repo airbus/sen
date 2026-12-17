@@ -176,7 +176,7 @@ has the commands.
   a running system.
 - *[Web Explorer](https://airbus.github.io/sen/latest/components/webexplorer.html)* to inspect and interact with your
   system (objects, events, sessions, plots) from a browser, served by Sen itself. In beta, and it replaces the native
-  *[Explorer GUI](https://airbus.github.io/sen/latest/components/explorer.html)*, which will be deprecated in 0.8.0.
+  *[Explorer GUI](https://airbus.github.io/sen/latest/components/explorer.html)*, which will be deprecated in 0.9.0.
 - *[JSON-RPC over WebSocket](https://airbus.github.io/sen/latest/components/jsonrpc.html)* for interfacing external
   (non-Sen) systems, with an in-tree
   [TypeScript client](https://airbus.github.io/sen/latest/components/jsonrpc_ts_client.html) (`@sen/client`) and React

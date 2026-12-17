@@ -1,8 +1,8 @@
 # The Sen explorer
 
-!!! warning "Deprecated in 0.8.0"
+!!! warning "Deprecated in 0.9.0"
 
-    This explorer will be deprecated in Sen 0.8.0 and removed in a later release. Its replacement is
+    This explorer will be deprecated in Sen 0.9.0 and removed in a later release. Its replacement is
     [the web explorer](webexplorer.md), which is in beta now. It shows the same world in a browser, so
     it needs nothing installed on the machine you are looking from. Try it, and say what it is missing.
 

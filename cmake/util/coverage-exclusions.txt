@@ -16,7 +16,7 @@
 *.xml.cpp
 *_build_info.cpp
 *sen_exported_types.cpp
-# explorer is deprecated in 0.8.0: its lines would sit in the denominator as
+# explorer is deprecated in 0.9.0: its lines would sit in the denominator as
 # permanently uncovered and hide movement everywhere else. Drop it when its code goes, so the
 # pattern never outlives the directory it names.
 *components/explorer/*
