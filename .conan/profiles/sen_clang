@@ -1,3 +1,7 @@
+{# Relevance: clang uses libstdc++ meaning it is still dependent on the gcc
+   version and workarounds for certain dependencies #}
+{% set gcc_version = os.getenv("SEN_GCC_VERSION") or "12" %}
+
 [settings]
 os=Linux
 arch={{ detect_api.detect_arch() }}
@@ -16,3 +20,8 @@ CXX=clang++-20
 [conf]
 tools.cmake.cmaketoolchain:generator=Ninja
 tools.cmake.cmake_layout:build_folder_vars=['settings.compiler']
+{% set gcc_major = gcc_version.split(".")[0] | int %}
+{% if gcc_major >= 16 %}
+# Unpinned: a version bump would stop this applying, and conan warns about neither.
+sentry-crashpad/*:tools.build:cxxflags=["-include", "cstdint"]
+{% endif %}
