@@ -1,7 +1,7 @@
 # $schema: ../base/schema.json
 
 # Same two-classroom topology as 1_school_two_classrooms_one_component.yaml, but loads the
-# jsonrpc component instead of the shell. Lets external clients (the @sen/mcp-gateway, the web
+# jsonrpc component instead of term. Lets external clients (the @sen/mcp-gateway, the web
 # explorer, or any JSON-RPC consumer) drive the school: read student/teacher state, set focus
 # levels, call assignTasks / addStudents / startDoingTask, subscribe to madeSomeNoise /
 # gotDistracted / stressLevelPeaked.

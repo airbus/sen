@@ -1,7 +1,7 @@
 # $schema: ../base/schema.json
 
 # Here we load the ether component. With it, we can now start
-# other sen processes (shells, explorers, etc.) and connect to
+# other sen processes (terminals, explorers, etc.) and connect to
 # the 'school.primary' bus to inspect the state of our system.
 #
 # The idea here is to also start the 4_school_one_classroom_no_teacher_eth.yaml

@@ -345,8 +345,6 @@ exit 0"
             ${snippets_dir}/influx_config.stl
     COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/components/py/stl/python_interpreter.stl
             ${snippets_dir}/python_interpreter.stl
-    COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/components/shell/stl/shell.stl
-            ${snippets_dir}/shell.stl
     COMMENT "staging the documentation content that needs no build"
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
     VERBATIM

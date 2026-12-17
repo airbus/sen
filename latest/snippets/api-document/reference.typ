@@ -2,7 +2,7 @@
 
 = Model overview
 
-#prose("320 types in 13 packages. 14 classes in 12 independent hierarchies.")
+#prose("293 types in 12 packages. 13 classes in 11 independent hierarchies.")
 
 *Packages*
 
@@ -17,7 +17,6 @@
   ([#h(10pt)#"py"], [3], [1], [1], [—], [—], [1], [—], [—]),
   ([#h(10pt)#"recorder"], [6], [1], [2], [1], [—], [2], [—], [—]),
   ([#h(10pt)#"replayer"], [4], [2], [1], [1], [—], [—], [—], [—]),
-  ([#h(10pt)#"shell"], [27], [1], [20], [3], [1], [2], [—], [—]),
   ([#h(10pt)#"term"], [8], [1], [2], [2], [—], [3], [—], [—]),
   ([#h(0pt)#"db"], [3], [—], [3], [—], [—], [—], [—], [—]),
   ([#h(0pt)#"kernel"], [163], [4], [81], [23], [8], [37], [2], [8]),
@@ -35,7 +34,6 @@
   ("", link(<t-sen-components-recorder-Recorder>)[#"components.​recorder.​Recorder"], <t-sen-components-recorder-Recorder>),
   ("", link(<t-sen-components-replayer-Replay>)[#"components.​replayer.​Replay"], <t-sen-components-replayer-Replay>),
   ("", link(<t-sen-components-replayer-Replayer>)[#"components.​replayer.​Replayer"], <t-sen-components-replayer-Replayer>),
-  ("", link(<t-sen-components-shell-Shell>)[#"components.​shell.​Shell"], <t-sen-components-shell-Shell>),
   ("", link(<t-sen-components-term-Term>)[#"components.​term.​Term"], <t-sen-components-term-Term>),
   ("", link(<t-sen-kernel-KernelApi>)[#"kernel.​Kernel​Api"], <t-sen-kernel-KernelApi>),
   ("", link(<t-sen-kernel-VirtualClock>)[#"kernel.​Virtual​Clock"], <t-sen-kernel-VirtualClock>),
@@ -1228,270 +1226,6 @@
   ("playing", [2]),
 )
 #facts[Named by #link(<t-sen-components-replayer-Replay>)[#"Replay"].]
-
-== #"shell"
-
-#prose[27 types.]
-
-#section("Object classes", "classes")
-
-#summary(
-  (link(<t-sen-components-shell-Shell>)[#"Shell"], "Provides a text-based interface to interact with the a sen kernel", <t-sen-components-shell-Shell>),
-)
-
-==== #"Shell" #chip("classes", "class") <t-sen-components-shell-Shell>
-#prose("Provides a text-based interface to interact with the a sen kernel")
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, COL-FLAGS, 1fr),
-  table.header([*Name*], [*Type*], [*Flags*], [*Description*]),
-  [#mono("config")], link(<t-sen-components-shell-Configuration>)[#"Configuration"], [RO S BE], "service configuration",
-)
-#sen-table(
-  columns: (COL-NAME, 0.55fr, 1fr),
-  table.header([*Method*], [*Signature*], [*Description*]),
-  [#mono("clear")], [#mono[()]], "clears the screen",
-  [#mono("help")], [#mono[()]], "basic usage help",
-  [#mono("history")], [#mono[()]], "lists previous commands",
-  [#mono("ls")], [#mono[()]], "lists all the existing objects and sources.",
-  [#mono("open")], [#mono[(#"source": #link(<t-string>)[#"string"])]], "opens a source (bus or session) without any condition",
-  [#mono("query")], [#mono[(#"name": #link(<t-string>)[#"string"], #"condition": #link(<t-string>)[#"string"])]], "opens a named source using a condition expression",
-  [#mono("close")], [#mono[(#"source": #link(<t-string>)[#"string"])]], "closes a previously-opened source (session, bus or query)",
-  [#mono("info")], [#mono[(#"term": #link(<t-string>)[#"string"])]], "prints information about a type or instance",
-  [#mono("shutdown")], [#mono[()]], "requests the kernel to be shut-down",
-  [#mono("src")], [#mono[()]], "lists the current sources",
-)
-
-#section("Fixed records", "structures")
-
-#summary(
-  (link(<t-sen-components-shell-CPrint>)[#"CPrint"], "", <t-sen-components-shell-CPrint>),
-  (link(<t-sen-components-shell-ClearCurrentLine>)[#"Clear​Current​Line"], "", <t-sen-components-shell-ClearCurrentLine>),
-  (link(<t-sen-components-shell-ClearRemainingCurrentLine>)[#"Clear​Remaining​Current​Line"], "", <t-sen-components-shell-ClearRemainingCurrentLine>),
-  (link(<t-sen-components-shell-ClearScreen>)[#"Clear​Screen"], "", <t-sen-components-shell-ClearScreen>),
-  (link(<t-sen-components-shell-Configuration>)[#"Configuration"], "Configuration params for the shell", <t-sen-components-shell-Configuration>),
-  (link(<t-sen-components-shell-HideCursor>)[#"Hide​Cursor"], "", <t-sen-components-shell-HideCursor>),
-  (link(<t-sen-components-shell-MoveCursorAllLeft>)[#"Move​Cursor​All​Left"], "", <t-sen-components-shell-MoveCursorAllLeft>),
-  (link(<t-sen-components-shell-MoveCursorDown>)[#"Move​Cursor​Down"], "", <t-sen-components-shell-MoveCursorDown>),
-  (link(<t-sen-components-shell-MoveCursorLeft>)[#"Move​Cursor​Left"], "", <t-sen-components-shell-MoveCursorLeft>),
-  (link(<t-sen-components-shell-MoveCursorRight>)[#"Move​Cursor​Right"], "", <t-sen-components-shell-MoveCursorRight>),
-  (link(<t-sen-components-shell-MoveCursorUp>)[#"Move​Cursor​Up"], "", <t-sen-components-shell-MoveCursorUp>),
-  (link(<t-sen-components-shell-NewLine>)[#"New​Line"], "", <t-sen-components-shell-NewLine>),
-  (link(<t-sen-components-shell-Print>)[#"Print"], "", <t-sen-components-shell-Print>),
-  (link(<t-sen-components-shell-Query>)[#"Query"], "Holds information about a named query", <t-sen-components-shell-Query>),
-  (link(<t-sen-components-shell-RestoreCursorPosition>)[#"Restore​Cursor​Position"], "", <t-sen-components-shell-RestoreCursorPosition>),
-  (link(<t-sen-components-shell-SaveCursorPosition>)[#"Save​Cursor​Position"], "", <t-sen-components-shell-SaveCursorPosition>),
-  (link(<t-sen-components-shell-SetBgColor>)[#"Set​Bg​Color"], "", <t-sen-components-shell-SetBgColor>),
-  (link(<t-sen-components-shell-SetFgColor>)[#"Set​Fg​Color"], "", <t-sen-components-shell-SetFgColor>),
-  (link(<t-sen-components-shell-SetWindowTitle>)[#"Set​Window​Title"], "", <t-sen-components-shell-SetWindowTitle>),
-  (link(<t-sen-components-shell-ShowCursor>)[#"Show​Cursor"], "", <t-sen-components-shell-ShowCursor>),
-)
-
-==== #"CPrint" #chip("structures", "structure") <t-sen-components-shell-CPrint>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("flags")], link(<t-u32>)[#"u32"], "",
-  [#mono("color")], link(<t-u32>)[#"u32"], "",
-  [#mono("text")], link(<t-string>)[#"string"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"ClearCurrentLine" #chip("structures", "structure") <t-sen-components-shell-ClearCurrentLine>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"ClearRemainingCurrentLine" #chip("structures", "structure") <t-sen-components-shell-ClearRemainingCurrentLine>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"ClearScreen" #chip("structures", "structure") <t-sen-components-shell-ClearScreen>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"Configuration" #chip("structures", "structure") <t-sen-components-shell-Configuration>
-#prose("Configuration params for the shell")
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("prompt")], link(<t-string>)[#"string"], "defaults to 'sen> '",
-  [#mono("time​Style")], link(<t-sen-components-shell-TimeStyle>)[#"Time​Style"], "how to display time",
-  [#mono("buffer​Style")], link(<t-sen-components-shell-BufferStyle>)[#"Buffer​Style"], "how to display buffers",
-  [#mono("server​Enabled")], link(<t-bool>)[#"bool"], "enables remote shell access (false by default)",
-  [#mono("server​Port")], link(<t-u16>)[#"u16"], "0 means default",
-  [#mono("no​Logo")], link(<t-bool>)[#"bool"], "true if you don't want a welcoming logo",
-  [#mono("open")], link(<t-sen-components-shell-SourcesList>)[#"Sources​List"], "list of sources to open automatically",
-  [#mono("query")], link(<t-sen-components-shell-QueryList>)[#"Query​List"], "list of queries to create automatically",
-  [#mono("log​Bus")], link(<t-string>)[#"string"], "where to find the logmaster, if any (default: local.log)",
-)
-#facts[Named by #link(<t-sen-components-shell-Shell>)[#"Shell"].]
-
-==== #"HideCursor" #chip("structures", "structure") <t-sen-components-shell-HideCursor>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"MoveCursorAllLeft" #chip("structures", "structure") <t-sen-components-shell-MoveCursorAllLeft>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"MoveCursorDown" #chip("structures", "structure") <t-sen-components-shell-MoveCursorDown>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("cells")], link(<t-u32>)[#"u32"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"MoveCursorLeft" #chip("structures", "structure") <t-sen-components-shell-MoveCursorLeft>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("cells")], link(<t-u32>)[#"u32"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"MoveCursorRight" #chip("structures", "structure") <t-sen-components-shell-MoveCursorRight>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("cells")], link(<t-u32>)[#"u32"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"MoveCursorUp" #chip("structures", "structure") <t-sen-components-shell-MoveCursorUp>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("cells")], link(<t-u32>)[#"u32"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"NewLine" #chip("structures", "structure") <t-sen-components-shell-NewLine>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"Print" #chip("structures", "structure") <t-sen-components-shell-Print>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("text")], link(<t-string>)[#"string"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"Query" #chip("structures", "structure") <t-sen-components-shell-Query>
-#prose("Holds information about a named query")
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("name")], link(<t-string>)[#"string"], "the name of the query (cannot contain spaces or dots)",
-  [#mono("selection")], link(<t-string>)[#"string"], "the query expression",
-)
-#facts[Named by #link(<t-sen-components-shell-QueryList>)[#"Query​List"].]
-
-==== #"RestoreCursorPosition" #chip("structures", "structure") <t-sen-components-shell-RestoreCursorPosition>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"SaveCursorPosition" #chip("structures", "structure") <t-sen-components-shell-SaveCursorPosition>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"SetBgColor" #chip("structures", "structure") <t-sen-components-shell-SetBgColor>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("color")], link(<t-u32>)[#"u32"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"SetFgColor" #chip("structures", "structure") <t-sen-components-shell-SetFgColor>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("color")], link(<t-u32>)[#"u32"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"SetWindowTitle" #chip("structures", "structure") <t-sen-components-shell-SetWindowTitle>
-#sen-table(
-  columns: (COL-NAME, COL-TYPE, 1fr),
-  table.header([*Name*], [*Type*], [*Description*]),
-  [#mono("text")], link(<t-string>)[#"string"], "",
-)
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-==== #"ShowCursor" #chip("structures", "structure") <t-sen-components-shell-ShowCursor>
-#facts[Named by #link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"].]
-
-#section("Enumerations", "enumerations")
-
-#summary(
-  (link(<t-sen-components-shell-BufferStyle>)[#"Buffer​Style"], "How buffers should be printed", <t-sen-components-shell-BufferStyle>),
-  (link(<t-sen-components-shell-ListStyle>)[#"List​Style"], "How lists should be printed", <t-sen-components-shell-ListStyle>),
-  (link(<t-sen-components-shell-TimeStyle>)[#"Time​Style"], "How timestamps should be printed", <t-sen-components-shell-TimeStyle>),
-)
-
-==== #"BufferStyle" #chip("enumerations", "enumeration") <t-sen-components-shell-BufferStyle>
-#prose("How buffers should be printed")
-#facts[Held as #mono("u8").]
-#enum-columns(3,
-  ("size", [0]),
-  ("hexdump", [1]),
-)
-#facts[Named by #link(<t-sen-components-shell-Configuration>)[#"Configuration"].]
-
-==== #"ListStyle" #chip("enumerations", "enumeration") <t-sen-components-shell-ListStyle>
-#prose("How lists should be printed")
-#facts[Held as #mono("u8").]
-#enum-columns(3,
-  ("tree​Style", [0]),
-  ("plain​Style", [1]),
-)
-
-==== #"TimeStyle" #chip("enumerations", "enumeration") <t-sen-components-shell-TimeStyle>
-#prose("How timestamps should be printed")
-#facts[Held as #mono("u8").]
-#enum-columns(3,
-  ("timestamp​UTC", [0]),
-  ("timestamp​Local", [1]),
-)
-#facts[Named by #link(<t-sen-components-shell-Configuration>)[#"Configuration"].]
-
-#section("Variant records", "variants")
-
-#summary(
-  (link(<t-sen-components-shell-TerminalCmd>)[#"Terminal​Cmd"], "", <t-sen-components-shell-TerminalCmd>),
-)
-
-==== #"TerminalCmd" #chip("variants", "variant") <t-sen-components-shell-TerminalCmd>
-#sen-table(
-  columns: (COL-NAME, 1fr),
-  table.header([*Type*], [*Description*]),
-  link(<t-sen-components-shell-Print>)[#"Print"], "",
-  link(<t-sen-components-shell-CPrint>)[#"CPrint"], "",
-  link(<t-sen-components-shell-NewLine>)[#"New​Line"], "",
-  link(<t-sen-components-shell-MoveCursorLeft>)[#"Move​Cursor​Left"], "",
-  link(<t-sen-components-shell-MoveCursorRight>)[#"Move​Cursor​Right"], "",
-  link(<t-sen-components-shell-MoveCursorUp>)[#"Move​Cursor​Up"], "",
-  link(<t-sen-components-shell-MoveCursorDown>)[#"Move​Cursor​Down"], "",
-  link(<t-sen-components-shell-MoveCursorAllLeft>)[#"Move​Cursor​All​Left"], "",
-  link(<t-sen-components-shell-SetFgColor>)[#"Set​Fg​Color"], "",
-  link(<t-sen-components-shell-SetBgColor>)[#"Set​Bg​Color"], "",
-  link(<t-sen-components-shell-ClearCurrentLine>)[#"Clear​Current​Line"], "",
-  link(<t-sen-components-shell-ClearRemainingCurrentLine>)[#"Clear​Remaining​Current​Line"], "",
-  link(<t-sen-components-shell-HideCursor>)[#"Hide​Cursor"], "",
-  link(<t-sen-components-shell-ShowCursor>)[#"Show​Cursor"], "",
-  link(<t-sen-components-shell-SaveCursorPosition>)[#"Save​Cursor​Position"], "",
-  link(<t-sen-components-shell-RestoreCursorPosition>)[#"Restore​Cursor​Position"], "",
-  link(<t-sen-components-shell-ClearScreen>)[#"Clear​Screen"], "",
-  link(<t-sen-components-shell-SetWindowTitle>)[#"Set​Window​Title"], "",
-)
-
-#section("Arrays", "sequences")
-
-#summary(
-  (link(<t-sen-components-shell-QueryList>)[#"Query​List"], "", <t-sen-components-shell-QueryList>),
-  (link(<t-sen-components-shell-SourcesList>)[#"Sources​List"], "", <t-sen-components-shell-SourcesList>),
-)
-
-==== #"QueryList" #chip("sequences", "sequence") <t-sen-components-shell-QueryList>
-#declared[#kw[sequence]\<#link(<t-sen-components-shell-Query>)[#"Query"]\> #"Query​List"#";"]
-#facts[Named by #link(<t-sen-components-shell-Configuration>)[#"Configuration"].]
-
-==== #"SourcesList" #chip("sequences", "sequence") <t-sen-components-shell-SourcesList>
-#declared[#kw[sequence]\<#link(<t-string>)[#"string"]\> #"Sources​List"#";"]
-#facts[Named by #link(<t-sen-components-shell-Configuration>)[#"Configuration"].]
 
 == #"term"
 
@@ -3672,33 +3406,6 @@
   (link(<t-sen-components-replayer-Replay>)[#"components.​replayer.​Replay"], <t-sen-components-replayer-Replay>),
   (link(<t-sen-components-replayer-ReplayStatus>)[#"components.​replayer.​Replay​Status"], <t-sen-components-replayer-ReplayStatus>),
   (link(<t-sen-components-replayer-Replayer>)[#"components.​replayer.​Replayer"], <t-sen-components-replayer-Replayer>),
-  (link(<t-sen-components-shell-BufferStyle>)[#"components.​shell.​Buffer​Style"], <t-sen-components-shell-BufferStyle>),
-  (link(<t-sen-components-shell-CPrint>)[#"components.​shell.​CPrint"], <t-sen-components-shell-CPrint>),
-  (link(<t-sen-components-shell-ClearCurrentLine>)[#"components.​shell.​Clear​Current​Line"], <t-sen-components-shell-ClearCurrentLine>),
-  (link(<t-sen-components-shell-ClearRemainingCurrentLine>)[#"components.​shell.​Clear​Remaining​Current​Line"], <t-sen-components-shell-ClearRemainingCurrentLine>),
-  (link(<t-sen-components-shell-ClearScreen>)[#"components.​shell.​Clear​Screen"], <t-sen-components-shell-ClearScreen>),
-  (link(<t-sen-components-shell-Configuration>)[#"components.​shell.​Configuration"], <t-sen-components-shell-Configuration>),
-  (link(<t-sen-components-shell-HideCursor>)[#"components.​shell.​Hide​Cursor"], <t-sen-components-shell-HideCursor>),
-  (link(<t-sen-components-shell-ListStyle>)[#"components.​shell.​List​Style"], <t-sen-components-shell-ListStyle>),
-  (link(<t-sen-components-shell-MoveCursorAllLeft>)[#"components.​shell.​Move​Cursor​All​Left"], <t-sen-components-shell-MoveCursorAllLeft>),
-  (link(<t-sen-components-shell-MoveCursorDown>)[#"components.​shell.​Move​Cursor​Down"], <t-sen-components-shell-MoveCursorDown>),
-  (link(<t-sen-components-shell-MoveCursorLeft>)[#"components.​shell.​Move​Cursor​Left"], <t-sen-components-shell-MoveCursorLeft>),
-  (link(<t-sen-components-shell-MoveCursorRight>)[#"components.​shell.​Move​Cursor​Right"], <t-sen-components-shell-MoveCursorRight>),
-  (link(<t-sen-components-shell-MoveCursorUp>)[#"components.​shell.​Move​Cursor​Up"], <t-sen-components-shell-MoveCursorUp>),
-  (link(<t-sen-components-shell-NewLine>)[#"components.​shell.​New​Line"], <t-sen-components-shell-NewLine>),
-  (link(<t-sen-components-shell-Print>)[#"components.​shell.​Print"], <t-sen-components-shell-Print>),
-  (link(<t-sen-components-shell-Query>)[#"components.​shell.​Query"], <t-sen-components-shell-Query>),
-  (link(<t-sen-components-shell-QueryList>)[#"components.​shell.​Query​List"], <t-sen-components-shell-QueryList>),
-  (link(<t-sen-components-shell-RestoreCursorPosition>)[#"components.​shell.​Restore​Cursor​Position"], <t-sen-components-shell-RestoreCursorPosition>),
-  (link(<t-sen-components-shell-SaveCursorPosition>)[#"components.​shell.​Save​Cursor​Position"], <t-sen-components-shell-SaveCursorPosition>),
-  (link(<t-sen-components-shell-SetBgColor>)[#"components.​shell.​Set​Bg​Color"], <t-sen-components-shell-SetBgColor>),
-  (link(<t-sen-components-shell-SetFgColor>)[#"components.​shell.​Set​Fg​Color"], <t-sen-components-shell-SetFgColor>),
-  (link(<t-sen-components-shell-SetWindowTitle>)[#"components.​shell.​Set​Window​Title"], <t-sen-components-shell-SetWindowTitle>),
-  (link(<t-sen-components-shell-Shell>)[#"components.​shell.​Shell"], <t-sen-components-shell-Shell>),
-  (link(<t-sen-components-shell-ShowCursor>)[#"components.​shell.​Show​Cursor"], <t-sen-components-shell-ShowCursor>),
-  (link(<t-sen-components-shell-SourcesList>)[#"components.​shell.​Sources​List"], <t-sen-components-shell-SourcesList>),
-  (link(<t-sen-components-shell-TerminalCmd>)[#"components.​shell.​Terminal​Cmd"], <t-sen-components-shell-TerminalCmd>),
-  (link(<t-sen-components-shell-TimeStyle>)[#"components.​shell.​Time​Style"], <t-sen-components-shell-TimeStyle>),
   (link(<t-sen-components-term-Configuration>)[#"components.​term.​Configuration"], <t-sen-components-term-Configuration>),
   (link(<t-sen-components-term-NameList>)[#"components.​term.​Name​List"], <t-sen-components-term-NameList>),
   (link(<t-sen-components-term-QueryDef>)[#"components.​term.​Query​Def"], <t-sen-components-term-QueryDef>),
