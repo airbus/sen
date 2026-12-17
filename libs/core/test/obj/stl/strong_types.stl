@@ -1,0 +1,97 @@
+package test.strong;
+
+enum Colour : u8
+{
+  red,
+  green,
+  blue
+}
+
+alias Text string;
+
+// One strong type per basic type it can wrap.
+strong_type<u8> StrongU8;
+strong_type<i16> StrongI16;
+strong_type<u16> StrongU16;
+strong_type<i32> StrongI32;
+strong_type<u32> StrongU32;
+strong_type<i64> StrongI64;
+strong_type<u64> StrongU64;
+strong_type<f32> StrongF32;
+strong_type<f64> StrongF64;
+strong_type<bool> StrongBool;
+strong_type<string> StrongString;
+strong_type<Colour> StrongEnum;
+strong_type<Text> StrongText;  // through a plain alias
+
+// a user identifier
+strong_type<u32> UserId;
+strong_type<u32> OrderId;  // an order identifier
+
+// Two alternatives that wrap the same type. Plain aliases of u32 would collide here.
+variant AnyId
+{
+  UserId,
+  OrderId
+}
+
+struct Everything
+{
+  vU8     : StrongU8,
+  vI16    : StrongI16,
+  vU16    : StrongU16,
+  vI32    : StrongI32,
+  vU32    : StrongU32,
+  vI64    : StrongI64,
+  vU64    : StrongU64,
+  vF32    : StrongF32,
+  vF64    : StrongF64,
+  vBool   : StrongBool,
+  vString : StrongString,
+  vEnum   : StrongEnum,
+  vText   : StrongText
+}
+
+// Everything with the types the strong types wrap, to compare what goes on the wire.
+struct EverythingPlain
+{
+  vU8     : u8,
+  vI16    : i16,
+  vU16    : u16,
+  vI32    : i32,
+  vU32    : u32,
+  vI64    : i64,
+  vU64    : u64,
+  vF32    : f32,
+  vF64    : f64,
+  vBool   : bool,
+  vString : string,
+  vEnum   : Colour,
+  vText   : Text
+}
+
+sequence<UserId> UserIds;
+sequence<StrongEnum, 2> FewColours;
+optional<StrongString> MaybeName;
+
+struct Containers
+{
+  ids       : UserIds,
+  colours   : FewColours,
+  maybeName : MaybeName,
+  any       : AnyId
+}
+
+class Shop
+{
+  var owner      : UserId [static];
+  var colour     : StrongEnum [static];
+  var label      : StrongString [writable, confirmed];
+  var everything : Everything [writable, confirmed];
+  var containers : Containers [writable, confirmed];
+
+  fn find(order: OrderId) -> UserId [const];
+  fn rename(name: StrongString, colour: StrongEnum) -> StrongString;
+
+  event served(user: UserId, name: StrongString);
+}

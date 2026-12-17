@@ -31,7 +31,7 @@
 
 (defconst stl-storage-type-keywords
   '("class" "struct" "enum" "variant" "interface"
-    "sequence" "array" "optional" "quantity" "alias"))
+    "sequence" "array" "optional" "quantity" "alias" "strong_type"))
 
 (defconst stl-member-keywords
   '("var" "fn" "event"))

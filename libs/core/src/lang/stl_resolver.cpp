@@ -30,6 +30,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/unit.h"
@@ -488,6 +489,16 @@ public:
                    ensureFindType(statement.typeName, "type not found", TypeKind::valueType));
 
     addType([&spec]() { return AliasType::make(spec); }, spec.qualifiedName, statement.identifier);
+  }
+
+  void operator()(const StlStrongTypeStatement& statement)
+  {
+    AliasSpec spec(statement.identifier.lexeme(),
+                   computeQualifiedName(packagePrefix_, statement.identifier.lexeme()),
+                   generateDescription(statement.description),
+                   ensureFindType(statement.typeName, "type not found", TypeKind::valueType));
+
+    addType([&spec]() { return StrongTypeType::make(spec); }, spec.qualifiedName, statement.identifier);
   }
 
   void operator()(const StlOptionalTypeStatement& statement)

@@ -25,6 +25,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -885,6 +886,14 @@ CustomTypeData makeCustomTypeData(const CustomType* type)
     {
       AliasTypeSpec spec;
       spec.aliasedType = getQualifiedTypeName(*type.getAliasedType());
+      result_.emplace<AliasTypeSpec>(std::move(spec));
+    }
+
+    // other participants see a strong type as an alias of the type it wraps
+    void apply(const StrongTypeType& type) override
+    {
+      AliasTypeSpec spec;
+      spec.aliasedType = getQualifiedTypeName(*type.getWrappedType());
       result_.emplace<AliasTypeSpec>(std::move(spec));
     }
 
@@ -2281,6 +2290,19 @@ public:
       const auto* remoteAlias = remoteType_->asAliasType();
       checkForLoss(remoteAlias != nullptr ? *remoteAlias->getAliasedType().type() : *remoteType_,
                    *type.getAliasedType().type());
+    }
+  }
+
+  // checked as an alias of the type it wraps, which is what other participants see
+  void apply(const StrongTypeType& type) override
+  {
+    apply(static_cast<const CustomType&>(type));
+
+    if (lossy_ != nullptr)
+    {
+      const auto* remoteAlias = remoteType_->asAliasType();
+      checkForLoss(remoteAlias != nullptr ? *remoteAlias->getAliasedType().type() : *remoteType_,
+                   *type.getWrappedType().type());
     }
   }
 

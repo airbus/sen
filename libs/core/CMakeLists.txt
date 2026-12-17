@@ -150,6 +150,7 @@ set(meta_public_headers
     include/sen/core/meta/quantity_traits.h
     include/sen/core/meta/sequence_type.h
     include/sen/core/meta/sequence_traits.h
+    include/sen/core/meta/strong_type_type.h
     include/sen/core/meta/struct_traits.h
     include/sen/core/meta/struct_type.h
     include/sen/core/meta/time_types.h
@@ -184,6 +185,7 @@ set(meta_sources
     src/meta/property.cpp
     src/meta/quantity_type.cpp
     src/meta/sequence_type.cpp
+    src/meta/strong_type_type.cpp
     src/meta/struct_type.cpp
     src/meta/type.cpp
     src/meta/type_match.cpp

@@ -13,7 +13,7 @@ syn match   stlDocParam         contained "@param\s\+\S\+"
 
 " --- Storage types (declaration openers) -----------------------------------
 syn keyword stlStorageType      class struct enum variant interface
-syn keyword stlStorageType      sequence array optional quantity alias
+syn keyword stlStorageType      sequence array optional quantity alias strong_type
 
 " --- Class members ---------------------------------------------------------
 syn keyword stlMemberKeyword    var fn event

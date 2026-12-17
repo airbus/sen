@@ -120,6 +120,7 @@ TEST(AnStlToken, IsConvertibleToString)
                                       StlTokenType::keywordArray,
                                       StlTokenType::keywordQuantity,
                                       StlTokenType::keywordAlias,
+                                      StlTokenType::keywordStrongType,
                                       StlTokenType::keywordSelect,
                                       StlTokenType::keywordWhere,
                                       StlTokenType::keywordFrom,

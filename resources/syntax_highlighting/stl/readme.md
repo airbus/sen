@@ -20,7 +20,7 @@ instructions.
 Every highlighter in this directory covers the same language surface:
 
 - **Declaration openers** — `class`, `struct`, `enum`, `variant`, `interface`,
-  `sequence`, `array`, `optional`, `quantity`, `alias`.
+  `sequence`, `array`, `optional`, `quantity`, `alias`, `strong_type`.
 - **Member keywords** — `var`, `fn`, `event`.
 - **Control / inheritance** — `package`, `import`, `extends`, `implements`,
   `abstract`.

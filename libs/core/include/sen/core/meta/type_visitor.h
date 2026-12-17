@@ -66,6 +66,7 @@ public:
   virtual void apply(const ClassType& type) = 0;
   virtual void apply(const QuantityType& type) = 0;
   virtual void apply(const AliasType& type) = 0;
+  virtual void apply(const StrongTypeType& type) = 0;
   virtual void apply(const OptionalType& type) = 0;
 };
 
@@ -115,6 +116,7 @@ public:
   void apply(const ClassType& type) override;
   void apply(const QuantityType& type) override;
   void apply(const AliasType& type) override;
+  void apply(const StrongTypeType& type) override;
   void apply(const OptionalType& type) override;
 };
 

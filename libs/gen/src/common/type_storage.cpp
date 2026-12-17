@@ -27,6 +27,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -695,9 +696,22 @@ inja::json TypeStorage::toJson(const sen::StructField& field) const
 
   auto fieldType = field.type->isAliasType() ? field.type->asAliasType()->getAliasedType() : field.type;
 
+  // a strong type holds its value, reached through get()
+  std::string unwrap;
+  std::string valueQualType = absolute;
+  if (const auto* strong = fieldType->asStrongTypeType(); strong != nullptr)
+  {
+    unwrap = ".get()";
+    const auto wrapped = strong->getWrappedType();
+    fieldType = wrapped->isAliasType() ? wrapped->asAliasType()->getAliasedType() : wrapped;
+    valueQualType = std::get<0>(cppTypeName(*fieldType));
+  }
+
   inja::json data;
   data["type"] = relative;
   data["qualType"] = absolute;
+  data["unwrap"] = unwrap;
+  data["valueQualType"] = valueQualType;
   data["senType"] = senRel;
   data["senQual"] = getSenQual(*field.type);
   data["pyAnnotationType"] = PythonAnnotationName::get(*field.type);
@@ -731,10 +745,23 @@ inja::json TypeStorage::toJson(const sen::VariantField& field) const
 
   auto fieldType = field.type->isAliasType() ? field.type->asAliasType()->getAliasedType() : field.type;
 
+  // a strong type holds its value, reached through get()
+  std::string unwrap;
+  std::string valueQualType = absolute;
+  if (const auto* strong = fieldType->asStrongTypeType(); strong != nullptr)
+  {
+    unwrap = ".get()";
+    const auto wrapped = strong->getWrappedType();
+    fieldType = wrapped->isAliasType() ? wrapped->asAliasType()->getAliasedType() : wrapped;
+    valueQualType = std::get<0>(cppTypeName(*fieldType));
+  }
+
   inja::json data;
   data["type"] = relative;
   data["key"] = field.key;
   data["qualType"] = absolute;
+  data["unwrap"] = unwrap;
+  data["valueQualType"] = valueQualType;
   data["senType"] = field.type->getName();
   data["senQual"] = getSenQual(*field.type);
   data["isTypeAlias"] = field.type->isAliasType();
@@ -929,6 +956,22 @@ inja::json TypeStorage::toJson(const sen::AliasType& type) const
   data["isNotSequence"] = !type.getAliasedType()->isSequenceType();
   data["isClassType"] = false;
   data["namespace"] = computeCppNamespace(type);
+
+  return data;
+}
+
+inja::json TypeStorage::toJson(const sen::StrongTypeType& type) const
+{
+  inja::json data;
+  data["name"] = type.getName();
+  data["qualType"] = std::get<0>(cppTypeName(type));
+  data["senQual"] = getSenQual(type);
+  data["jsonAliasedSchemaType"] = JSONSchemaRef::get(*type.getWrappedType());
+  data["description"] = escapeInvalidStringCharacters(type.getDescription());
+  data["qualAlias"] = std::get<0>(cppTypeName(*type.getWrappedType()));
+  data["isClassType"] = false;
+  data["namespace"] = computeCppNamespace(type);
+  data["publicSymbols"] = publicSymbols_;
 
   return data;
 }
@@ -1292,7 +1335,20 @@ inja::json TypeStorage::toJson(std::shared_ptr<const sen::Property> prop) const
 
   {
     auto propType = prop->getType()->isAliasType() ? prop->getType()->asAliasType()->getAliasedType() : prop->getType();
+
+    // a strong type holds its value, reached through get()
+    std::string unwrap;
+    std::string valueQualType = absolute;
+    if (const auto* strong = propType->asStrongTypeType(); strong != nullptr)
+    {
+      unwrap = ".get()";
+      const auto wrapped = strong->getWrappedType();
+      propType = wrapped->isAliasType() ? wrapped->asAliasType()->getAliasedType() : wrapped;
+      valueQualType = std::get<0>(cppTypeName(*propType));
+    }
     addIsTypeInfo(data, propType.type());
+    data["unwrap"] = unwrap;
+    data["valueQualType"] = valueQualType;
   }
 
   switch (prop->getCategory())

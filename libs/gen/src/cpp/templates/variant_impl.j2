@@ -139,9 +139,9 @@ std::function<::sen::lang::Value(const void*)> sen::VariantTraits<{{ qualType }}
 ## if field.isStructType or field.isVariantType
       return [fieldGetter = ::sen::VariantTraits<{{ field.qualType }}>::getFieldValueGetterFunction(fields.subspan(1U))](const void* variantAddr) -> ::sen::lang::Value { const auto* held = std::get_if<{{ field.key }}>(static_cast<const {{ qualType }}*>(variantAddr)); if (held == nullptr) { return ::sen::lang::VariantAccessError {}; } return fieldGetter(held); };
 ## else if field.isNativeType
-      return [](const void* variantAddr) -> ::sen::lang::Value { const auto* held = std::get_if<{{ field.key }}>(static_cast<const {{ qualType }}*>(variantAddr)); if (held == nullptr) { return ::sen::lang::VariantAccessError {}; } return *held; };
+      return [](const void* variantAddr) -> ::sen::lang::Value { const auto* held = std::get_if<{{ field.key }}>(static_cast<const {{ qualType }}*>(variantAddr)); if (held == nullptr) { return ::sen::lang::VariantAccessError {}; } return {% if field.unwrap != "" %}held->get(){% else %}*held{% endif %}; };
 ## else if field.isEnum
-      return [](const void* variantAddr) -> ::sen::lang::Value { const auto* held = std::get_if<{{ field.key }}>(static_cast<const {{ qualType }}*>(variantAddr)); if (held == nullptr) { return ::sen::lang::VariantAccessError {}; } return static_cast<std::underlying_type_t<{{ field.qualType }}>>(*held); };
+      return [](const void* variantAddr) -> ::sen::lang::Value { const auto* held = std::get_if<{{ field.key }}>(static_cast<const {{ qualType }}*>(variantAddr)); if (held == nullptr) { return ::sen::lang::VariantAccessError {}; } return static_cast<std::underlying_type_t<{{ field.valueQualType }}>>({% if field.unwrap != "" %}held->get(){% else %}*held{% endif %}); };
 ## else if field.isDurationType
       return [](const void* variantAddr) -> ::sen::lang::Value { const auto* held = std::get_if<{{ field.key }}>(static_cast<const {{ qualType }}*>(variantAddr)); if (held == nullptr) { return ::sen::lang::VariantAccessError {}; } return held->toSeconds(); };
 ## else if field.isQuantityType

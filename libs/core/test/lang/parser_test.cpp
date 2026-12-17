@@ -297,6 +297,40 @@ class CPrint
 }
 
 /// @test
+/// Parses a strong_type declaration into its name, wrapped type name and both comments, and
+/// rejects one that leaves out the wrapped type or the name.
+/// @requirements(SEN-363)
+TEST(Parser, strongType)
+{
+  {
+    std::string program = R"(
+package test;
+
+// a user identifier
+strong_type<sen.kernel.Id> UserId; // shown to operators
+)";
+
+    StlScanner scanner(program);
+    StlParser parser(scanner.scanTokens());
+    const auto statements = parser.parse();
+    ASSERT_EQ(statements.size(), 2U);
+
+    const auto* strong = std::get_if<sen::lang::StlStrongTypeStatement>(&statements[1]);
+    ASSERT_NE(strong, nullptr);
+    EXPECT_EQ(strong->identifier.lexeme(), "UserId");
+    EXPECT_EQ(strong->typeName.qualifiedName, "sen.kernel.Id");
+    ASSERT_EQ(strong->description.size(), 2U);
+  }
+
+  for (const std::string program: {"package test; strong_type<> UserId;", "package test; strong_type<u32>;"})
+  {
+    StlScanner scanner(program);
+    StlParser parser(scanner.scanTokens());
+    EXPECT_ANY_THROW(std::ignore = parser.parse()) << program;
+  }
+}
+
+/// @test
 /// Scans a SELECT query with no WHERE clause into nine tokens and parses it into the queried type
 /// name and the session and bus names.
 /// @requirements(SEN-363)

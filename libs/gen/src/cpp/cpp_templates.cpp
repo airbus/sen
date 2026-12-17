@@ -21,6 +21,8 @@
 #include "cpp_templates/quantity_impl.h"
 #include "cpp_templates/sequence_decl.h"
 #include "cpp_templates/sequence_impl.h"
+#include "cpp_templates/strong_type_decl.h"
+#include "cpp_templates/strong_type_impl.h"
 #include "cpp_templates/struct_decl.h"
 #include "cpp_templates/struct_impl.h"
 #include "cpp_templates/variant_decl.h"
@@ -42,6 +44,7 @@ CppTemplateSet makeCppBaseHeaderTemplates(inja::Environment& env) noexcept
   result.variantType = env.parse(sen::decompressSymbolToString(variant_decl, variant_declSize));
   result.sequenceType = env.parse(sen::decompressSymbolToString(sequence_decl, sequence_declSize));
   result.aliasType = env.parse(sen::decompressSymbolToString(alias_decl, alias_declSize));
+  result.strongTypeType = env.parse(sen::decompressSymbolToString(strong_type_decl, strong_type_declSize));
   result.optionalType = env.parse(sen::decompressSymbolToString(optional_decl, optional_declSize));
   result.quantityType = env.parse(sen::decompressSymbolToString(quantity_decl, quantity_declSize));
   result.classType = env.parse(sen::decompressSymbolToString(class_decl, class_declSize));
@@ -58,6 +61,7 @@ CppTemplateSet makeCppImplTemplates(inja::Environment& env) noexcept
   result.variantType = env.parse(sen::decompressSymbolToString(variant_impl, variant_implSize));
   result.sequenceType = env.parse(sen::decompressSymbolToString(sequence_impl, sequence_implSize));
   result.aliasType = env.parse("");
+  result.strongTypeType = env.parse(sen::decompressSymbolToString(strong_type_impl, strong_type_implSize));
   result.optionalType = env.parse(sen::decompressSymbolToString(optional_impl, optional_implSize));
   result.quantityType = env.parse(sen::decompressSymbolToString(quantity_impl, quantity_implSize));
   result.classType = env.parse(sen::decompressSymbolToString(class_impl, class_implSize));
