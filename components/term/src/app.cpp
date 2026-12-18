@@ -600,34 +600,8 @@ bool App::handleInputKey(const ftxui::Event& event)
 {
   auto& buf = ui_->inputPane.getBuffer();
 
-  if (event == ftxui::Event::Return)
+  if (handleInputSubmit(event) || handleInputRecall(event))
   {
-    if (ui_->inputTruncated)
-    {
-      // The line is not what the user meant to send: submitting it reports a parse failure that
-      // names text they never typed.
-      ui_->commandPane.scrollToBottom();
-      appendInfo("This line was cut at " + std::to_string(maxLineBytes) +
-                 " bytes, so it is not what you sent. Escape clears it; edit it to send it anyway.");
-      return true;
-    }
-    ui_->cursorPos = 0;
-    ui_->commandPane.scrollToBottom();
-    ui_->inputPane.submit();
-    return true;
-  }
-  if (event == ftxui::Event::ArrowUp)
-  {
-    ui_->inputPane.historyUp();
-    ui_->cursorPos = checkedConversion<int>(buf.size());
-    // The line is a recalled one now, not the truncated one the hold was about.
-    ui_->inputTruncated = false;
-    return true;
-  }
-  if (event == ftxui::Event::ArrowDown)
-  {
-    ui_->inputPane.historyDown();
-    ui_->cursorPos = checkedConversion<int>(buf.size());
     return true;
   }
 
@@ -653,33 +627,88 @@ bool App::handleInputKey(const ftxui::Event& event)
     return true;
   }
 
-  if (event.is_character())
-  {
-    // Pasted text arrives here one character at a time, so this is the only place it can be bounded.
-    // Without a bound, a line long enough to fill the screen leaves the term alive but unable to act on
-    // a key: it re-wraps the whole buffer every frame and the layout gives the output pane no rows.
-    if (buf.size() + event.character().size() > maxLineBytes)
-    {
-      if (!ui_->inputFullReported)
-      {
-        appendInfo("The command line is full at " + std::to_string(maxLineBytes) +
-                   " bytes, and the rest was dropped. Escape clears the line.");
-        ui_->inputFullReported = true;
-      }
-      ui_->inputTruncated = true;
-      return true;
-    }
-    buf.insert(checkedConversion<std::size_t>(ui_->cursorPos), event.character());
-    ui_->cursorPos += checkedConversion<int>(event.character().size());
-    ui_->inputFullReported = false;
+  return handleInputCharacter(event);
+}
 
-    // The hold goes too. Refuse a two-byte character at 8,191 bytes and then type a one-byte one: the
-    // insert succeeds, and without this the line still says it was cut and to "edit it to send it
-    // anyway", which is the one thing the user has just done.
+bool App::handleInputSubmit(const ftxui::Event& event)
+{
+  if (event != ftxui::Event::Return)
+  {
+    return false;
+  }
+
+  if (ui_->inputTruncated)
+  {
+    // The line is not what the user meant to send: submitting it reports a parse failure that
+    // names text they never typed.
+    ui_->commandPane.scrollToBottom();
+    appendInfo("This line was cut at " + std::to_string(maxLineBytes) +
+               " bytes, so it is not what you sent. Escape clears it; edit it to send it anyway.");
+    return true;
+  }
+
+  ui_->cursorPos = 0;
+  ui_->commandPane.scrollToBottom();
+  ui_->inputPane.submit();
+  return true;
+}
+
+bool App::handleInputRecall(const ftxui::Event& event)
+{
+  auto& buf = ui_->inputPane.getBuffer();
+
+  if (event == ftxui::Event::ArrowUp)
+  {
+    ui_->inputPane.historyUp();
+    ui_->cursorPos = checkedConversion<int>(buf.size());
+    // The line is a recalled one now, not the truncated one the hold was about.
     ui_->inputTruncated = false;
     return true;
   }
+
+  if (event == ftxui::Event::ArrowDown)
+  {
+    ui_->inputPane.historyDown();
+    ui_->cursorPos = checkedConversion<int>(buf.size());
+    return true;
+  }
+
   return false;
+}
+
+bool App::handleInputCharacter(const ftxui::Event& event)
+{
+  if (!event.is_character())
+  {
+    return false;
+  }
+
+  auto& buf = ui_->inputPane.getBuffer();
+
+  // Pasted text arrives here one character at a time, so this is the only place it can be bounded.
+  // Without a bound, a line long enough to fill the screen leaves the term alive but unable to act on
+  // a key: it re-wraps the whole buffer every frame and the layout gives the output pane no rows.
+  if (buf.size() + event.character().size() > maxLineBytes)
+  {
+    if (!ui_->inputFullReported)
+    {
+      appendInfo("The command line is full at " + std::to_string(maxLineBytes) +
+                 " bytes, and the rest was dropped. Escape clears the line.");
+      ui_->inputFullReported = true;
+    }
+    ui_->inputTruncated = true;
+    return true;
+  }
+
+  buf.insert(checkedConversion<std::size_t>(ui_->cursorPos), event.character());
+  ui_->cursorPos += checkedConversion<int>(event.character().size());
+  ui_->inputFullReported = false;
+
+  // The hold goes too. Refuse a two-byte character at 8,191 bytes and then type a one-byte one: the
+  // insert succeeds, and without this the line still says it was cut and to "edit it to send it
+  // anyway", which is the one thing the user has just done.
+  ui_->inputTruncated = false;
+  return true;
 }
 
 ftxui::Component App::createInputComponent()
