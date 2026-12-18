@@ -93,6 +93,7 @@ private:
   const T& object_;
   sen::TimeStamp lastTimeStamp_;
   SpatialVariant lastSpatial_;
+  bool spatialOriginInitialized_ = false;
 };
 // --8<-- [end:dead_reckoner]
 
@@ -117,9 +118,9 @@ private:
 
 template <typename T>
 inline DeadReckoner<T>::DeadReckoner(const T& object, DrConfig config)
-  : DeadReckonerTemplateBase<T>(config), object_ {object}
+  : DeadReckonerTemplateBase<T>(config), object_ {object}, lastSpatial_ {object.getSpatial()}
 {
-  DeadReckonerBase::setCachedSituation(toSituation(object_.getSpatial()));
+  this->initializeSituation(toSituation(lastSpatial_), static_cast<SpatialAlgorithm>(lastSpatial_.index()));
 }
 
 template <typename T>
@@ -137,24 +138,24 @@ inline GeodeticSituation DeadReckoner<T>::geodeticSituation(sen::TimeStamp timeS
 {
   if (!this->isGeodeticSituationCached(timeStamp))
   {
-    const auto situation = extrapolateAt(timeStamp);
+    const auto current = situation(timeStamp);
 
     if (!isBodyReferenced(lastSpatial_))
     {
-      this->setCachedGeodeticSituation(impl::toGeodeticSituation(situation));
+      this->setCachedGeodeticSituation(impl::toGeodeticSituation(current));
     }
     else
     {
-      const auto geoLocation = impl::toLla(situation.worldLocation);
-      const auto nedOrientation = impl::ecefToNed(situation.orientation, geoLocation);
-      this->setCachedGeodeticSituation(GeodeticSituation {situation.isFrozen,
-                                                          situation.timeStamp,
+      const auto geoLocation = impl::toLla(current.worldLocation);
+      const auto nedOrientation = impl::ecefToNed(current.orientation, geoLocation);
+      this->setCachedGeodeticSituation(GeodeticSituation {current.isFrozen,
+                                                          current.timeStamp,
                                                           geoLocation,
                                                           nedOrientation,
-                                                          impl::bodyToNed(situation.velocityVector, nedOrientation),
-                                                          situation.angularVelocity,
-                                                          impl::bodyToNed(situation.accelerationVector, nedOrientation),
-                                                          situation.angularAcceleration});
+                                                          impl::bodyToNed(current.velocityVector, nedOrientation),
+                                                          current.angularVelocity,
+                                                          impl::bodyToNed(current.accelerationVector, nedOrientation),
+                                                          current.angularAcceleration});
     }
   }
   return this->getCachedGeodeticSituation();
@@ -255,7 +256,7 @@ inline Situation DeadReckoner<T>::extrapolateAt(sen::TimeStamp time)
   const auto update = Parent::extrapolate(lastSpatial_, time, lastTimeStamp_);
 
   // A producer may publish a different algorithm at any time, so the frame is read each query.
-  return isBodyReferenced(lastSpatial_) ? update : DeadReckonerBase::smoothIfEnabled(update);
+  return isBodyReferenced(lastSpatial_) ? this->unsmoothed(update) : this->smoothIfEnabled(update);
 }
 
 template <typename T>
@@ -268,10 +269,11 @@ inline bool DeadReckoner<T>::isBodyReferenced(const SpatialVariant& spatial) noe
 template <typename T>
 void DeadReckoner<T>::updateSpatial(sen::TimeStamp time)
 {
-  if (const auto& newSpatial = object_.getSpatial(); newSpatial != lastSpatial_)
+  if (const auto& newSpatial = object_.getSpatial(); !spatialOriginInitialized_ || newSpatial != lastSpatial_)
   {
     lastSpatial_ = newSpatial;
     lastTimeStamp_ = spatialOrigin(time);
+    spatialOriginInitialized_ = true;
     this->invalidateCache();
   }
 }
