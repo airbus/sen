@@ -137,6 +137,25 @@ void readFile(const std::filesystem::path& fileName, std::string& contents)
 
 [[nodiscard]] bool isSingleWordAttribute(const StlAttribute& elem) { return elem.value.lexeme().empty(); }
 
+[[nodiscard]] std::string_view getTypeIdentity(const Type& type) noexcept
+{
+  return type.isCustomType() ? type.asCustomType()->getQualifiedName() : type.getName();
+}
+
+[[nodiscard]] const Type* stripAliases(const Type* type)
+{
+  while (type->isAliasType())
+  {
+    type = type->asAliasType()->getAliasedType().type();
+  }
+  return type;
+}
+
+[[nodiscard]] std::string_view getUnderlyingTypeIdentity(const Type& type)
+{
+  return getTypeIdentity(*stripAliases(&type));
+}
+
 // `@param`/`@return`/`@throws` lines are dropped from the joined description; per-arg `@param`
 // text is captured by validateComments() before this stage runs.
 [[nodiscard]] bool isDocAnnotation(std::string_view lexeme)
@@ -374,14 +393,10 @@ public:
     // different packages
     for (size_t i = 0; i < spec.fields.size(); i++)
     {
-      const auto outerTypeName = spec.fields[i].type->isCustomType()
-                                   ? spec.fields[i].type->asCustomType()->getQualifiedName()
-                                   : spec.fields[i].type->getName();
+      const auto outerTypeName = getTypeIdentity(*spec.fields[i].type);
       for (size_t j = i + 1; j < spec.fields.size(); j++)
       {
-        const auto innerTypeName = spec.fields[j].type->isCustomType()
-                                     ? spec.fields[j].type->asCustomType()->getQualifiedName()
-                                     : spec.fields[j].type->getName();
+        const auto innerTypeName = getTypeIdentity(*spec.fields[j].type);
         if (outerTypeName == innerTypeName)
         {
           std::string msg;
@@ -393,6 +408,44 @@ public:
 
           ErrorReporter::report(statement.identifier.codeLocation(), msg);
           throwRuntimeError(msg);
+        }
+      }
+    }
+
+    // detect user using aliases to get around the rule above and print a warning.
+    // since this has been possible for a long time, making it an error would break existing code.
+    std::vector<std::string_view> declaredIdentities;
+    std::vector<std::string_view> underlyingIdentities;
+    declaredIdentities.reserve(spec.fields.size());
+    underlyingIdentities.reserve(spec.fields.size());
+
+    for (const auto& field: spec.fields)
+    {
+      declaredIdentities.push_back(getTypeIdentity(*field.type));
+      underlyingIdentities.push_back(getUnderlyingTypeIdentity(*field.type));
+    }
+
+    for (size_t j = 1U; j < spec.fields.size(); ++j)
+    {
+      for (size_t i = 0U; i < j; ++i)
+      {
+        if (declaredIdentities[i] != declaredIdentities[j] && underlyingIdentities[i] == underlyingIdentities[j])
+        {
+          // TODO: suggest using strong_type aliases when that feature is supported.
+          std::string msg;
+          msg.append("variant '");
+          msg.append(spec.name);
+          msg.append("' alternatives '");
+          msg.append(declaredIdentities[i]);
+          msg.append("' and '");
+          msg.append(declaredIdentities[j]);
+          msg.append("' resolve to the same underlying type '");
+          msg.append(underlyingIdentities[j]);
+          msg.append("'; they cannot be distinguished by type.");
+
+          const auto& token = statement.elements[j].typeName.path.back();
+          ErrorReporter::report(token.codeLocation(), msg, token.lexeme().size(), true);
+          break;
         }
       }
     }
