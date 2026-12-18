@@ -16,6 +16,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_alias_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -80,6 +81,8 @@ void TypeVisitor::apply(const DurationType& type) { apply(static_cast<const Quan
 void TypeVisitor::apply(const TimestampType& type) { apply(static_cast<const QuantityType&>(type)); }
 
 void TypeVisitor::apply(const AliasType& type) { apply(static_cast<const CustomType&>(type)); }
+
+void TypeVisitor::apply(const StrongAliasType& type) { apply(static_cast<const CustomType&>(type)); }
 
 void TypeVisitor::apply(const OptionalType& type) { apply(static_cast<const CustomType&>(type)); }
 

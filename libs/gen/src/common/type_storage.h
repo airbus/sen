@@ -68,6 +68,7 @@ private:
   [[nodiscard]] inja::json toJson(const sen::VariantType& type) const;
   [[nodiscard]] inja::json toJson(const sen::SequenceType& type) const;
   [[nodiscard]] inja::json toJson(const sen::AliasType& type) const;
+  [[nodiscard]] inja::json toJson(const sen::StrongAliasType& type) const;
   [[nodiscard]] inja::json toJson(const sen::OptionalType& type) const;
   [[nodiscard]] inja::json toJson(const sen::QuantityType& type) const;
   [[nodiscard]] inja::json toJson(const sen::ClassType& type) const;

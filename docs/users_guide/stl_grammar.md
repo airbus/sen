@@ -19,7 +19,7 @@ the parser is correct. Please open an issue so we can reconcile.
 | File structure        | `import`, `package`                                            |
 | Type declarations     | `class`, `struct`, `enum`, `variant`                           |
 | Type modifiers        | `abstract`, `extends`                                          |
-| Type constructors     | `sequence`, `array`, `optional`, `quantity`, `alias`           |
+| Type constructors     | `sequence`, `array`, `optional`, `quantity`, `alias`, `strong_type` |
 | Class body            | `var`, `fn`, `event`                                           |
 | Boolean literals      | `true`, `false`                                                |
 | Query language        | `SELECT`, `FROM`, `WHERE`, `BETWEEN`, `IN`, `NOT`, `AND`, `OR` |
@@ -175,6 +175,7 @@ topLevelDeclaration ::= structDecl
                       | arrayDecl
                       | optionalDecl
                       | aliasDecl
+                      | strongTypeDecl
                       | quantityDecl
 ```
 
@@ -281,6 +282,22 @@ alias DeviceId u64;
 alias NameList NameSequence;
 ```
 
+A strong type is a distinct type in the generated C++ (`SEN_STRONG_TYPE`) that
+holds a value of the wrapped type:
+
+```ebnf
+strongTypeDecl ::= 'strong_type' '<' typeExpr '>' identifier ';'
+```
+
+```rust
+strong_type<u32>    UserId;
+strong_type<string> UserName;
+```
+
+The wrapped type must be a numeric type, an enum, `bool` or `string`, or a
+plain alias of one of those; the resolver rejects anything else. On the wire a
+strong type is its wrapped value.
+
 ### 3.7 Quantity
 
 ```ebnf
@@ -331,7 +348,7 @@ ItemList
 ```
 
 A type expression is always a **name**. The bracketed forms `sequence<T>`,
-`array<T, N>`, `optional<T>` and `quantity<T, unit>` belong to the declarations
+`array<T, N>`, `optional<T>`, `quantity<T, unit>` and `strong_type<T>` belong to the declarations
 in section 3, which give the container a name; they cannot be written inline
 where a type is expected. So a property, struct field, parameter, return type or
 alias refers to a container by the name it was declared with:
@@ -381,6 +398,8 @@ the shipped syntax-highlighter indentation follow them.
   implementation. Don't write `var x : u32 = 5 [static];` even though the
   tokenizer may not complain.
 * **`alias` has no `=`**: the name and the aliased type sit side-by-side.
+* **`strong_type` uses generic-style brackets, `alias` does not**:
+  `strong_type<u32> UserId;` but `alias UserId u32;`.
 * **`quantity` uses generic-style brackets**: `quantity<base, unit> Name`,
   not `quantity Name : base in unit`.
 * **`quantity` unit is the abbreviation, not the long name**: write

@@ -24,7 +24,7 @@
             <Keywords name="Folders in comment, open"></Keywords>
             <Keywords name="Folders in comment, middle"></Keywords>
             <Keywords name="Folders in comment, close"></Keywords>
-            <Keywords name="Keywords1">class struct enum variant interface sequence array optional quantity alias</Keywords>
+            <Keywords name="Keywords1">class struct enum variant interface sequence array optional quantity alias strong_type</Keywords>
             <Keywords name="Keywords2">var fn event</Keywords>
             <Keywords name="Keywords3">package import extends implements abstract</Keywords>
             <Keywords name="Keywords4">static static_no_config writable confirmed bestEffort const local tag min max</Keywords>

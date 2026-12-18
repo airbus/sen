@@ -168,9 +168,9 @@ std::function<::sen::lang::Value(const void*)> sen::VariantTraits<{{ qualType }}
 ## if field.isStructType or field.isVariantType
       return [fieldGetter = ::sen::VariantTraits<{{ field.qualType }}>::getFieldValueGetterFunction(fields.subspan(1U))](const void* structAddr){ return fieldGetter(&(static_cast<const {{ qualType }}*>(structAddr)->{{ field.name }})); };
 ## else if field.isNativeType
-      return [](const void* structAddr){ return static_cast<const {{ qualType }}*>(structAddr)->{{ field.name }}; };
+      return [](const void* structAddr){ return static_cast<const {{ qualType }}*>(structAddr)->{{ field.name }}{{ field.unwrap }}; };
 ## else if field.isEnum
-      return [](const void* structAddr){ return static_cast<std::underlying_type_t<{{ field.qualType }}>>(static_cast<const {{ qualType }}*>(structAddr)->{{ field.name }}); };
+      return [](const void* structAddr){ return static_cast<std::underlying_type_t<{{ field.valueQualType }}>>(static_cast<const {{ qualType }}*>(structAddr)->{{ field.name }}{{ field.unwrap }}); };
 ## else if field.isDurationType
       return [](const void* structAddr){ return (static_cast<const {{ qualType }}*>(structAddr)->{{ field.name }}).toSeconds(); };
 ## else if field.isQuantityType

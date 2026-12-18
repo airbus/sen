@@ -19,6 +19,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_alias_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -894,6 +895,8 @@ public:
   void apply(const ClassType& type) override { applyChecker<ClassChecker>(type); }
 
   void apply(const AliasType& type) override { applyChecker<AliasChecker>(type); }
+
+  void apply(const StrongAliasType& type) override { type.getWrappedType()->accept(*this); }
 
   void apply(const OptionalType& type) override { applyChecker<OptionalChecker>(type); }
 

@@ -10,7 +10,9 @@
 #include "sen/core/lang/stl_resolver.h"
 #include "sen/core/lang/stl_scanner.h"
 #include "sen/core/lang/stl_statement.h"
+#include "sen/core/meta/alias_type.h"
 #include "sen/core/meta/class_type.h"
+#include "sen/core/meta/strong_alias_type.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -568,6 +570,70 @@ quantity<string, deg> QuantityUnderTest;
 
   // act + assert
   ASSERT_ANY_THROW([[maybe_unused]] const auto typeSet {resolve(stlFileWithInvalidQuantity)});
+}
+
+/// @test
+/// A strong_type resolves to a StrongAliasType wrapping the declared type, for every basic type it
+/// may wrap: numbers of every width, bool, string, an enum, and a plain alias of those. A plain
+/// alias of a strong type stays a plain alias.
+TEST_F(AStlResolver, CorrectlyResolvesStrongTypes)
+{
+  // arrange
+  const std::vector<std::string> wrapped {
+    "u8", "i16", "u16", "i32", "u32", "i64", "u64", "f32", "f64", "bool", "string", "Colour", "Small"};
+
+  std::string stlFile = "package test.strong;\nenum Colour : u8 { red, green }\nalias Small u8;\n";
+  for (std::size_t i = 0U; i < wrapped.size(); ++i)
+  {
+    stlFile += "strong_type<" + wrapped[i] + "> Strong" + std::to_string(i) + ";\n";
+  }
+  stlFile += "alias StrongAlias Strong0;\n";
+
+  // act
+  const auto* typeSet {resolve(stlFile)};
+
+  // assert
+  ASSERT_NE(typeSet, nullptr);
+  ASSERT_EQ(typeSet->types.size(), wrapped.size() + 3U);
+
+  for (std::size_t i = 0U; i < wrapped.size(); ++i)
+  {
+    const auto* strong = typeSet->types[i + 2U]->asStrongAliasType();
+    ASSERT_NE(strong, nullptr) << wrapped[i];
+    EXPECT_FALSE(strong->isAliasType()) << wrapped[i];
+    EXPECT_EQ(strong->getQualifiedName(), "test.strong.Strong" + std::to_string(i));
+    EXPECT_EQ(strong->getWrappedType()->getName(), wrapped[i]);
+  }
+
+  const auto* alias = typeSet->types.back()->asAliasType();
+  ASSERT_NE(alias, nullptr);
+  EXPECT_TRUE(alias->getAliasedType()->isStrongAliasType());
+}
+
+/// @test
+/// A strong_type may only wrap a number, an enum, a bool or a string: a struct, a sequence, a
+/// quantity, another strong_type and an undeclared type are all rejected.
+TEST_F(AStlResolver, ThrowsIfAStrongTypeWrapsAnUnsupportedType)
+{
+  const std::vector<std::string> wrapped {"Point", "Numbers", "Meters", "UserId", "UnknownType"};
+
+  for (const auto& name: wrapped)
+  {
+    // arrange
+    const std::string stlFile = R"(
+package test.strong;
+
+struct Point { x : f32 }
+sequence<u32> Numbers;
+quantity<f32, m> Meters;
+strong_type<u32> UserId;
+
+strong_type<)" + name + R"(> Wrapper;
+)";
+
+    // act + assert
+    EXPECT_ANY_THROW([[maybe_unused]] const auto typeSet {resolve(stlFile)}) << name;
+  }
 }
 
 /// @test

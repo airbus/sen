@@ -136,6 +136,7 @@ public:
   DECL_IS_TYPE_FUNC(VariantType)
   DECL_IS_TYPE_FUNC(QuantityType)
   DECL_IS_TYPE_FUNC(AliasType)
+  DECL_IS_TYPE_FUNC(StrongAliasType)
   DECL_IS_TYPE_FUNC(OptionalType)
 
 public:
