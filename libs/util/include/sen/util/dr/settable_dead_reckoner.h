@@ -115,6 +115,9 @@ inline SettableDeadReckoner<T>::SettableDeadReckoner(T& object, DrThreshold thre
   , threshold_ {thresholds}
   , orientationThresholdCos {cos(static_cast<f64>(threshold_.orientationThreshold) * 0.5)}
 {
+  // Seed the inherited situation queries. setSpatial() retains its independent publication state.
+  const auto& spatial = obj_.getSpatial();
+  this->initializeSituation(DeadReckoner<T>::toSituation(spatial), static_cast<SpatialAlgorithm>(spatial.index()));
 }
 
 template <typename T>

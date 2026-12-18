@@ -476,6 +476,87 @@ Situation movingAndAccelerating()
 }  // namespace
 
 /// @test
+/// The first query uses the current spatial even when it changed before the first read.
+TEST(DeadReckonerInitializationTest, firstQueryUsesLatestSpatial)
+{
+  TestEntity entity;
+  const auto moving = [](f64 x)
+  {
+    return TestSpatialVariant {std::in_place_index<static_cast<size_t>(SpatialAlgorithm::drFPW)>,
+                               TestFpsSpatial {{x, 200.0, 300.0}, false, {}, {10.0F, 0.0F, 0.0F}}};
+  };
+  entity.seed(moving(100.0));
+  DeadReckoner<TestEntity> reckoner {entity};
+  entity.seed(moving(110.0));
+
+  const auto first = reckoner.situation(tHalf);
+  EXPECT_EQ(first.timeStamp, tHalf);
+  EXPECT_DOUBLE_EQ(static_cast<f64>(first.worldLocation.x), 110.0);
+  EXPECT_FLOAT_EQ(static_cast<f32>(first.velocityVector.x), 10.0F);
+
+  entity.seed(moving(130.0));
+  const auto next = reckoner.situation(tSixTenths);
+  EXPECT_GT(next.worldLocation.x, first.worldLocation.x);
+  EXPECT_LT(static_cast<f64>(next.worldLocation.x), 130.0);
+}
+
+/// @test
+/// A first query at timestamp zero establishes the extrapolation origin for subsequent queries.
+TEST(DeadReckonerInitializationTest, firstQueryAtEpochEstablishesOrigin)
+{
+  TestEntity entity;
+  entity.seed(movingAlongX());
+  DeadReckoner<TestEntity> reckoner {entity};
+  const auto first = reckoner.situation(t0);
+  const auto second = reckoner.situation(tHalf);
+
+  EXPECT_DOUBLE_EQ(static_cast<f64>(first.worldLocation.x), 6378137.0);
+  EXPECT_NEAR(static_cast<f64>(second.worldLocation.x), 6378142.0, 0.01);
+}
+
+/// @test
+/// A first geodetic query returns the extrapolated commit-time position even with smoothing enabled.
+TEST(DeadReckonerInitializationTest, firstGeodeticQueryUsesCommitOrigin)
+{
+  TestEntityWithCommitTime entity;
+  entity.seed(movingAlongX());
+  entity.commitSource().setCommitTime(t1);
+  DeadReckoner<TestEntityWithCommitTime> reckoner {entity};
+  const auto first = reckoner.geodeticSituation(t3);
+
+  EXPECT_EQ(first.timeStamp, t3);
+  EXPECT_NEAR(static_cast<f64>(first.worldLocation.altitude), 20.0, 0.01);
+  EXPECT_NEAR(static_cast<f64>(reckoner.situation(t3).worldLocation.x), 6378157.0, 0.01);
+}
+
+/// @test
+/// The settable reckoner initializes its inherited situation from the object's spatial.
+TEST(SettableDeadReckonerTest, firstQueryUsesObjectSpatial)
+{
+  TestEntity entity;
+  entity.seed(movingAlongX());
+  SettableDeadReckoner<TestEntity> reckoner {entity};
+  const auto first = reckoner.situation(tHalf);
+
+  EXPECT_EQ(first.timeStamp, tHalf);
+  EXPECT_DOUBLE_EQ(static_cast<f64>(first.worldLocation.x), 6378137.0);
+  EXPECT_FLOAT_EQ(static_cast<f32>(first.velocityVector.x), 10.0F);
+}
+
+/// @test
+/// A static construction snapshot does not replace the algorithm configured for explicit updates.
+TEST(SettableDeadReckonerTest, explicitUpdatesKeepConfiguredAlgorithm)
+{
+  TestEntity entity;
+  SettableDeadReckoner<TestEntity> reckoner {entity};
+  EXPECT_EQ(reckoner.getConfig().algorithm, SpatialAlgorithm::drRVW);
+  auto input = movingAndAccelerating();
+  reckoner.updateSituation(input);
+  const auto result = reckoner.situation(t0);
+  EXPECT_EQ(result.velocityVector.x, input.velocityVector.x);
+}
+
+/// @test
 /// Defaults the configured algorithm to RVW, matching the extrapolation the class applied
 /// before the algorithm was configurable.
 /// @requirements(SEN-1058)
@@ -518,8 +599,7 @@ TEST(DeadReckonerAlgorithmTest, theConfiguredAlgorithmIsTheOneApplied)
 }
 
 /// @test
-/// Smoothing reaches a world referenced algorithm. The first query resets the smoothed solution
-/// because it is too far from the default, so the divergence shows on the second.
+/// Smoothing reaches a world referenced algorithm and corrects toward a subsequent update.
 /// @requirements(SEN-1058)
 TEST(DeadReckonerAlgorithmTest, aWorldAlgorithmIsSmoothed)
 {
@@ -530,8 +610,11 @@ TEST(DeadReckonerAlgorithmTest, aWorldAlgorithmIsSmoothed)
   // Feed the smoothing state
   std::ignore = reckoner.situation(tHalf);
 
+  auto update = movingAndAccelerating();
+  update.worldLocation.y = 100.0;
+  reckoner.updateSituation(update);
   const auto got = static_cast<f64>(reckoner.situation(tSixTenths).worldLocation.y);
-  const auto raw = static_cast<f64>(drRvw(movingAndAccelerating(), tSixTenths).worldLocation.y);
+  const auto raw = static_cast<f64>(drRvw(update, tSixTenths).worldLocation.y);
 
   EXPECT_NE(got, raw);
 }
@@ -582,6 +665,22 @@ TestSpatialVariant offAxisBodyReferenced()
 }
 
 }  // namespace
+
+/// @test
+/// The settable construction snapshot retains its spatial reference frame in geodetic queries.
+TEST(SettableDeadReckonerTest, firstGeodeticQueryUsesSpatialFrame)
+{
+  TestEntity entity;
+  entity.seed(offAxisBodyReferenced());
+  SettableDeadReckoner<TestEntity> reckoner {entity};
+  DeadReckoner<TestEntity> reference {entity};
+  const auto actual = reckoner.geodeticSituation(tHalf);
+  const auto expected = reference.geodeticSituation(tHalf);
+
+  EXPECT_NEAR(actual.velocityVector.x, expected.velocityVector.x, 1e-3);
+  EXPECT_NEAR(actual.velocityVector.y, expected.velocityVector.y, 1e-3);
+  EXPECT_NEAR(actual.velocityVector.z, expected.velocityVector.z, 1e-3);
+}
 
 /// @test
 /// A reckoner whose object changes algorithm reads it as one built on that algorithm would. The two

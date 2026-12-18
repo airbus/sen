@@ -252,6 +252,76 @@ TEST(DeadReckonerTest, situationCachePopulated)
 }
 
 /// @test
+/// The first update at epoch initializes smoothing and invalidates a previously cached epoch query.
+TEST(DeadReckonerTest, firstSituationInitializesSmoothingAtEpoch)
+{
+  TestDeadReckoner dr;
+  EXPECT_FALSE(dr.isSituationCached(initialTimeStamp));
+  EXPECT_FALSE(dr.isGeodeticSituationCached(initialTimeStamp));
+
+  const Situation input {false, initialTimeStamp, {100, 200, 300}, {0.5, 0.2, 0.1}, {10, -20, 35}};
+  dr.updateSituation(input);
+  const auto first = dr.situation(initialTimeStamp);
+  EXPECT_EQ(first.worldLocation.x, input.worldLocation.x);
+  EXPECT_EQ(first.velocityVector.x, input.velocityVector.x);
+  EXPECT_NEAR(first.orientation.psi, input.orientation.psi, absoluteError);
+  EXPECT_TRUE(dr.isSituationCached(initialTimeStamp));
+
+  auto next = input;
+  next.worldLocation.x = 110;
+  dr.updateSituation(next);
+  EXPECT_FALSE(dr.isSituationCached(initialTimeStamp));
+  const auto result = dr.situation(initialTimeStamp);
+  EXPECT_EQ(result.worldLocation.x, input.worldLocation.x);
+}
+
+/// @test
+/// A first query shortly after the initial update starts with the actual position and velocity.
+TEST(DeadReckonerTest, firstSmoothedExtrapolationStartsFromInput)
+{
+  DeadReckonerBase dr;
+  const Situation input {false, initialTimeStamp, {100, 200, 300}, {}, {10, 0, 0}};
+  dr.updateSituation(input);
+  const auto queryTime = initialTimeStamp + std::chrono::milliseconds(20);
+  const auto first = dr.situation(queryTime);
+  EXPECT_NEAR(first.worldLocation.x, 100.2, absoluteError);
+  EXPECT_NEAR(first.velocityVector.x, 10.0, absoluteError);
+}
+
+/// @test
+/// A frozen initial situation followed by an unfrozen update resumes movement immediately.
+TEST(DeadReckonerTest, firstUnfrozenUpdateResumesMovement)
+{
+  DeadReckonerBase dr;
+  const Situation initial {true, initialTimeStamp, {100, 200, 300}};
+  dr.updateSituation(initial);
+  auto moving = initial;
+  moving.isFrozen = false;
+  moving.timeStamp += std::chrono::milliseconds(20);
+  moving.velocityVector = {10, 0, 0};
+  dr.updateSituation(moving);
+
+  const auto result = dr.situation(moving.timeStamp);
+  EXPECT_FALSE(result.isFrozen);
+  EXPECT_EQ(result.velocityVector.x, moving.velocityVector.x);
+}
+
+/// @test
+/// Geodetic input at the epoch also initializes the converted smoothing state and cache.
+TEST(DeadReckonerTest, firstGeodeticSituationInitializesSmoothingAtEpoch)
+{
+  TestDeadReckoner dr;
+  const GeodeticSituation input {false, initialTimeStamp, {40.0, -70.0, 30.0}, {}, {10, 20, 0}};
+  dr.updateGeodeticSituation(input);
+  const auto first = dr.geodeticSituation(initialTimeStamp);
+  EXPECT_NEAR(first.worldLocation.latitude, input.worldLocation.latitude, 1e-6);
+  EXPECT_NEAR(first.worldLocation.longitude, input.worldLocation.longitude, 1e-6);
+  EXPECT_NEAR(first.worldLocation.altitude, input.worldLocation.altitude, absoluteError);
+  EXPECT_NEAR(first.velocityVector.x, input.velocityVector.x, absoluteError);
+  EXPECT_TRUE(dr.isGeodeticSituationCached(initialTimeStamp));
+}
+
+/// @test
 /// Scopes the situation cache to the timestamp it was computed for, reporting it cached for the
 /// queried instant and not cached for a later one.
 /// @requirements(SEN-1058)
