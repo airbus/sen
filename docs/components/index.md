@@ -11,7 +11,7 @@ Sen ships components you load rather than write.
 - A full-screen terminal for interacting with the components and objects that are running in a
   process: [*term*](term.md).
 - A graphic user interface to explore the set of components, objects and their interactions in an
-  easy way. This component is called [*explorer*](explorer.md). It will be deprecated in 0.8.0.
+  easy way. This component is called [*explorer*](explorer.md). It will be deprecated in 0.9.0.
 - The same thing in a browser, served by Sen itself: the [*web explorer*](webexplorer.md). It is in
   beta, and it replaces the *explorer* above.
 - An optimized inter-process communication over ethernet networks. This component is called
