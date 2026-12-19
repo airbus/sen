@@ -45,6 +45,8 @@ int Kernel::run(KernelBlockMode blockMode) { return pimpl_->run(blockMode); }
 
 void Kernel::requestStop(int exitCode) { pimpl_->requestStop(exitCode); }
 
+bool Kernel::startUpFailed() const noexcept { return pimpl_->startUpFailed(); }
+
 NetworkFootprint Kernel::getNetworkFootprint(Span<const BusAddress> suppliedBusAddresses)
 {
   return pimpl_->generateOfflineNetworkFootprint(suppliedBusAddresses);

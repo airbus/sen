@@ -21,8 +21,10 @@
 #include "sen/db/snapshot.h"
 
 // std
+#include <cstdint>
 #include <memory>
 #include <shared_mutex>
+#include <vector>
 
 namespace sen::components::replayer
 {
@@ -47,6 +49,8 @@ public:
   void inject(TimeStamp entryTime, const db::Event& event);
   void inject(TimeStamp entryTime, const db::Snapshot& snapshot);
   TimeStamp getPropertyLastTime(const Property* property) const;
+  // Writes the committed value as the stream writers do; from another thread, under the replayer's read lock.
+  void writePropertyToStream(OutputStream& out, const Property* property) const;
   const PropertyList& getAllProps() const noexcept;
   [[nodiscard]] std::shared_lock<std::shared_mutex> getReplayerReadLock() const { return createReaderLock(); }
 

@@ -137,6 +137,39 @@ include(util/sanitizers)
 include(util/test)
 include(util/benchmark)
 
+# The language bindings: the C library, the C# runtime and their tests. Off by default on Windows, which they do not
+# support.
+if(WIN32)
+  set(_sen_bindings_default OFF)
+else()
+  set(_sen_bindings_default ON)
+endif()
+option(SEN_BUILD_BINDINGS "Build the language bindings and, with the tests, their tests"
+       ${_sen_bindings_default}
+)
+unset(_sen_bindings_default)
+
+# The language bindings' tests, decided here because Sen's generator tests build some of them, and after project()
+# because a sanitizer build passes its variables through the toolchain that project() reads. A sanitizer build leaves
+# them out unless asked; there they run ten times slower or more, so their waits and each test's ctest limit scale.
+option(SEN_BINDINGS_SANITIZED_TESTS "Register the bindings' tests in a sanitizer build" OFF)
+set(SEN_BINDINGS_TESTS ${SEN_BUILD_TESTS})
+if(NOT SEN_BUILD_BINDINGS)
+  set(SEN_BINDINGS_TESTS OFF)
+endif()
+set(SEN_BINDINGS_TEST_SLOWDOWN 1)
+set(SEN_BINDINGS_TEST_PROPERTIES)
+if(SEN_USE_SANITIZER AND NOT (SEN_USE_SANITIZER STREQUAL None))
+  if(SEN_BINDINGS_TESTS AND NOT SEN_BINDINGS_SANITIZED_TESTS)
+    message(
+      STATUS "Bindings' tests: not on a ${SEN_USE_SANITIZER} build unless SEN_BINDINGS_SANITIZED_TESTS is on"
+    )
+    set(SEN_BINDINGS_TESTS OFF)
+  endif()
+  set(SEN_BINDINGS_TEST_SLOWDOWN 10)
+  set(SEN_BINDINGS_TEST_PROPERTIES TIMEOUT 900)
+endif()
+
 # libs
 add_subdirectory(libs/core)
 add_subdirectory(libs/kernel)
@@ -175,6 +208,11 @@ add_subdirectory(apps/mcp_gateway)
 # examples
 if(SEN_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+# language bindings
+if(SEN_BUILD_BINDINGS)
+  add_subdirectory(bindings)
 endif()
 
 # documentation

@@ -64,29 +64,39 @@ OURS = (
     "/ws/libs/core/include/sen/core/base/hash32.h",
     "/ws/components/term/src/app.h",
     "/ws/apps/cli_sen/main.h",
+    "/ws/bindings/c/src/handles.h",
     "/ws/test/support/helper.h",
 )
 THEIRS = (
     "/conan/p/b/imgui22d862702e925/p/include/../res/bindings/imgui_impl_sdl2.h",
     "/conan/p/asio1234/p/include/asio/io_context.hpp",
 )
+# The public headers of the C library, which C compilers read.
+C_HEADERS = ("/ws/bindings/c/include/sen/c/sen.h", "/ws/bindings/c/include/sen/c/glue.h")
 
 
-def header_filter() -> re.Pattern:
-    """The regex clang-tidy applies to decide which headers it reports on."""
-    return re.compile(yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["HeaderFilterRegex"])
+def is_analysed(path: str) -> bool:
+    """Whether clang-tidy reports on a header: the filter takes it and the exclusion beside it does not."""
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    return bool(re.match(config["HeaderFilterRegex"], path)) and not re.match(config["ExcludeHeaderFilterRegex"], path)
 
 
 @pytest.mark.parametrize("path", OURS, ids=lambda p: p.split("/")[2])
 def test_our_headers_are_analysed(path):
     """Narrowing the filter until it misses our own headers would disable the header checks."""
-    assert header_filter().match(path)
+    assert is_analysed(path)
 
 
 @pytest.mark.parametrize("path", THEIRS, ids=lambda p: p.split("/")[3])
 def test_dependency_headers_are_not_analysed(path):
     """`.*` reported findings in a conan package header, and WarningsAsErrors made them fatal."""
-    assert not header_filter().match(path)
+    assert not is_analysed(path)
+
+
+@pytest.mark.parametrize("path", C_HEADERS, ids=lambda p: p.split("/")[-1])
+def test_c_headers_are_not_analysed(path):
+    """Checks for C++ ask a C header for `using`, references and `constexpr`, which C does not have."""
+    assert not is_analysed(path)
 
 
 # The filter lives in several places: `.clang-tidy` for a bare clang-tidy run, a cmake variable for

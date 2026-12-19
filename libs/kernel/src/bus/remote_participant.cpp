@@ -468,7 +468,7 @@ void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std
                                            ObjectOwnerId ownerId,
                                            ObjectId objectId,
                                            MemberHash methodId,
-                                           auto&& argsBuffer) -> Result<sen::impl::CallId, std::string>
+                                           auto&& argsBuffer) -> Result<sen::impl::CallId, sen::impl::SendCallError>
   {
     // send a method call request
     auto argsSpan = argsBuffer->getConstSpan();
@@ -489,7 +489,7 @@ void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std
       return Ok(currentCallId);
     }
 
-    return Err(std::string("object deleted"));
+    return Err(sen::impl::SendCallError::participantGone);
   };
 }
 

@@ -1,0 +1,7 @@
+# The C# side of Tutorial 4: a kernel that loads ether, so it finds the counter another process publishes.
+kernel:
+  appName: ask_the_owner_csharp
+
+load:
+  - name: ether
+    group: 10

@@ -12,6 +12,7 @@ set(dr_tests
     quat_test.cpp
     settable_dead_reckoner_test.cpp
     vec3_test.cpp
+    utils/geodetic_fixture.h
     utils/kernel_fixture.cpp
     utils/kernel_fixture.h
     utils_test.cpp

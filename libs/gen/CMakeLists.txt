@@ -10,6 +10,8 @@ include(tps/inja)
 
 # Shared substrate for all generators in libs/gen.
 set(common_sources
+    src/common/contract_token.cpp
+    src/common/contract_token.h
     src/common/type_storage.cpp
     src/common/type_storage.h
     src/common/util.cpp
@@ -182,6 +184,66 @@ set(typescript_sources src/typescript/typescript_generator.cpp src/typescript/ty
 )
 
 # -------------------------------------------------------------------------------------------------------------
+# Glue Generator
+# -------------------------------------------------------------------------------------------------------------
+
+file(
+  GLOB
+  glue_templates
+  CONFIGURE_DEPENDS
+  "src/glue/templates/*.j2"
+)
+
+sen_internal_generate_template_headers(
+  OUTDIR
+  ${CMAKE_CURRENT_BINARY_DIR}/gen/glue_templates
+  GEN_FILE_LIST
+  glue_template_dumps
+  TEMPLATE_FILES
+  ${glue_templates}
+)
+
+set(glue_public_headers include/sen/gen/glue.h)
+set(glue_sources src/glue/glue_generator.cpp src/glue/glue_templates.cpp src/glue/glue_templates.h)
+
+# -------------------------------------------------------------------------------------------------------------
+# C# Generator
+# -------------------------------------------------------------------------------------------------------------
+
+file(
+  GLOB
+  cs_templates
+  CONFIGURE_DEPENDS
+  "src/cs/templates/*.j2"
+)
+
+sen_internal_generate_template_headers(
+  OUTDIR
+  ${CMAKE_CURRENT_BINARY_DIR}/gen/cs_templates
+  GEN_FILE_LIST
+  cs_template_dumps
+  TEMPLATE_FILES
+  ${cs_templates}
+)
+
+set(cs_public_headers include/sen/gen/cs.h)
+set(cs_sources
+    src/cs/cs_class_data.cpp
+    src/cs/cs_class_data.h
+    src/cs/cs_collisions.cpp
+    src/cs/cs_collisions.h
+    src/cs/cs_facts.cpp
+    src/cs/cs_facts.h
+    src/cs/cs_generator.cpp
+    src/cs/cs_names.cpp
+    src/cs/cs_names.h
+    src/cs/cs_templates.cpp
+    src/cs/cs_templates.h
+    src/cs/cs_type_data.cpp
+    src/cs/cs_type_data.h
+)
+
+# -------------------------------------------------------------------------------------------------------------
 # HTML Generator
 # -------------------------------------------------------------------------------------------------------------
 
@@ -265,6 +327,12 @@ add_library(
   ${typst_sources}
   ${typst_app_dumps}
   ${html_app_dumps}
+  ${glue_public_headers}
+  ${glue_sources}
+  ${glue_template_dumps}
+  ${cs_public_headers}
+  ${cs_sources}
+  ${cs_template_dumps}
 )
 add_library(sen::gen ALIAS gen)
 sen_internal_configure_lib(gen)
@@ -321,6 +389,14 @@ source_group("typst/public" FILES ${typst_public_headers})
 source_group("html/sources" FILES ${html_sources})
 source_group("html/app" FILES ${html_app_files})
 source_group("html/app/dumps" FILES ${html_app_dumps})
+source_group("glue/public" FILES ${glue_public_headers})
+source_group("glue/sources" FILES ${glue_sources})
+source_group("glue/templates" FILES ${glue_templates})
+source_group("glue/templates/dumps" FILES ${glue_template_dumps})
+source_group("cs/public" FILES ${cs_public_headers})
+source_group("cs/sources" FILES ${cs_sources})
+source_group("cs/templates" FILES ${cs_templates})
+source_group("cs/templates/dumps" FILES ${cs_template_dumps})
 
 sen_internal_install(gen)
 
@@ -333,6 +409,8 @@ install(
         ${typescript_public_headers}
         ${html_public_headers}
         ${typst_public_headers}
+        ${glue_public_headers}
+        ${cs_public_headers}
   DESTINATION libs/gen/include/sen/gen
 )
 

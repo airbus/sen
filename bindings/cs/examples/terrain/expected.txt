@@ -1,0 +1,3 @@
+terrain: published terrainServer on my.tutorial
+terrainServer: heights asked for 0.0 N, 0.0 E; the terrain is 100.0 m high there
+terrain: answered 3 requests, done

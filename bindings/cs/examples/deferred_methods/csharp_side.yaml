@@ -1,0 +1,8 @@
+# The C# side of Tutorial 5: a kernel that loads ether, so it finds the calculator another process publishes, and the
+# other process finds the one this program publishes.
+kernel:
+  appName: deferred_methods_csharp
+
+load:
+  - name: ether
+    group: 10

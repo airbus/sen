@@ -36,6 +36,7 @@ an acronym nor an abbreviation, but a noun.
   with something you already know.
 - The [how-to guides](howto_guides/index.md) each answer one question, and the
   [components](components/index.md) pages cover what ships with Sen.
+- The [bindings](bindings/index.md) cover using Sen from languages other than C++: C#, in alpha, and Python.
 
 ## Key features
 

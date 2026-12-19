@@ -55,6 +55,14 @@ REQUIRED_LIBRARIES = ("core", "term", "spdlog")
 # LGPL-2.1-only, shipped shared so a recipient can replace it. Only Linux links it.
 LINUX_ONLY_LIBRARIES = ("dwarf",)
 
+# What a build with the C# bindings adds: the runtime for each framework, and the C library it loads.
+CSHARP_FILES = tuple(
+    f"lib/dotnet/{framework}/{assembly}.dll"
+    for framework in ("net8.0", "netstandard2.0")
+    for assembly in ("Sen", "Sen.Util", "Sen.Hla")
+)
+CSHARP_LIBRARY = "sen_c"
+
 # Defines the installed cmake export has to carry, read out of the file rather than inferred from
 # its name. SPDLOG_SHARED_LIB selects which ABI mode spdlog's headers compile against, and on the
 # conan path the kernel's exported interface is the only thing that carries it: the find module
@@ -85,8 +93,10 @@ FORBIDDEN_FILES = ("crashpad_handler",)
 
 # sen-<version>-<processor>-<system>-<compiler>-<version>-<build type>, lower case, with symbols
 # in the build type's place for the archive of split debug information. One segment per field:
-# install.sh counts them. The version is a tag or "latest", and a tag may carry an -rc suffix.
-NAME_PATTERN = re.compile(r"^sen-[^-]+(?:-rc\d+)?-[^-]+-[^-]+-[^-]+-[^-]+-(release|debug|relwithdebinfo|symbols)$")
+# install.sh counts them. The version is a tag or "latest", and a tag may carry an -rc suffix, then -csharp.
+NAME_PATTERN = re.compile(
+    r"^sen-[^-]+(?:-rc\d+(?:-csharp)?)?-[^-]+-[^-]+-[^-]+-[^-]+-(release|debug|relwithdebinfo|symbols)$"
+)
 
 
 def list_entries(archive: Path) -> list[str]:
@@ -176,6 +186,15 @@ def missing_entries(entries: list[str], stem: str = "") -> list[str]:
     return missing
 
 
+def missing_csharp(entries: list[str]) -> list[str]:
+    """Returns what an archive built with the C# bindings does not hold of them."""
+    present = set(entries)
+    missing = [name for name in CSHARP_FILES if name not in present]
+    if not any(_is_shared_library(entry, CSHARP_LIBRARY) for entry in entries):
+        missing.append(f"{CSHARP_LIBRARY} (shared library)")
+    return missing
+
+
 def _missing_symbols(entries: list[str]) -> list[str]:
     """What a symbols archive has to hold, which is nothing the other archives hold.
 
@@ -208,7 +227,7 @@ def _is_shared_library(entry: str, name: str) -> bool:
     return False
 
 
-def check_archive(archive: Path, expect_sbom: bool = False) -> list[str]:
+def check_archive(archive: Path, expect_sbom: bool = False, expect_csharp: bool = False) -> list[str]:
     """Returns the problems found in the archive, empty when it is complete."""
     problems = []
     stem = archive_stem(archive)
@@ -217,6 +236,8 @@ def check_archive(archive: Path, expect_sbom: bool = False) -> list[str]:
 
     entries = list_entries(archive)
     problems.extend(f"missing entry: {entry}" for entry in missing_entries(entries, stem))
+    if expect_csharp and not stem.endswith("-symbols"):
+        problems.extend(f"missing entry: {entry}" for entry in missing_csharp(entries))
     problems.extend(f"must not ship: {entry}" for entry in forbidden_entries(entries, stem))
     problems.extend(f"cmake export does not carry {define}" for define in missing_export_defines(archive, entries))
     # A symbols archive is debug information for the release beside it rather than a delivery of
@@ -345,13 +366,20 @@ def main() -> int:
         action="store_true",
         help="Require the document beside each archive. Without it one is checked only where it is found.",
     )
+    parser.add_argument(
+        "--expect-csharp",
+        action="store_true",
+        help="Require the C# runtime and the C library it loads, for a build that turned the C# bindings on.",
+    )
     args = parser.parse_args()
 
     archives = sorted(Path(args.build_dir).glob("sen-*.tar.gz")) + sorted(Path(args.build_dir).glob("sen-*.zip"))
     if not archives:
         raise SystemExit(f"Error: no archive found in {args.build_dir}")
 
-    problems = [problem for archive in archives for problem in check_archive(archive, args.expect_sbom)]
+    problems = [
+        problem for archive in archives for problem in check_archive(archive, args.expect_sbom, args.expect_csharp)
+    ]
     if args.expect_symbols and not any(archive_stem(archive).endswith("-symbols") for archive in archives):
         problems.append(
             "no symbols archive: the build was asked for debug information and produced "

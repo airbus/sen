@@ -1,0 +1,351 @@
+
+    /// <summary>{{ csDocLead }}{% if exists("csElement.size") %}The elements are read where they lie, so the indexer and foreach allocate nothing; {{ csOwn.ToArray }} copies.{% else %}The elements are decoded when the value is read, into an array of their own.{% endif %}</summary>
+    public readonly struct {{ name }} : global::System.Collections.Generic.IReadOnlyList<{{ csElement.csType }}>, global::System.IEquatable<{{ name }}>
+    {
+## if exists("csMaxCount")
+        /// <summary>The {% if csFixed %}number of elements every value holds{% else %}most elements a value holds{% endif %}.</summary>
+        public const int {{ csOwn.MaxCount }} = {{ csMaxCount }};
+
+## endif
+## if exists("csElement.size")
+        private const int {{ csOwn.ElementBytes }} = {{ csElement.size }};
+
+        private readonly byte[] bytes_;
+        private readonly int at_;
+## if not csFixed
+        private readonly int count_;
+## endif
+
+        private {{ name }}(byte[] bytes, int at{% if not csFixed %}, int count{% endif %})
+        {
+            bytes_ = bytes;
+            at_ = at;
+## if not csFixed
+            count_ = count;
+## endif
+        }
+
+        /// <summary>A value of the given elements, encoded here once; the array is not kept.</summary>
+        /// <param name="items">The elements, in order.</param>
+        /// <exception cref="global::System.ArgumentNullException">items is null.</exception>
+## if exists("csMaxCount")
+        /// <exception cref="global::System.ArgumentException">items holds {% if csFixed %}another number of elements than {% else %}more elements than {% endif %}{{ csOwn.MaxCount }}.</exception>
+## endif
+        public {{ name }}({{ csElement.csType }}[] items)
+        {
+            if (items == null)
+            {
+                throw new global::System.ArgumentNullException(nameof(items));
+            }
+## if csFixed
+            if (items.Length != {{ csMaxCount }})
+            {
+                throw new global::System.ArgumentException("{{ senQual }} holds exactly {{ csMaxCount }} elements, and " + items.Length + " were given", nameof(items));
+            }
+## else
+## if exists("csMaxCount")
+            if (items.Length > {{ csMaxCount }})
+            {
+                throw new global::System.ArgumentException("{{ senQual }} holds at most {{ csMaxCount }} elements, and " + items.Length + " were given", nameof(items));
+            }
+## endif
+## endif
+            global::Sen.Impl.WireWriter wire = new global::Sen.Impl.WireWriter(items.Length * {{ csOwn.ElementBytes }});
+            for (int i = 0; i < items.Length; i++)
+            {
+                {{ csElement.writeItem }};
+            }
+            bytes_ = wire.ToArray();
+            at_ = 0;
+## if not csFixed
+            count_ = items.Length;
+## endif
+        }
+
+        /// <summary>The number of elements.</summary>
+        public int {{ csOwn.Count }}
+        {
+            get { return {% if csFixed %}{{ csOwn.MaxCount }}{% else %}count_{% endif %}; }
+        }
+
+        /// <summary>The element at a position{% if csFixed %}; its type's default in a default value{% endif %}.</summary>
+        /// <param name="index">The position, from 0.</param>
+        /// <returns>The element.</returns>
+        /// <exception cref="global::System.ArgumentOutOfRangeException">index is negative, or not below {{ csOwn.Count }}.</exception>
+## if csOwn.Item != "Item"
+        [global::System.Runtime.CompilerServices.IndexerName("{{ csOwn.Item }}")]
+## endif
+        public {{ csElement.csType }} this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint){{ csOwn.Count }})
+                {
+                    throw new global::System.ArgumentOutOfRangeException(nameof(index));
+                }
+## if csFixed
+                if (bytes_ == null)
+                {
+                    return default({{ csElement.csType }});
+                }
+## endif
+                global::Sen.Impl.WireCursor wire = new global::Sen.Impl.WireCursor(bytes_, at_ + (index * {{ csOwn.ElementBytes }}), {{ csOwn.ElementBytes }});
+                return {{ csElement.read }};
+            }
+        }
+
+        /// <summary>Decodes one value, which points into the cursor's kept bytes.</summary>
+        /// <param name="wire">The cursor the value is read from.</param>
+        /// <returns>The value.</returns>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public static {{ name }} {{ csOwn.ReadFrom }}(ref global::Sen.Impl.WireCursor wire)
+        {
+## if csFixed
+            byte[] bytes = wire.Kept;
+            int at = wire.Take({{ csOwn.MaxCount }} * {{ csOwn.ElementBytes }});
+            return new {{ name }}(bytes, at);
+## else
+            int count = wire.ReadCount({{ csOwn.ElementBytes }});
+            byte[] bytes = wire.Kept;
+            int at = wire.Take(count * {{ csOwn.ElementBytes }});
+            return new {{ name }}(bytes, at, count);
+## endif
+        }
+
+        /// <summary>Encodes the value: {% if not csFixed %}the count, then {% endif %}the elements as they are held.</summary>
+        /// <param name="wire">The writer the value is written to.</param>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public void {{ csOwn.WriteTo }}(ref global::Sen.Impl.WireWriter wire)
+        {
+## if csFixed
+            if (bytes_ == null)
+            {
+                for (int i = 0; i < {{ csOwn.MaxCount }}; i++)
+                {
+                    {{ csElement.writeDefault }};
+                }
+                return;
+            }
+            wire.WriteBytes(bytes_, at_, {{ csOwn.MaxCount }} * {{ csOwn.ElementBytes }});
+## else
+            wire.WriteUInt32((uint)count_);
+            wire.WriteBytes(bytes_, at_, count_ * {{ csOwn.ElementBytes }});
+## endif
+        }
+## else
+        private static readonly {{ csElement.csType }}[] {{ csOwn.Empty }} = new {{ csElement.csType }}[0];
+
+        private readonly {{ csElement.csType }}[] items_;
+
+        // The array ReadFrom built, held as it is.
+        private {{ name }}({{ csElement.csType }}[] items, bool built)
+        {
+            items_ = items;
+        }
+
+        /// <summary>A value of the given elements; the array is copied.</summary>
+        /// <param name="items">The elements, in order.</param>
+        /// <exception cref="global::System.ArgumentNullException">items is null.</exception>
+## if exists("csMaxCount")
+        /// <exception cref="global::System.ArgumentException">items holds {% if csFixed %}another number of elements than {% else %}more elements than {% endif %}{{ csOwn.MaxCount }}.</exception>
+## endif
+        public {{ name }}({{ csElement.csType }}[] items)
+        {
+            if (items == null)
+            {
+                throw new global::System.ArgumentNullException(nameof(items));
+            }
+## if csFixed
+            if (items.Length != {{ csMaxCount }})
+            {
+                throw new global::System.ArgumentException("{{ senQual }} holds exactly {{ csMaxCount }} elements, and " + items.Length + " were given", nameof(items));
+            }
+## else
+## if exists("csMaxCount")
+            if (items.Length > {{ csMaxCount }})
+            {
+                throw new global::System.ArgumentException("{{ senQual }} holds at most {{ csMaxCount }} elements, and " + items.Length + " were given", nameof(items));
+            }
+## endif
+## endif
+            items_ = items.Length == 0 ? {{ csOwn.Empty }} : ({{ csElement.csType }}[])items.Clone();
+        }
+
+        /// <summary>The number of elements.</summary>
+        public int {{ csOwn.Count }}
+        {
+            get { return {% if csFixed %}{{ csOwn.MaxCount }}{% else %}items_ == null ? 0 : items_.Length{% endif %}; }
+        }
+
+        /// <summary>The element at a position{% if csFixed %}; its type's default in a default value{% endif %}.</summary>
+        /// <param name="index">The position, from 0.</param>
+        /// <returns>The element.</returns>
+        /// <exception cref="global::System.ArgumentOutOfRangeException">index is negative, or not below {{ csOwn.Count }}.</exception>
+## if csOwn.Item != "Item"
+        [global::System.Runtime.CompilerServices.IndexerName("{{ csOwn.Item }}")]
+## endif
+        public {{ csElement.csType }} this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint){{ csOwn.Count }})
+                {
+                    throw new global::System.ArgumentOutOfRangeException(nameof(index));
+                }
+## if csFixed
+                return items_ == null ? default({{ csElement.csType }}) : items_[index];
+## else
+                return items_[index];
+## endif
+            }
+        }
+
+        /// <summary>Decodes one value into an array of its own.</summary>
+        /// <param name="wire">The cursor the value is read from.</param>
+        /// <returns>The value.</returns>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public static {{ name }} {{ csOwn.ReadFrom }}(ref global::Sen.Impl.WireCursor wire)
+        {
+            int count = {% if csFixed %}{{ csOwn.MaxCount }}{% else %}wire.ReadCount({{ csElement.smallest }}){% endif %};
+            if (count == 0)
+            {
+                return new {{ name }}({{ csOwn.Empty }}, true);
+            }
+            {{ csElement.csType }}[] items = new {{ csElement.csType }}[count];
+            for (int i = 0; i < count; i++)
+            {
+                items[i] = {{ csElement.read }};
+            }
+            return new {{ name }}(items, true);
+        }
+
+        /// <summary>Encodes the value: {% if not csFixed %}the count, then {% endif %}the elements.</summary>
+        /// <param name="wire">The writer the value is written to.</param>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public void {{ csOwn.WriteTo }}(ref global::Sen.Impl.WireWriter wire)
+        {
+## if csFixed
+            for (int i = 0; i < {{ csOwn.MaxCount }}; i++)
+            {
+                {{ csElement.writeIndexed }};
+            }
+## else
+            wire.WriteUInt32((uint){{ csOwn.Count }});
+            for (int i = 0; i < {{ csOwn.Count }}; i++)
+            {
+                {{ csElement.writeStored }};
+            }
+## endif
+        }
+## endif
+
+        /// <summary>The elements, copied into a new array.</summary>
+        /// <returns>An array of the elements, in order.</returns>
+        public {{ csElement.csType }}[] {{ csOwn.ToArray }}()
+        {
+            {{ csElement.csType }}[] result = new {{ csElement.csType }}[{{ csOwn.Count }}];
+            for (int i = 0; i < result.Length; i++)
+            {
+                result[i] = this[i];
+            }
+            return result;
+        }
+
+        /// <summary>The elements in order, for foreach, which allocates nothing with it.</summary>
+        /// <returns>An enumerator placed before the first element.</returns>
+        public {{ csOwn.Enumerator }} {{ csOwn.GetEnumerator }}()
+        {
+            return new {{ csOwn.Enumerator }}(this);
+        }
+## if csOwn.Count != "Count"
+
+        int global::System.Collections.Generic.IReadOnlyCollection<{{ csElement.csType }}>.Count
+        {
+            get { return {{ csOwn.Count }}; }
+        }
+## endif
+
+        global::System.Collections.Generic.IEnumerator<{{ csElement.csType }}> global::System.Collections.Generic.IEnumerable<{{ csElement.csType }}>.GetEnumerator()
+        {
+            return {{ csOwn.GetEnumerator }}();
+        }
+
+        global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator()
+        {
+            return {{ csOwn.GetEnumerator }}();
+        }
+
+        /// <summary>Whether the two hold equal elements, in the same order.</summary>
+        /// <param name="other">The value to compare with.</param>
+        /// <returns>True when both hold as many elements, each equal to the other's.</returns>
+        public bool Equals({{ name }} other)
+        {
+            if ({{ csOwn.Count }} != other.{{ csOwn.Count }})
+            {
+                return false;
+            }
+            for (int i = 0; i < {{ csOwn.Count }}; i++)
+            {
+                if (!global::System.Collections.Generic.EqualityComparer<{{ csElement.csType }}>.Default.Equals(this[i], other[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            int hash = {{ csOwn.Count }};
+            for (int i = 0; i < {{ csOwn.Count }}; i++)
+            {
+                hash = unchecked((hash * 31) + global::System.Collections.Generic.EqualityComparer<{{ csElement.csType }}>.Default.GetHashCode(this[i]));
+            }
+            return hash;
+        }
+{{ csEqualityOperators }}
+
+        /// <summary>Walks the elements in order; a struct, so foreach allocates nothing.</summary>
+        public struct {{ csOwn.Enumerator }} : global::System.Collections.Generic.IEnumerator<{{ csElement.csType }}>
+        {
+            private readonly {{ name }} owner_;
+            private int index_;
+
+            internal {{ csOwn.Enumerator }}({{ name }} owner)
+            {
+                owner_ = owner;
+                index_ = -1;
+            }
+
+            /// <summary>The element at the enumerator's position.</summary>
+            public {{ csElement.csType }} Current
+            {
+                get { return owner_[index_]; }
+            }
+
+            object global::System.Collections.IEnumerator.Current
+            {
+                get { return Current; }
+            }
+
+            /// <summary>Moves to the next element.</summary>
+            /// <returns>False once past the last element.</returns>
+            public bool MoveNext()
+            {
+                index_++;
+                return index_ < owner_.{{ csOwn.Count }};
+            }
+
+            /// <summary>Moves back before the first element.</summary>
+            public void Reset()
+            {
+                index_ = -1;
+            }
+
+            /// <summary>Does nothing: the enumerator holds no resource.</summary>
+            public void Dispose()
+            {
+            }
+        }
+    }

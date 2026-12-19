@@ -51,7 +51,8 @@ private:
 
 private:
   void advanceCursor(Duration delta);
-  void advanceCursorTo(TimeStamp target);
+  // True when the cursor moved, and the objects have flushed what it applied.
+  bool advanceCursorTo(TimeStamp target);
   void doStop();
   void applyCursor();
   void apply(TimeStamp time, std::monostate value) const;

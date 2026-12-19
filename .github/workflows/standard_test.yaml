@@ -193,17 +193,19 @@ jobs:
           if [ "$(uname -s)" = Linux ] && [ ! -x "/usr/lib/ccache/$CXX" ]; then
             echo "::warning::no /usr/lib/ccache/$CXX, so dependency builds are not cached"
           fi
+          # The C# bindings are off by default, and on Windows so is the C library under them.
+          bindings="tools.cmake.cmaketoolchain:extra_variables={'SEN_BUILD_BINDINGS': 'ON', 'SEN_BUILD_CS_BINDINGS': 'ON'}"
           PATH="/usr/lib/ccache:$PATH" \
           CCACHE_SLOPPINESS=clang_index_store,include_file_ctime,include_file_mtime,locale,pch_defines,time_macros \
           conan install . --lockfile=.conan/conan.lock -s "&:build_type=${{ matrix.build_type }}" \
-            -s "&:compiler.cppstd=${{ matrix.std }}" --build=missing \
+            -s "&:compiler.cppstd=${{ matrix.std }}" --build=missing -c "$bindings" \
             -o "sen/*:with_tests=True" \
             -o "sen/*:with_examples=${{ matrix.enable_examples && 'True' || 'False' }}" \
             -o "sen/*:with_coverage=${{ matrix.enable_coverage && 'True' || 'False' }}"
           # The same options go to both commands: conan build regenerates the toolchain,
           # and without them it would do so from the defaults, which build no tests.
           conan build . --lockfile=.conan/conan.lock -s "&:build_type=${{ matrix.build_type }}" \
-            -s "&:compiler.cppstd=${{ matrix.std }}" \
+            -s "&:compiler.cppstd=${{ matrix.std }}" -c "$bindings" \
             -o "sen/*:with_tests=True" \
             -o "sen/*:with_examples=${{ matrix.enable_examples && 'True' || 'False' }}" \
             -o "sen/*:with_coverage=${{ matrix.enable_coverage && 'True' || 'False' }}"
@@ -432,7 +434,8 @@ jobs:
             source build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/generators/conanbuild.sh
           fi
           cmake --build build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/ --target package
-          python .github/scripts/check_package_archive.py build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/
+          python .github/scripts/check_package_archive.py --expect-csharp \
+            build/${{ matrix.compiler.name }}/${{ matrix.build_type }}/
           IN
 
       # Nothing else installs Sen and then builds against it, which is how a moved config

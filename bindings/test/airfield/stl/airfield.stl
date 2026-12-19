@@ -1,0 +1,20 @@
+import "rpr/RPR-Physical_v2.0.xml"
+
+package airfield;
+
+quantity<f64, m_per_s> Speed [min: 0.0, max: 700.0];
+
+enum FlightState : u8 { parked, taxiing, airborne }
+
+sequence<string> ModelNames;  // a sequence type no class uses, whose generated C# the model tests read
+
+class Drone : extends rpr.Aircraft
+{
+  var model       : string [static];
+  var state       : FlightState;
+  var cruiseSpeed : Speed [writable];
+  var autopilot   : bool [writable];
+  fn describe(prefix: string, fixed: bool) -> string [const];
+  fn takeOff(at: TimeStamp) -> bool;
+  event arrived(waypoint: string, at: TimeStamp);
+}

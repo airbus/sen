@@ -1,0 +1,27 @@
+# The C++ side of Tutorial 1: two counters that counter_cpp implements, published over ether. Run it with
+# `sen run cpp_side.yaml`, then start the C# program in another terminal.
+kernel:
+  appName: print_counters_cpp
+
+load:
+  - name: ether
+    group: 10
+
+build:
+  - name: counters
+    freqHz: 10
+    group: 3
+    imports: [counter_cpp]
+    objects:
+      - class: counter_cpp.CounterImpl
+        name: slow
+        bus: examples.counters
+        step: 1
+        running: true
+        limit: 1000
+      - class: counter_cpp.CounterImpl
+        name: fast
+        bus: examples.counters
+        step: 5
+        running: true
+        limit: 1000

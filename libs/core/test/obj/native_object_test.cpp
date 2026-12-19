@@ -5,6 +5,8 @@
 //                   © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
 // =====================================================================================================================
 
+#include "../support/call_errors.h"
+
 // sen
 #include "sen/core/base/duration.h"
 #include "sen/core/base/memory_block.h"
@@ -34,6 +36,7 @@
 #include <cstdint>
 #include <future>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -686,6 +689,114 @@ TEST(NativeObject, VariantCallCatchesRuntimeError)
   }
 
   EXPECT_TRUE(caught);
+}
+
+/// @test
+/// A by-name call whose object is destroyed before the call runs answers a MethodCallError with the reason
+/// objectNoLongerExists, so a caller can tell this case by type instead of by the message.
+/// @requirements(SEN-351)
+TEST(NativeObject, VariantCallOnADeletedObjectAnswersObjectNoLongerExists)
+{
+  sen::impl::WorkQueue queue(50, false);
+  queue.enable();
+  auto obj = std::make_shared<PublicNativeObject>("GoneObj");
+  sen::kernel::impl::Runner::setQueues(obj.get(), &queue, nullptr);
+  const auto* method = obj->getClass()->searchMethodByName("setNextProp1");
+
+  std::optional<sen::MethodCallErrorReason> reason;
+  bool answered = false;
+  auto cb = sen::MethodCallback<sen::Var>(&queue,
+                                          [&](const auto&, const auto& res)
+                                          {
+                                            answered = true;
+                                            ASSERT_TRUE(res.isError());
+                                            reason = sen::test::reasonOf(res.getError());
+                                          });
+
+  obj->invokeUntyped(method, {}, std::move(cb));
+  obj.reset();  // gone before the queued work runs
+
+  while (queue.executeAll())
+  {
+  }
+
+  EXPECT_TRUE(answered);
+  ASSERT_TRUE(reason.has_value());
+  EXPECT_EQ(*reason, sen::MethodCallErrorReason::objectNoLongerExists);
+}
+
+/// @test
+/// A call on an object that a runner has unregistered is answered through the caller's own queue with objectRemoved,
+/// whether the call is made by name, typed, typed on a const method, or deferred.
+/// @requirements(SEN-351)
+TEST(NativeObject, ACallOnARemovedObjectAnswersObjectRemoved)
+{
+  sen::impl::WorkQueue callerQueue(50, false);
+  callerQueue.enable();
+  sen::impl::WorkQueue runnerQueue(50, false);
+  const auto removeFromRunner = [&](sen::NativeObject& object)
+  {
+    sen::kernel::impl::Runner::setQueues(&object, &runnerQueue, nullptr);  // registered
+    sen::kernel::impl::Runner::setQueues(&object, nullptr, nullptr);       // then unregistered, as a runner does
+  };
+
+  const auto byName = std::make_shared<PublicNativeObject>("Unregistered");
+  removeFromRunner(*byName);
+  const auto* method = byName->getClass()->searchMethodByName("setNextProp1");
+  std::optional<sen::MethodCallErrorReason> byNameReason;
+  auto byNameCb = sen::MethodCallback<sen::Var>(&callerQueue,
+                                                [&](const auto&, const auto& res)
+                                                {
+                                                  ASSERT_TRUE(res.isError());
+                                                  byNameReason = sen::test::reasonOf(res.getError());
+                                                });
+  byName->invokeUntyped(method, {}, std::move(byNameCb));
+
+  const auto typed = std::make_shared<ExceptionThrowingObject>("UnregisteredTyped");
+  removeFromRunner(*typed);
+  std::optional<sen::MethodCallErrorReason> typedReason;
+  auto typedCb = sen::MethodCallback<void>(&callerQueue,
+                                           [&](const auto&, const auto& res)
+                                           {
+                                             ASSERT_TRUE(res.isError());
+                                             typedReason = sen::test::reasonOf(res.getError());
+                                           });
+  typed->testAsyncCall(std::move(typedCb));
+
+  const auto constTyped = std::make_shared<ConstReturnObject>("UnregisteredConst");
+  removeFromRunner(*constTyped);
+  std::optional<sen::MethodCallErrorReason> constReason;
+  auto constCb = sen::MethodCallback<int>(&callerQueue,
+                                          [&](const auto&, const auto& res)
+                                          {
+                                            ASSERT_TRUE(res.isError());
+                                            constReason = sen::test::reasonOf(res.getError());
+                                          });
+  constTyped->testAsyncConst(std::move(constCb));
+
+  const auto deferred = std::make_shared<DeferredObject>("UnregisteredDeferred");
+  removeFromRunner(*deferred);
+  std::optional<sen::MethodCallErrorReason> deferredReason;
+  auto deferredCb = sen::MethodCallback<int>(&callerQueue,
+                                             [&](const auto&, const auto& res)
+                                             {
+                                               ASSERT_TRUE(res.isError());
+                                               deferredReason = sen::test::reasonOf(res.getError());
+                                             });
+  deferred->testDeferredCall(std::move(deferredCb));
+
+  while (callerQueue.executeAll())
+  {
+  }
+
+  ASSERT_TRUE(byNameReason.has_value());
+  EXPECT_EQ(*byNameReason, sen::MethodCallErrorReason::objectRemoved);
+  ASSERT_TRUE(typedReason.has_value());
+  EXPECT_EQ(*typedReason, sen::MethodCallErrorReason::objectRemoved);
+  ASSERT_TRUE(constReason.has_value());
+  EXPECT_EQ(*constReason, sen::MethodCallErrorReason::objectRemoved);
+  ASSERT_TRUE(deferredReason.has_value());
+  EXPECT_EQ(*deferredReason, sen::MethodCallErrorReason::objectRemoved);
 }
 
 /// @test

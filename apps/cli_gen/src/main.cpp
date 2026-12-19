@@ -24,6 +24,8 @@
 namespace sen::cli_gen
 {
 void setupCppCli(CLI::App& app);
+void setupCsCli(CLI::App& app);
+void setupGlueCli(CLI::App& app);
 void setupHtmlCli(CLI::App& app);
 void setupJsonCli(CLI::App& app);
 void setupMkDocsCli(CLI::App& app);
@@ -58,6 +60,8 @@ int runApp(int argc, char* argv[])
     setupJsonCli(app);
     setupTypeScriptCli(app);
     setupTypstCli(app);
+    setupGlueCli(app);
+    setupCsCli(app);
 
     app.footer("For help on specific commands run 'sen generate <command> --help'");
 

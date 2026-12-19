@@ -5,6 +5,8 @@
 //                   © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
 // =====================================================================================================================
 
+#include "utils/geodetic_fixture.h"
+
 // sen
 #include "sen/core/base/numbers.h"
 #include "sen/core/base/timestamp.h"
@@ -320,6 +322,89 @@ TEST(SettableDeadReckonerTest, setFrozenIsIdempotent)
   EXPECT_EQ(entity.writes(), 1);
 }
 
+/// @test
+/// With a threshold in the body reference system, a geodetic situation, whose vectors are NED, is written with its
+/// velocity and acceleration in the body axes, which is how a reader of a body-referenced algorithm reads them.
+/// @requirements(SEN-1058)
+TEST(SettableDeadReckonerTest, aGeodeticSituationUnderABodyThresholdIsWrittenInBodyAxes)
+{
+  TestEntity entity;
+  SettableDeadReckoner<TestEntity> reckoner {entity, {1.0, 0.05F, ReferenceSystem::body}};
+
+  // Moving east and accelerating south: forward and right in the body.
+  GeodeticSituation truth = levelOnTheEquatorHeadingEast();
+  truth.timeStamp = t1;
+  truth.velocityVector = {0.0F, 10.0F, 0.0F};
+  truth.accelerationVector = {-1.0F, 0.0F, 0.0F};
+
+  ASSERT_TRUE(reckoner.setSpatial(truth));
+  ASSERT_EQ(entity.getSpatial().index(), static_cast<size_t>(SpatialAlgorithm::drFVB));
+
+  const auto& written = std::get<static_cast<size_t>(SpatialAlgorithm::drFVB)>(entity.getSpatial());
+  EXPECT_NEAR(10.0, written.velocityVector.xVelocity, frameError);
+  EXPECT_NEAR(0.0, written.velocityVector.yVelocity, frameError);
+  EXPECT_NEAR(0.0, written.velocityVector.zVelocity, frameError);
+  EXPECT_NEAR(0.0, written.accelerationVector.xAcceleration, frameError);
+  EXPECT_NEAR(1.0, written.accelerationVector.yAcceleration, frameError);
+  EXPECT_NEAR(0.0, written.accelerationVector.zAcceleration, frameError);
+}
+
+/// @test
+/// The conversion from geodetic by frame rotates the NED vectors into ECEF for world and into the body axes for body,
+/// and places and orients the entity the same way under both.
+/// @requirements(SEN-1057)
+TEST(GeodeticConversionTest, toSituationRotatesTheVectorsIntoTheFramesAxes)
+{
+  // Moving east: ECEF y there, forward in the body.
+  GeodeticSituation geodetic = levelOnTheEquatorHeadingEast();
+  geodetic.velocityVector = {0.0F, 10.0F, 0.0F};
+
+  const auto world = toSituation(geodetic, ReferenceSystem::world);
+  EXPECT_NEAR(0.0, world.velocityVector.x, frameError);
+  EXPECT_NEAR(10.0, world.velocityVector.y, frameError);
+  EXPECT_NEAR(0.0, world.velocityVector.z, frameError);
+
+  const auto body = toSituation(geodetic, ReferenceSystem::body);
+  EXPECT_NEAR(10.0, body.velocityVector.x, frameError);
+  EXPECT_NEAR(0.0, body.velocityVector.y, frameError);
+  EXPECT_NEAR(0.0, body.velocityVector.z, frameError);
+
+  EXPECT_EQ(body.worldLocation.x.get(), world.worldLocation.x.get());
+  EXPECT_EQ(body.worldLocation.y.get(), world.worldLocation.y.get());
+  EXPECT_EQ(body.worldLocation.z.get(), world.worldLocation.z.get());
+  EXPECT_EQ(body.orientation.psi.get(), world.orientation.psi.get());
+  EXPECT_EQ(body.orientation.theta.get(), world.orientation.theta.get());
+  EXPECT_EQ(body.orientation.phi.get(), world.orientation.phi.get());
+}
+
+/// @test
+/// The situation-level reckoner under a body-referenced algorithm takes a geodetic update's NED vectors into the body
+/// axes and gives its geodetic answer's back in NED: heading east and moving east, the entity moves east.
+/// @requirements(SEN-1058)
+TEST(GeodeticConversionTest, aBodyAlgorithmTakesAndGivesGeodeticVectorsThroughTheBodyAxes)
+{
+  DrConfig config {};
+  config.algorithm = SpatialAlgorithm::drFPB;
+  config.smoothing = false;
+  DeadReckonerBase reckoner {config};
+
+  // Moving east: ECEF y there, forward in the body.
+  GeodeticSituation truth = levelOnTheEquatorHeadingEast();
+  truth.timeStamp = t0;
+  truth.velocityVector = {0.0F, 10.0F, 0.0F};
+  reckoner.updateGeodeticSituation(truth);
+
+  const auto start = toSituation(truth, ReferenceSystem::world);
+  const auto moved = reckoner.situation(t1);
+  EXPECT_NEAR(start.worldLocation.y.get() + 10.0, moved.worldLocation.y.get(), frameError);
+  EXPECT_NEAR(start.worldLocation.z.get(), moved.worldLocation.z.get(), frameError);
+
+  const auto geodetic = reckoner.geodeticSituation(t1);
+  EXPECT_NEAR(0.0, geodetic.velocityVector.x, frameError);
+  EXPECT_NEAR(10.0, geodetic.velocityVector.y, frameError);
+  EXPECT_NEAR(0.0, geodetic.velocityVector.z, frameError);
+}
+
 //---------------------------------------------------------------------------------------------------------------------
 // Extrapolation origin
 //---------------------------------------------------------------------------------------------------------------------
@@ -553,6 +638,27 @@ TEST(DeadReckonerAlgorithmTest, aBodyAlgorithmIsNotSmoothed)
   const auto raw = static_cast<f64>(drRvb(movingAndAccelerating(), tSixTenths).worldLocation.y);
 
   EXPECT_DOUBLE_EQ(got, raw);
+}
+
+/// @test
+/// A smoothing interval of zero or less makes smooth() replace the state with the update and report that it did not
+/// smooth, since stepping by such an interval would never close the gap.
+/// @requirements(SEN-1058)
+TEST(DeadReckonerAlgorithmTest, aNonPositiveSmoothingIntervalReplacesTheState)
+{
+  for (const auto interval: {std::chrono::milliseconds(0), std::chrono::milliseconds(-20)})
+  {
+    Situation state = movingAndAccelerating();
+    const Situation update = drRvw(movingAndAccelerating(), tHalf);
+    DrConfig config {};
+    config.smoothingInterval = interval;
+
+    EXPECT_FALSE(smooth(state, update, config)) << "for an interval of " << interval.count() << " ms";
+    EXPECT_EQ(state.timeStamp, update.timeStamp);
+    EXPECT_EQ(state.worldLocation.x.get(), update.worldLocation.x.get());
+    EXPECT_EQ(state.worldLocation.y.get(), update.worldLocation.y.get());
+    EXPECT_EQ(state.velocityVector.y.get(), update.velocityVector.y.get());
+  }
 }
 
 //---------------------------------------------------------------------------------------------------------------------

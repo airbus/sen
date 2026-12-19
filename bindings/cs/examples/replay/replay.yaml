@@ -1,0 +1,8 @@
+# The replay example's C# side: Sen's replayer, which publishes the objects that control it on local.replay, and each
+# replayed object on the bus it was recorded on.
+kernel:
+  appName: replay_reader
+
+load:
+  - name: replayer
+    group: 3

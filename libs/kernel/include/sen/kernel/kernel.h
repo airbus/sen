@@ -57,6 +57,11 @@ public:
   /// This method is thread-safe.
   void requestStop(int exitCode = 0);
 
+  /// Whether the last run failed while bringing its components up. It is set before the components already running
+  /// are stopped, so a program that runs the kernel on another thread and watches its components come up can tell a
+  /// failed start-up from a requested stop while the run is still ending. This method is thread-safe.
+  [[nodiscard]] bool startUpFailed() const noexcept;
+
   /// Builds the process network footprint after preloading the configured components.
   ///
   /// Returns the generated network footprint.

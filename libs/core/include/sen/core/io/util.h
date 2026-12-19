@@ -20,6 +20,7 @@
 // std
 #include <optional>
 #include <string>
+#include <type_traits>
 
 namespace sen
 {
@@ -249,8 +250,16 @@ inline void readSequencePayload(::sen::InputStream& in, T& val, std::size_t size
 {
   val.clear();
 
-  // allocate space for the data
-  val.resize(size);
+  // allocate space for the data; a bounded sequence refuses a count above its bound, so nothing is read past it
+  if constexpr (std::is_void_v<decltype(val.resize(size))>)
+  {
+    val.resize(size);
+  }
+  else if (val.resize(size).isError())
+  {
+    ::sen::throwRuntimeError("a bounded sequence holds at most " + std::to_string(val.capacity()) +
+                             " elements and the stream announces " + std::to_string(size));
+  }
 
   using ValueType = typename T::value_type;
 

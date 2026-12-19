@@ -108,6 +108,13 @@ template <typename T>
                                     const Location& ecefPosition,
                                     const Orientation& ecefOrientation) noexcept;
 
+/// The same, with the velocity and acceleration rotated from NED into the frame of @p referenceSystem: ECEF for
+/// world, the body axes for body.
+[[nodiscard]] Situation toSituation(const GeodeticSituation& value,
+                                    const Location& ecefPosition,
+                                    const Orientation& ecefOrientation,
+                                    ReferenceSystem referenceSystem) noexcept;
+
 /// Translates Velocity vectors expressed in body coordinates to NED coordinates
 [[nodiscard]] Velocity bodyToNed(const Velocity& value, const Orientation& orientationNed) noexcept;
 

@@ -1,0 +1,13 @@
+client: found cppRoom and csharpRoom
+client: cppRoom.addStudents(2) = 2
+client: csharpRoom.addStudents(2) = 2
+client: the Person query sees 4 students
+client: cppRoom.student1 is Student 1, resting
+client: csharpRoom.student1 is Student 1, resting
+client: cppRoom.student1.startTask(homework) = True
+client: csharpRoom.student1.startTask(homework) = True
+client: cppRoom.student1 worked on homework, then rested
+client: csharpRoom.student1 worked on homework, then rested
+client: cppRoom.student1 says: Student 1 answers what is 2 + 2?
+client: csharpRoom.student1 says: Student 1 answers what is 2 + 2?
+client: done

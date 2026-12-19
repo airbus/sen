@@ -1,0 +1,7 @@
+reader: opened airspace_recording, objects recorded: 1
+reader: playing
+reader: myAircraft is replayed: kind 1, domain 2, on heading 0 at 250 m/s
+reader: the recording has ended, and the replay paused
+reader: half-way through the recording, myAircraft is further south
+reader: stopped, and myAircraft has left the bus
+reader: done

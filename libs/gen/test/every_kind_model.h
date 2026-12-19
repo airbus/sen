@@ -106,14 +106,14 @@ class Derived: extends Middle
 class ResolvedModel
 {
 public:
-  explicit ResolvedModel(const std::string& stl)
+  explicit ResolvedModel(const std::string& stl, const sen::lang::TypeSettings& settings = {})
   {
     sen::lang::StlScanner scanner {stl};
     sen::lang::StlParser parser {scanner.scanTokens()};
     statements_ = parser.parse();
 
     sen::lang::StlResolver resolver {statements_, resolverContext_, context_};
-    set_ = resolver.resolve({});
+    set_ = resolver.resolve(settings);
   }
 
   [[nodiscard]] const sen::lang::TypeSetContext& context() const { return context_; }

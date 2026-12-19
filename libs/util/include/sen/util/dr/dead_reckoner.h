@@ -137,25 +137,10 @@ inline GeodeticSituation DeadReckoner<T>::geodeticSituation(sen::TimeStamp timeS
 {
   if (!this->isGeodeticSituationCached(timeStamp))
   {
+    // The extrapolation may take a spatial of another algorithm, so the algorithm is read after it.
     const auto situation = extrapolateAt(timeStamp);
-
-    if (!isBodyReferenced(lastSpatial_))
-    {
-      this->setCachedGeodeticSituation(impl::toGeodeticSituation(situation));
-    }
-    else
-    {
-      const auto geoLocation = impl::toLla(situation.worldLocation);
-      const auto nedOrientation = impl::ecefToNed(situation.orientation, geoLocation);
-      this->setCachedGeodeticSituation(GeodeticSituation {situation.isFrozen,
-                                                          situation.timeStamp,
-                                                          geoLocation,
-                                                          nedOrientation,
-                                                          impl::bodyToNed(situation.velocityVector, nedOrientation),
-                                                          situation.angularVelocity,
-                                                          impl::bodyToNed(situation.accelerationVector, nedOrientation),
-                                                          situation.angularAcceleration});
-    }
+    const auto algorithm = static_cast<SpatialAlgorithm>(lastSpatial_.index());
+    this->setCachedGeodeticSituation(sen::util::toGeodeticSituation(algorithm, situation));
   }
   return this->getCachedGeodeticSituation();
 }
@@ -219,33 +204,8 @@ inline Situation DeadReckoner<T>::toSituation(const SpatialVariant& spatial, sen
 template <typename T>
 inline GeodeticSituation DeadReckoner<T>::toGeodeticSituation(const SpatialVariant& spatial, sen::TimeStamp timeStamp)
 {
-  const auto situation = toSituation(spatial, timeStamp);
-  const auto geoLocation = impl::toLla(situation.worldLocation);
-  const auto nedOrientation = impl::ecefToNed(situation.orientation, geoLocation);
-
-  // body centered algorithms
-  if (std::find(bodyAlgorithms.begin(), bodyAlgorithms.end(), static_cast<SpatialAlgorithm>(spatial.index())) !=
-      bodyAlgorithms.end())
-  {
-    return {situation.isFrozen,
-            situation.timeStamp,
-            geoLocation,
-            nedOrientation,
-            impl::bodyToNed(situation.velocityVector, nedOrientation),
-            situation.angularVelocity,
-            impl::bodyToNed(situation.accelerationVector, nedOrientation),
-            situation.angularAcceleration};
-  }
-
-  // world-centered algorithms
-  return {situation.isFrozen,
-          situation.timeStamp,
-          geoLocation,
-          nedOrientation,
-          impl::ecefToNed(situation.velocityVector, geoLocation),
-          situation.angularVelocity,
-          impl::ecefToNed(situation.accelerationVector, geoLocation),
-          situation.angularAcceleration};
+  return sen::util::toGeodeticSituation(static_cast<SpatialAlgorithm>(spatial.index()),
+                                        toSituation(spatial, timeStamp));
 }
 
 template <typename T>
@@ -261,8 +221,7 @@ inline Situation DeadReckoner<T>::extrapolateAt(sen::TimeStamp time)
 template <typename T>
 inline bool DeadReckoner<T>::isBodyReferenced(const SpatialVariant& spatial) noexcept
 {
-  const auto algorithm = static_cast<SpatialAlgorithm>(spatial.index());
-  return std::find(bodyAlgorithms.begin(), bodyAlgorithms.end(), algorithm) != bodyAlgorithms.end();
+  return sen::util::isBodyReferenced(static_cast<SpatialAlgorithm>(spatial.index()));
 }
 
 template <typename T>

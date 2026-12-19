@@ -15,9 +15,12 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iostream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 void openFile(const std::filesystem::path& path, std::ofstream& stream)
@@ -68,6 +71,24 @@ void writeFile(const std::filesystem::path& path, const std::string& body)
   stream << body;
   SEN_ENSURE(stream.good());
   stream.close();
+}
+
+std::vector<std::filesystem::path> writeOutputs(const std::filesystem::path& outDir,
+                                                const std::map<std::filesystem::path, std::string>& contents,
+                                                std::string_view tag)
+{
+  std::filesystem::create_directories(outDir);
+
+  std::vector<std::filesystem::path> written;
+  written.reserve(contents.size());
+  for (const auto& [relPath, body]: contents)
+  {
+    const auto outPath = outDir / relPath;
+    writeFile(outPath, body);
+    std::cout << tag << "> " << outPath.string() << std::endl;
+    written.push_back(outPath);
+  }
+  return written;
 }
 
 namespace

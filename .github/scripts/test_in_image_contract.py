@@ -64,8 +64,14 @@ def test_the_workspace_keeps_its_path():
 
 
 def test_home_is_writable():
-    """There is no passwd entry for the caller inside, so conan gets / and cannot write."""
+    """The image has no passwd entry for the caller, so conan gets / and cannot write."""
     assert re.search(r"--env\s+HOME=", TEXT), "HOME is left as the image set it"
+
+
+def test_the_caller_has_a_passwd_entry():
+    """Dotnet cannot create its named locks for a user without one, and stops before it builds."""
+    assert '"caller:x:$(id -u):$(id -g)::/tmp:/bin/bash"' in TEXT, "the mounted file names no caller"
+    assert '--volume "$passwd:/etc/passwd:ro"' in TEXT, "the caller's entry never reaches the container"
 
 
 # The variable alone points at an empty directory inside the container, and the mount

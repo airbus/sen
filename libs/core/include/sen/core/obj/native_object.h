@@ -239,6 +239,28 @@ private:  // access to the kernel and generated proxies
   friend class kernel::PipelineComponent;
   friend impl::WorkQueue* impl::getWorkQueue(NativeObject* object) noexcept;
 
+  /// The queue a call goes to, read once. Null once a runner has unregistered the object, whose own queue runs
+  /// nothing: the call is then answered objectRemoved through the caller's queue. An object never added keeps its own
+  /// queue, which a caller may drive by hand.
+  template <typename R>
+  [[nodiscard]] impl::WorkQueue* senImplQueueForCall(MethodCallback<R>& callback, bool forcePush) const
+  {
+    impl::WorkQueue* queue = senImplQueueUnlessRemoved();
+    if (queue != nullptr)
+    {
+      return queue;
+    }
+    if (auto callbackLock = callback.lock(); callbackLock.isValid())
+    {
+      auto err = MethodResult<R> {Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectRemoved)))};
+      auto work = [rcb = std::move(callback), err = std::move(err)]() mutable { rcb.invoke({}, err); };
+      callbackLock.pushAnswer(std::move(work), forcePush);
+    }
+    return nullptr;
+  }
+
+  [[nodiscard]] impl::WorkQueue* senImplQueueUnlessRemoved() const noexcept;
+
 private:
   mutable std::atomic<impl::WorkQueue*> workQueue_;
   mutable std::atomic<impl::SerializableEventQueue*> outputEventQueue_;
@@ -311,9 +333,14 @@ template <typename R, typename... Args, typename F, class C>
 template <typename R, typename... Args, typename F, class C>
 void NativeObject::senImplAsyncCall(C* instance, MethodCallback<R>&& callback, F&& f, bool forcePush, Args... args)
 {
+  impl::WorkQueue* queue = senImplQueueForCall(callback, forcePush);
+  if (queue == nullptr)
+  {
+    return;
+  }
   // add work to our queue. Our runner will execute it during the drain stage. If the caller provided a callback,
   // then we need to provide the result and ensure that the caller executes the callback in its own execution context.
-  addWorkToQueue(
+  queue->push(
     [instance,
      forcePush,
      args...,
@@ -326,7 +353,8 @@ void NativeObject::senImplAsyncCall(C* instance, MethodCallback<R>&& callback, F
       {
         if (auto callbackLock = responseCallback.lock(); callbackLock.isValid())
         {
-          auto err = MethodResult<R> {Err(std::make_exception_ptr(std::runtime_error("object no longer exists")))};
+          auto err = MethodResult<R> {
+            Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists)))};
           auto work = [rcb = std::move(responseCallback), err = std::move(err)]() mutable { rcb.invoke({}, err); };
           callbackLock.pushAnswer(std::move(work), forcePush);
         }
@@ -358,7 +386,12 @@ void NativeObject::senImplAsyncCall(const C* instance,
                                     bool forcePush,
                                     Args... args) const
 {
-  addWorkToQueue(
+  impl::WorkQueue* queue = senImplQueueForCall(callback, forcePush);
+  if (queue == nullptr)
+  {
+    return;
+  }
+  queue->push(
     [instance,
      forcePush,
      args...,
@@ -370,7 +403,8 @@ void NativeObject::senImplAsyncCall(const C* instance,
       {
         if (auto callbackLock = responseCallback.lock(); callbackLock.isValid())
         {
-          auto err = MethodResult<R> {Err(std::make_exception_ptr(std::runtime_error("object no longer exists")))};
+          auto err = MethodResult<R> {
+            Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists)))};
           auto work = [rcb = std::move(responseCallback), err = std::move(err)]() mutable { rcb.invoke({}, err); };
           callbackLock.pushAnswer(std::move(work), forcePush);
         }
@@ -395,7 +429,12 @@ void NativeObject::senImplAsyncDeferredCall(C* instance,
                                             bool forcePush,
                                             Args... args)
 {
-  addWorkToQueue(
+  impl::WorkQueue* queue = senImplQueueForCall(callback, forcePush);
+  if (queue == nullptr)
+  {
+    return;
+  }
+  queue->push(
     [instance,
      forcePush,
      args...,
@@ -407,7 +446,8 @@ void NativeObject::senImplAsyncDeferredCall(C* instance,
       {
         if (auto callbackLock = responseCallback.lock(); callbackLock.isValid())
         {
-          auto err = MethodResult<R> {Err(std::make_exception_ptr(std::runtime_error("object no longer exists")))};
+          auto err = MethodResult<R> {
+            Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists)))};
           auto work = [err = std::move(err), rcb = std::move(responseCallback)]() mutable { rcb.invoke({}, err); };
           callbackLock.pushAnswer(std::move(work), forcePush);
         }

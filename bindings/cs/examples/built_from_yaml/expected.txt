@@ -1,0 +1,4 @@
+printer: found cppCounter, step 2
+printer: found csharpCounter, step 2
+printer: cppCounter stopped at its limit, 20
+printer: csharpCounter stopped at its limit, 20

@@ -1,0 +1,6 @@
+{
+  "classes": {
+    "test_kinds.Callable": { "deferredMethods": ["answerRecord", "takeSequences"] },
+    "test_kinds.Deferring": { "deferredMethods": ["later", "laterBare"] }
+  }
+}

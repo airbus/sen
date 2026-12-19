@@ -13,6 +13,12 @@
 // sen
 #include "sen/core/obj/detail/native_object_proxy.h"
 
+// std
+#include <memory>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
 namespace sen::components::replayer
 {
 
@@ -30,12 +36,18 @@ protected:  // implements NativeObject
   void senImplWriteAllPropertiesToStream(OutputStream& out) const override;
   void senImplWriteStaticPropertiesToStream(OutputStream& out) const override;
   void senImplWriteDynamicPropertiesToStream(OutputStream& out) const override;
+  void senImplWriteChangedPropertiesToStream(OutputStream& out) const override;
   void senImplRemoveTypedConnection(ConnId id) override;
+
+private:
+  void writeProperties(OutputStream& out, bool wantStatic, bool wantDynamic) const;
 
 private:
   std::shared_ptr<Object> guard_;
   ReplayedObject* owner_;
   std::unordered_map<MemberHash, TimeStamp> timeCache_;
+  // The dynamic properties the last drain found changed. Like the getter, the writers read the owner's values.
+  std::vector<const Property*> changed_;
 };
 
 }  // namespace sen::components::replayer

@@ -1,0 +1,88 @@
+
+namespace {{ namespace }}
+{
+
+// Calls a method of a {{ senQual }} through its generated interface, so a call from generated code never takes Sen's
+// reflection entry. The arguments are read whole before anything is sent.
+static bool {{ callName }}(::sen::Object& senGlueObject,
+                           uint32_t senGlueMethodId,
+                           ::sen::InputStream& senGlueIn,
+                           ::sen::impl::WorkQueue* senGlueQueue,
+                           ::sen::c::GlueAnswerFn senGlueAnswer,
+                           std::optional<::sen::impl::CallbackBase>& senGlueHandle,
+                           std::string& senGlueWhy)
+{
+  auto* senGlueTarget = dynamic_cast<{{ qualInterface }}*>(&senGlueObject);
+  if (senGlueTarget == nullptr)
+  {
+    throw std::logic_error("the object is not a {{ senQual }} of this process's generated code");
+  }
+  std::ignore = senGlueMethodId;
+  std::ignore = senGlueIn;
+  std::ignore = senGlueQueue;
+  std::ignore = senGlueAnswer;
+  std::ignore = senGlueHandle;
+  std::ignore = senGlueWhy;
+## if length(callMethods) > 0
+  switch (senGlueMethodId)
+  {
+## for method in callMethods
+    case {{ method.id }}U:
+    {
+## for arg in method.args
+      {{ arg.qualType }} {{ arg.name }} {};
+## endfor
+      try
+      {
+## for arg in method.args
+        ::sen::SerializationTraits<{{ arg.qualType }}>::read(senGlueIn, {{ arg.name }});
+## endfor
+        ::sen::c::glueRequireEnd(senGlueIn);
+      }
+      catch (const std::exception& senGlueError)
+      {
+        senGlueWhy = senGlueError.what();
+        return false;
+      }
+      ::sen::MethodCallback<{{ method.qualType }}> senGlueCallback(
+        senGlueQueue,
+        [senGlueAnswer = std::move(senGlueAnswer)](const ::sen::MethodCallInfo& senGlueInfo,
+                                                   const ::sen::MethodResult<{{ method.qualType }}>& senGlueResult)
+        {
+          std::ignore = senGlueInfo;
+          ::sen::c::GlueAnswer senGlueOut;
+          if (senGlueResult.isOk())
+          {
+## if method.qualType != "void"
+            try
+            {
+              ::sen::ResizableBufferWriter senGlueWriter(senGlueOut.result);
+              ::sen::OutputStream senGlueStream(senGlueWriter);
+              ::sen::SerializationTraits<{{ method.qualType }}>::write(senGlueStream, senGlueResult.getValue());
+            }
+            catch (...)
+            {
+              senGlueOut.result.clear();
+              senGlueOut.error = std::current_exception();
+            }
+## endif
+          }
+          else
+          {
+            senGlueOut.error = senGlueResult.getError();
+          }
+          senGlueAnswer(std::move(senGlueOut));
+        });
+      senGlueHandle.emplace(senGlueCallback);
+      static_cast<{{ method.declInterface }}*>(senGlueTarget)->{{ method.name }}({% for arg in method.args %}{{ arg.name }}, {% endfor %}std::move(senGlueCallback));
+      return true;
+    }
+## endfor
+    default:
+      break;
+  }
+## endif
+  throw std::logic_error("{{ senQual }} declares no method under that id");
+}
+
+}  // namespace {{ namespace }}

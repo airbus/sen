@@ -65,6 +65,9 @@ public:
   /// The exitCode will be used as the return value for the run() call.
   void requestStop(int exitCode);
 
+  /// Whether the last run failed while bringing its components up.
+  [[nodiscard]] bool startUpFailed() const noexcept { return executor_.startUpFailed(); }
+
   /// The configuration that was passed during construction.
   [[nodiscard]] const KernelConfig& getConfig() const noexcept { return config_; }
 

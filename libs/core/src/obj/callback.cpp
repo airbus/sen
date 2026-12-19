@@ -13,7 +13,37 @@
 #include "sen/core/obj/native_object.h"
 
 // std
+#include <stdexcept>
 #include <utility>
+
+namespace sen
+{
+
+namespace
+{
+
+[[nodiscard]] const char* methodCallErrorMessage(MethodCallErrorReason reason) noexcept
+{
+  switch (reason)
+  {
+    case MethodCallErrorReason::objectNoLongerExists:
+      return "object no longer exists";
+    case MethodCallErrorReason::connectionLost:
+      return "connection lost before the call's answer arrived";
+    case MethodCallErrorReason::objectRemoved:
+      return "object was removed";
+  }
+  return "method call failed";
+}
+
+}  // namespace
+
+MethodCallError::MethodCallError(MethodCallErrorReason reason)
+  : std::runtime_error(methodCallErrorMessage(reason)), reason_(reason)
+{
+}
+
+}  // namespace sen
 
 namespace sen::impl
 {

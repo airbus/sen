@@ -69,9 +69,24 @@ namespace impl
 /// Ticket for identifying a call
 using CallId = uint32_t;
 
+/// Why a remote call could not be handed to the transport.
+enum class SendCallError : uint8_t
+{
+  participantGone,       ///< The remote participant is no longer reachable through this proxy.
+  transportInvalidated,  ///< The proxy's transport was invalidated before the call was sent.
+};
+
+/// The reason a call answers with when its send failed: a gone participant is a gone object, anything else a
+/// lost connection.
+[[nodiscard]] inline MethodCallErrorReason reasonOf(SendCallError error) noexcept
+{
+  return error == SendCallError::participantGone ? MethodCallErrorReason::objectNoLongerExists
+                                                 : MethodCallErrorReason::connectionLost;
+}
+
 /// Helper for sending a remote call over a transport
 using SendCallFunc =  // NOLINTNEXTLINE(misc-include-cleaner) false positive about ObjectId
-  std::function<Result<CallId, std::string>(TransportMode, ObjectOwnerId, ObjectId, MemberHash, MemBlockPtr&& args)>;
+  std::function<Result<CallId, SendCallError>(TransportMode, ObjectOwnerId, ObjectId, MemberHash, MemBlockPtr&& args)>;
 
 /// Result of a call to a remote method
 enum class RemoteCallResult : uint8_t
@@ -81,6 +96,7 @@ enum class RemoteCallResult : uint8_t
   runtimeError,
   logicError,
   unknownException,
+  connectionLost,  ///< Never sent: made in the caller's process when the connection goes before the answer arrives.
 };
 
 /// Contents of a method response
@@ -173,11 +189,11 @@ protected:
                               MethodCallback<R>&& callback,
                               Args... args) const;
 
-  Result<CallId, std::string> sendCall(TransportMode mode,
-                                       ObjectOwnerId ownerId,
-                                       ObjectId receiverId,
-                                       MemberHash id,
-                                       MemBlockPtr&& args) const;
+  Result<CallId, SendCallError> sendCall(TransportMode mode,
+                                         ObjectOwnerId ownerId,
+                                         ObjectId receiverId,
+                                         MemberHash id,
+                                         MemBlockPtr&& args) const;
 
   ConnId senImplMakeConnectionId() noexcept;
 
@@ -293,7 +309,10 @@ void RemoteObject::makeRemoteCall(MemberHash id,
           if (us.expired())
           {
             auto work = [cb = std::move(cb)]() mutable
-            { cb.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error("object deleted")))); };
+            {
+              cb.invoke(
+                {}, ::sen::Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists))));
+            };
             callbackLock.pushAnswer(std::move(work), impl::cannotBeDropped(transportMode));
           }
           else
@@ -316,8 +335,8 @@ void RemoteObject::makeRemoteCall(MemberHash id,
     // if no callback, dismiss the response
     if (auto cbLock = callback.lock(); cbLock.isValid())
     {
-      auto work = [cb = std::move(callback), err = callId.getError()]() mutable
-      { cb.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(err)))); };
+      auto work = [cb = std::move(callback), reason = reasonOf(callId.getError())]() mutable
+      { cb.invoke({}, ::sen::Err(std::make_exception_ptr(MethodCallError(reason)))); };
       cbLock.pushAnswer(std::move(work), impl::cannotBeDropped(transportMode));
     }
   }
@@ -393,6 +412,18 @@ inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
 
   // send the call and get a ticket
   auto callId = sendCall(transportMode, info_.ownerId, info_.id, id, std::move(argsBuffer));
+
+  // a send that failed answers the caller with its reason and registers nothing
+  if (!callId.isOk())
+  {
+    if (auto cbLock = callback.lock(); cbLock.isValid())
+    {
+      auto work = [cb = std::move(callback), reason = reasonOf(callId.getError())]() mutable
+      { cb.invoke({}, ::sen::Err(std::make_exception_ptr(MethodCallError(reason)))); };
+      cbLock.pushAnswer(std::move(work), cannotBeDropped(transportMode));
+    }
+    return;
+  }
 
   // if no callback, dismiss the response
   if (callback.lock().isValid())
@@ -540,7 +571,10 @@ MethodResult<R> RemoteObject::makeMethodResult(const MethodResponseData& respons
       return ::sen::Err(std::make_exception_ptr(std::logic_error(response.error)));
 
     case RemoteCallResult::objectNotFound:
-      return ::sen::Err(std::make_exception_ptr(std::invalid_argument(response.error)));
+      return ::sen::Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists)));
+
+    case RemoteCallResult::connectionLost:
+      return ::sen::Err(std::make_exception_ptr(MethodCallError(MethodCallErrorReason::connectionLost)));
 
     case RemoteCallResult::runtimeError:
       return ::sen::Err(std::make_exception_ptr(std::runtime_error(response.error)));

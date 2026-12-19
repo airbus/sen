@@ -1,0 +1,4 @@
+watcher: found myAircraft, entity kind 1, domain 2
+watcher: now at 40 N, 0 E, 10 km
+watcher: in 2 s the dead reckoner puts it 500 m further north
+watcher: done

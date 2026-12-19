@@ -1,0 +1,13 @@
+
+## if length(csDoc) > 0
+    /// <summary>{{ csDoc }}</summary>
+## endif
+    public enum {{ name }} : {{ csStorage }}
+    {
+## for enum in csEnums
+## if length(enum.csDoc) > 0
+        /// <summary>{{ enum.csDoc }}</summary>
+## endif
+        {{ enum.csName }} = unchecked(({{ csStorage }}){{ enum.key }}U),
+## endfor
+    }

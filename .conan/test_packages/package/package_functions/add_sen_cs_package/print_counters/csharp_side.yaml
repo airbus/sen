@@ -1,0 +1,8 @@
+# The C# side of Tutorial 1: a kernel that loads ether, so it finds the counters another process publishes. It builds
+# nothing; the printer is the component the program adds.
+kernel:
+  appName: print_counters_csharp
+
+load:
+  - name: ether
+    group: 10

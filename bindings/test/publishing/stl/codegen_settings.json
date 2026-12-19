@@ -1,0 +1,6 @@
+{
+  "classes": {
+    "hosting.Ship": { "checkedProperties": ["speed"], "deferredMethods": ["plot"] },
+    "hosting.Tender": { "checkedProperties": ["mooring"], "deferredMethods": ["moor", "survey"] }
+  }
+}

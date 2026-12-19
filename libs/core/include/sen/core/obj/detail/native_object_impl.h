@@ -113,7 +113,7 @@ inline void unconditionalDispatch(EventBuffer<>& eventBuffer,
 }
 
 template <typename T>
-inline void writePropertyIfChanged(PropertyFlags& flags, uint32_t propertyId, OutputStream& out, MaybeRef<T> val)
+inline void writePropertyIfChanged(const PropertyFlags& flags, uint32_t propertyId, OutputStream& out, MaybeRef<T> val)
 {
   if (flags.changedInLastCycle())
   {
@@ -122,7 +122,10 @@ inline void writePropertyIfChanged(PropertyFlags& flags, uint32_t propertyId, Ou
 }
 
 template <typename T>
-inline void writePropertyIfChanged(PropertyFlags& flags, uint32_t propertyId, BufferProvider provider, MaybeRef<T> val)
+inline void writePropertyIfChanged(const PropertyFlags& flags,
+                                   uint32_t propertyId,
+                                   BufferProvider provider,
+                                   MaybeRef<T> val)
 {
   if (flags.changedInLastCycle())
   {

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Sen">
+      <HintPath>$(SenDotnet)/net8.0/Sen.dll</HintPath>
+    </Reference>
+    <ProjectReference Include="$(SenModelProject)" SetTargetFramework="TargetFramework=net8.0" />
+    <None Include="terrain.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

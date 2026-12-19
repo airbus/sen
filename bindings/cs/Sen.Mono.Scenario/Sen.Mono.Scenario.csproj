@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The face Unity references, compiled by Roslyn. Mono starts it through MonoStub.cs, which mcs compiles on
+         its own, because mcs cannot read the runtime's span properties. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Mono resolves assemblies beside its entry, so every dependency is copied into the output. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <SenFramework>netstandard2.0</SenFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="MonoStub.cs" />
+    <!-- The harness's C# fleet and its expected values, the sources the model tests run. -->
+    <Compile Include="../Sen.Model.Tests/HarnessFleet.cs" Link="HarnessFleet.cs" />
+    <Compile Include="../Sen.Model.Tests/HarnessExpected.cs" Link="HarnessExpected.cs" />
+    <ProjectReference Include="../Sen/Sen.csproj" SetTargetFramework="TargetFramework=$(SenFramework)" />
+  </ItemGroup>
+  <!-- The generated assemblies exist only in a configured build tree, which passes the file that names them. -->
+  <Import Project="$(SenModelReferences)" Condition="'$(SenModelReferences)' != ''" />
+</Project>

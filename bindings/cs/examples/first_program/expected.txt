@@ -1,0 +1,1 @@
+ticks stopped at its limit, 20

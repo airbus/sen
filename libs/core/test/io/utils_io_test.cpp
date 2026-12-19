@@ -12,6 +12,7 @@
 #include "sen/core/base/numbers.h"
 #include "sen/core/base/quantity.h"
 #include "sen/core/base/span.h"
+#include "sen/core/base/static_vector.h"
 #include "sen/core/io/input_stream.h"
 #include "sen/core/io/output_stream.h"
 #include "sen/core/io/util.h"
@@ -312,6 +313,50 @@ TEST(IOUtils, MultipleSequences)
     std::vector<float32_t> expectedVec;
     sen::impl::readSequence(in, expectedVec);
     EXPECT_EQ(vec, expectedVec);
+  }
+}
+
+/// @test
+/// Check that a bounded sequence read as a type refuses a count above its bound, and that read through its
+/// description it keeps every element and the value after it is read from its place
+/// @requirements(SEN-579)
+TEST(IOUtils, BoundedSequenceRefusesALongerCountAsATypeAndReadsItThroughItsDescription)
+{
+  constexpr uint32_t marker = 0xC0FFEEU;
+  const auto encode = [](const std::vector<float64_t>& values)
+  {
+    sen::test::TestWriter writer;
+    sen::OutputStream out(writer);
+    sen::impl::writeSequence(out, values);
+    out.writeUInt32(marker);
+    return writer.getBuffer();
+  };
+  const auto within = encode(std::vector<float64_t>(3U, 1.5));
+  const auto longer = encode(std::vector<float64_t>(100U, 1.5));
+  const auto type =
+    sen::SequenceType::make(sen::SequenceSpec("Bounded", "test.Bounded", "", sen::Float64Type::get(), 4U));
+
+  {
+    sen::InputStream in(sen::makeConstSpan<uint8_t>(within));
+    sen::StaticVector<float64_t, 4U> bounded;
+    sen::impl::readSequence(in, bounded);
+    EXPECT_EQ(bounded.size(), 3U);
+  }
+  {
+    sen::InputStream in(sen::makeConstSpan<uint8_t>(longer));
+    sen::StaticVector<float64_t, 4U> bounded;
+    EXPECT_ANY_THROW(sen::impl::readSequence(in, bounded));
+    EXPECT_TRUE(bounded.empty());
+  }
+  {
+    sen::InputStream in(sen::makeConstSpan<uint8_t>(longer));
+    sen::Var value;
+    sen::impl::readFromStream(value, in, *type);
+    ASSERT_TRUE(value.holds<sen::VarList>());
+    EXPECT_EQ(value.get<sen::VarList>().size(), 100U);
+    uint32_t next = 0U;
+    in.readUInt32(next);
+    EXPECT_EQ(next, marker);
   }
 }
 

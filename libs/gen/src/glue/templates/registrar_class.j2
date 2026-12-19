@@ -1,0 +1,100 @@
+
+namespace {{ namespace }}
+{
+
+// Registers for an event of a {{ senQual }} through its generated interface, so a registration from generated code
+// never takes Sen's reflection entry. Each delivery writes the arguments into the bytes it hands on.
+static ::sen::ConnectionGuard {{ onEventName }}(::sen::Object& senGlueObject,
+                                               uint32_t senGlueEventId,
+                                               ::sen::impl::WorkQueue* senGlueQueue,
+                                               ::sen::c::GlueDeliverFn senGlueDeliver)
+{
+  auto* senGlueTarget = dynamic_cast<{{ qualInterface }}*>(&senGlueObject);
+  if (senGlueTarget == nullptr)
+  {
+    throw std::logic_error("the object is not a {{ senQual }} of this process's generated code");
+  }
+  std::ignore = senGlueEventId;
+  std::ignore = senGlueQueue;
+  std::ignore = senGlueDeliver;
+## if length(watchEvents) > 0
+  switch (senGlueEventId)
+  {
+## for event in watchEvents
+    case {{ event.id }}U:
+      return static_cast<{{ event.declInterface }}*>(senGlueTarget)->{{ event.callback }}(::sen::EventCallback<{{ listOf("{{ qualType }}", event.args) }}>(
+        senGlueQueue,
+        [senGlueDeliver = std::move(senGlueDeliver), senGlueBytes = std::vector<uint8_t> {}](
+          const ::sen::EventInfo& senGlueInfo{% for arg in event.args %}, {{ passedType(arg) }} {{ arg.name }}{% endfor %}) mutable
+        {
+          senGlueBytes.clear();
+          try
+          {
+            ::sen::ResizableBufferWriter senGlueWriter(senGlueBytes);
+            ::sen::OutputStream senGlueOut(senGlueWriter);
+            std::ignore = senGlueOut;
+## for arg in event.args
+            ::sen::SerializationTraits<{{ arg.qualType }}>::write(senGlueOut, {{ arg.name }});
+## endfor
+          }
+          catch (const std::exception&)
+          {
+            return;  // arguments the writer cannot write deliver nothing, as the reflection path does
+          }
+          senGlueDeliver(senGlueBytes.data(), senGlueBytes.size(), senGlueInfo.creationTime);
+        }));
+## endfor
+    default:
+      break;
+  }
+## endif
+  throw std::logic_error("{{ senQual }} declares no event under that id");
+}
+
+// Registers for changes of a dynamic property of a {{ senQual }} through its generated interface; each delivery
+// writes the value the generated getter reads then.
+static ::sen::ConnectionGuard {{ onChangedName }}(::sen::Object& senGlueObject,
+                                                 uint32_t senGluePropertyId,
+                                                 ::sen::impl::WorkQueue* senGlueQueue,
+                                                 ::sen::c::GlueDeliverFn senGlueDeliver)
+{
+  auto* senGlueTarget = dynamic_cast<{{ qualInterface }}*>(&senGlueObject);
+  if (senGlueTarget == nullptr)
+  {
+    throw std::logic_error("the object is not a {{ senQual }} of this process's generated code");
+  }
+  std::ignore = senGluePropertyId;
+  std::ignore = senGlueQueue;
+  std::ignore = senGlueDeliver;
+## if length(watchProps) > 0
+  switch (senGluePropertyId)
+  {
+## for prop in watchProps
+    case {{ prop.id }}U:
+      return static_cast<{{ prop.declInterface }}*>(senGlueTarget)->{{ prop.callbackName }}(::sen::PropertyCallback(
+        senGlueQueue,
+        [senGlueTarget, senGlueDeliver = std::move(senGlueDeliver), senGlueBytes = std::vector<uint8_t> {}](
+          const ::sen::EventInfo& senGlueInfo) mutable
+        {
+          senGlueBytes.clear();
+          try
+          {
+            ::sen::ResizableBufferWriter senGlueWriter(senGlueBytes);
+            ::sen::OutputStream senGlueOut(senGlueWriter);
+            ::sen::SerializationTraits<{{ prop.qualType }}>::write(senGlueOut, static_cast<{{ prop.declInterface }}*>(senGlueTarget)->{{ prop.getter.name }}());
+          }
+          catch (const std::exception&)
+          {
+            return;
+          }
+          senGlueDeliver(senGlueBytes.data(), senGlueBytes.size(), senGlueInfo.creationTime);
+        }));
+## endfor
+    default:
+      break;
+  }
+## endif
+  throw std::logic_error("{{ senQual }} has no dynamic property under that id");
+}
+
+}  // namespace {{ namespace }}

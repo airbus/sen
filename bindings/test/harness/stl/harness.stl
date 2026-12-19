@@ -1,0 +1,169 @@
+package harness;
+
+// A counter a writer may not have recorded: absent or null reads as none, never as zero.
+optional<u64> MaybeCount;
+optional<i64> MaybeNanos;
+
+// What the run was. Every writer states all of it.
+struct RunSetup
+{
+  binding           : string,  // cpp or cs, the code that wrote the document
+  role              : string,  // consumer or producer
+  entitiesInWorld   : u64,     // M
+  entitiesVisible   : u64,     // N, as the interest selects them
+  publishHz         : u64,     // P
+  readHz            : u64,     // R
+  cyclesRequested   : u64,
+  maxMissedFraction : f64,     // the bound of the missed-fraction check
+  netnInWorld       : u64,     // M', the NETN aircraft beside the drones
+  netnVisible       : u64,     // N', as the second interest selects them
+  processes         : u64,     // 1 when the consumer shares the producer's kernel, 2 when ether carries between them
+  sanitized         : bool     // the consumer's binary carries a sanitizer, so the missed fraction is not checked
+}
+
+// One producer as the consumer saw it.
+struct ProducerSeen
+{
+  producerId               : u64,
+  objectsSeen              : MaybeCount,
+  updatesExpected          : MaybeCount,  // over its objects: last sequence - first sequence + 1
+  updatesObserved          : MaybeCount,
+  updatesMissed            : MaybeCount,
+  sequenceDecreases        : MaybeCount,
+  objectsNeverAdvanced     : MaybeCount,  // objects whose sequence never rose while read
+  worstSequenceSpread      : MaybeCount,  // within one drain, over this producer's objects
+  drainsWithSequenceSpread : MaybeCount,
+  worstInstantSpreadNanos  : MaybeNanos,
+  drainsWithInstantSpread  : MaybeCount,
+  drainsMispaired          : MaybeCount   // drains with a sequence under two stamps, or a stamp over two sequences
+}
+
+sequence<ProducerSeen> ProducersSeen;
+
+// Nanoseconds. Recorded, not checked.
+struct Timing
+{
+  count  : MaybeCount,
+  min    : MaybeNanos,
+  median : MaybeNanos,
+  worst  : MaybeNanos
+}
+
+// One attribute of the NETN aircraft as the consumer read it.
+struct AttributeRead
+{
+  rowsPresent : MaybeCount,  // every row, for a required attribute
+  rowsWrong   : MaybeCount   // present or absent where the expected values say otherwise, or not the value published
+}
+
+// The netn.NETNAircraft population beside the drones.
+struct NetnSeen
+{
+  objectsSeen      : MaybeCount,
+  rowsRead         : MaybeCount,
+  uniqueId         : AttributeRead,
+  status           : AttributeRead,
+  sourceUnit       : AttributeRead,
+  embeddedUnitList : AttributeRead,
+  callsign         : AttributeRead,
+  activity         : AttributeRead,
+  route            : AttributeRead,
+  destination      : AttributeRead,
+  symbolId         : AttributeRead
+}
+
+struct Requests
+{
+  made                       : MaybeCount,
+  accepted                   : MaybeCount,
+  acceptedVisibleAfterCycles : MaybeCount,  // the consumer's cycles from the request to the value read
+  acceptedFirstRead          : MaybeCount,  // the lowest sequence read on the requested drone with the accepted value
+  otherLastRead              : MaybeCount,  // the highest sequence read on it with another value
+  refusedByRange             : MaybeCount,  // the text carries 'is out of the range'
+  refusedByOwner             : MaybeCount,  // the text carries 'invalid value for property'
+  refusedOtherwise           : MaybeCount,
+  failed                     : MaybeCount,  // no answer, object gone
+  firstRefusalText           : string
+}
+
+// The consumer's calls: describe once on every drone it saw, answered with the drone's model and its owner's mark.
+struct Calls
+{
+  made          : MaybeCount,
+  answeredCpp   : MaybeCount,  // the drone's own text, marked ' (c++)': a C++ body answered
+  answeredCs    : MaybeCount,  // the drone's own text, marked ' (c#)': a C# body answered
+  answeredWrong : MaybeCount,  // answered, and not the drone's own text
+  failed        : MaybeCount,  // failed, or unanswered when the document was written
+  firstWrong    : string       // the first failure, or answer carrying neither mark; the checker tells the marks apart
+}
+
+// The consumer's registrations: arrived on every drone it saw, and the requested drone's cruise speed changes.
+struct Events
+{
+  registered            : MaybeCount,  // drones registered on for arrived
+  delivered             : MaybeCount,  // arrived deliveries received
+  gaps                  : MaybeCount,  // a raise number past the next one expected
+  duplicates            : MaybeCount,  // a raise number delivered again
+  outOfOrder            : MaybeCount,  // a raise number below the last one delivered
+  wrongArguments        : MaybeCount,  // a waypoint naming another drone, or a time of zero or going back
+  fewestPerDrone        : MaybeCount,  // the fewest deliveries on any registered drone, none counting as 0
+  lastSpread            : MaybeCount,  // the last raise number delivered, highest drone's less lowest's
+  changesSeen           : MaybeCount,  // cruise speed changes delivered on the requested drone
+  changeCarriedAccepted : MaybeCount,  // 1 when one of them carried the accepted speed, else 0
+  firstWrong            : string       // the first anomaly
+}
+
+struct RunDocument
+{
+  setup                      : RunSetup,
+  cyclesRun                  : MaybeCount,
+  rowsRead                   : MaybeCount,
+  rowsWithSpatialFP          : MaybeCount,     // Spatial as SpatialFPStruct, the alternative the fleet publishes
+  rowsWrongValue             : MaybeCount,     // orientation or velocity not the function of the sequence
+  producers                  : ProducersSeen,
+  netn                       : NetnSeen,
+  requests                   : Requests,
+  calls                      : Calls,
+  events                     : Events,
+  cycleNanos                 : Timing,         // the consumer's walk, first cycle excluded
+  wallNanos                  : MaybeNanos,
+  loadAtStart                : string,         // the host's load average as read, or empty
+  loadAtEnd                  : string,
+  commits                    : MaybeCount,     // the producer's side from here on
+  objectsPublished           : MaybeCount,
+  netnPublished              : MaybeCount,
+  requestsSeenByOwner        : MaybeCount,
+  requestsRefusedByOwnerHook : MaybeCount,
+  requestAppliedAt           : MaybeCount,     // the sequence of the first commit carrying the accepted cruise speed
+  raisesPerDrone             : MaybeCount      // arrived raised on each drone over the run
+}
+
+// The producer: publishes count drones and netnCount NETN aircraft on dronesBus and moves them every cycle.
+class Fleet
+{
+  var dronesBus     : string [static];
+  var producerId    : u64 [static];
+  var count         : u64 [static];     // M
+  var visible       : u64 [static];     // N: the first N drones carry the model the consumer's query names
+  var netnCount     : u64 [static];     // M'
+  var netnVisible   : u64 [static];     // N': the first N' carry the entity number the second query names
+  var staticSpatial : bool [static];    // publish Spatial as SpatialStaticStruct in place of SpatialFPStruct
+  var output        : string [static];  // where the run document is written
+}
+
+// The consumer: walks its two interests every cycle, requests once, writes the run document.
+class Watcher
+{
+  var query             : string [static];
+  var netnQuery         : string [static];
+  var cycles            : u64 [static];
+  var maxMissedFraction : f64 [static];
+  var output            : string [static];
+  var entitiesInWorld   : u64 [static];
+  var entitiesVisible   : u64 [static];
+  var netnInWorld       : u64 [static];
+  var netnVisible       : u64 [static];
+  var publishHz         : u64 [static];
+  var readHz            : u64 [static];
+  var processes         : u64 [static];
+}

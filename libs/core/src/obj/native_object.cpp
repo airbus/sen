@@ -57,6 +57,14 @@ namespace impl
   return result;
 }
 
+/// Where a runner leaves an object it unregisters: like the default queue nothing runs it, and a call that finds it
+/// answers objectRemoved instead of waiting there.
+[[nodiscard]] WorkQueue& getRemovedWorkQueue() noexcept
+{
+  static WorkQueue result(0, true);
+  return result;
+}
+
 }  // namespace impl
 
 //--------------------------------------------------------------------------------------------------------------
@@ -78,7 +86,13 @@ void NativeObject::senImplAsyncCall(const Method* method, const VarList& args, M
 {
   bool forcePush = impl::cannotBeDropped(method->getTransportMode());
 
-  addWorkToQueue(
+  impl::WorkQueue* queue = senImplQueueForCall(callback, forcePush);
+  if (queue == nullptr)
+  {
+    return;
+  }
+
+  queue->push(
     [this,
      usWeak = weak_from_this(),
      methodId = method->getId(),
@@ -127,7 +141,7 @@ void NativeObject::senImplAsyncCall(const Method* method, const VarList& args, M
       {
         if (auto lock = responseCallback.lock(); lock.isValid())
         {
-          auto err = std::make_exception_ptr(std::runtime_error("object deleted"));
+          auto err = std::make_exception_ptr(MethodCallError(MethodCallErrorReason::objectNoLongerExists));
           lock.pushAnswer([rcb = std::move(responseCallback), err]() mutable { rcb.invoke({}, Err(err)); }, forcePush);
         }
       }
@@ -139,7 +153,9 @@ void NativeObject::setQueues(impl::WorkQueue* workQueue, impl::SerializableEvent
 {
   if (workQueue == nullptr)
   {
-    workQueue_.store(&impl::getDefaultWorkQueue());
+    // A runner unregistering the object it had; one never registered keeps the default queue.
+    impl::WorkQueue* current = workQueue_.load();
+    workQueue_.store(current == &impl::getDefaultWorkQueue() ? current : &impl::getRemovedWorkQueue());
   }
   else
   {
@@ -342,6 +358,12 @@ TimeStamp NativeObject::getLastCommitTime() const noexcept
 {
   auto readLock = createReaderLock();
   return lastCommitTime_;
+}
+
+impl::WorkQueue* NativeObject::senImplQueueUnlessRemoved() const noexcept
+{
+  impl::WorkQueue* queue = workQueue_.load();
+  return queue == &impl::getRemovedWorkQueue() ? nullptr : queue;
 }
 
 void NativeObject::addWorkToQueue(sen::std_util::move_only_function<void()>&& call, bool forcePush) const

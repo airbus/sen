@@ -331,6 +331,8 @@ private:
 ## endfor
 ## endfor
   [[maybe_unused]] std::array<::sen::impl::EventBuffer<>, {{dynamicPropertyCount}}> propEvents_ {};
+  // What the last drain found changed, kept for the changed-properties writer.
+  [[maybe_unused]] std::array<bool, {{dynamicPropertyCount}}> changedProps_ {};
 };
 
 ## endif

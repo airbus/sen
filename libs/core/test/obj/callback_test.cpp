@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -189,6 +190,26 @@ TEST(Callback, deletedReceiverCheck)
 
   cb.invoke({});
   EXPECT_FALSE(called);
+}
+
+/// @test
+/// The typed call error carries its reason and the text of that reason, and is a runtime error, so a
+/// caller that catches std::runtime_error also catches it.
+/// @requirements(SEN-355)
+TEST(MethodCallError, CarriesItsReasonAndItsText)
+{
+  using sen::MethodCallError;
+  using sen::MethodCallErrorReason;
+
+  const MethodCallError gone(MethodCallErrorReason::objectNoLongerExists);
+  EXPECT_EQ(gone.getReason(), MethodCallErrorReason::objectNoLongerExists);
+  EXPECT_STREQ(gone.what(), "object no longer exists");
+  const std::runtime_error& asRuntime = gone;
+  EXPECT_STREQ(asRuntime.what(), "object no longer exists");
+
+  EXPECT_STREQ(MethodCallError(MethodCallErrorReason::connectionLost).what(),
+               "connection lost before the call's answer arrived");
+  EXPECT_STREQ(MethodCallError(MethodCallErrorReason::objectRemoved).what(), "object was removed");
 }
 
 }  // namespace

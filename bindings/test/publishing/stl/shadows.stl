@@ -1,0 +1,23 @@
+package hosting;
+
+// A parent's event and a subclass's method of the same name, which the glue must keep apart.
+class Siren
+{
+  event fire(level: u8);
+}
+
+class LoudSiren : extends Siren
+{
+  fn fire(level: u8);
+}
+
+// A parent's property that is not writable and a subclass's method named like its setter.
+class Dial
+{
+  var reading : f64;
+}
+
+class TunedDial : extends Dial
+{
+  fn setNextReading(value: f64);
+}

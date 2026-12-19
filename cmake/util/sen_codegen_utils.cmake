@@ -1342,6 +1342,810 @@ function(sen_generate_typst)
   endif()
 endfunction()
 
+# Writes a C# project that compiles the generated sources in the gen folder beside it for both target frameworks, as
+# Sen writes every C# project it generates. A Directory.Build.props beside it puts the output in the artifacts folder
+# there, and keeps out the MSBuild files of the folders above, which belong to another build. Each assembly gets its
+# XML documentation; a member its model leaves undescribed is not an error.
+#
+# sen_write_cs_project(
+#   PROJECT <file>
+#     The project file to write.
+#
+#   ASSEMBLY_NAME <name>
+#     The assembly's file name, without .dll.
+#
+#   [ROOT_NAMESPACE <namespace>]
+#     The project's root namespace.
+#
+#   [VERSION <version>]
+#     The assembly's version; .NET's default, 1.0.0.0, without it.
+#
+#   [REFERENCES <items>]
+#     The project's references, as MSBuild items.
+# )
+function(sen_write_cs_project)
+  set(_one_value_args
+      PROJECT
+      ASSEMBLY_NAME
+      ROOT_NAMESPACE
+      VERSION
+      REFERENCES
+  )
+  cmake_parse_arguments(
+    _arg
+    ""
+    "${_one_value_args}"
+    ""
+    ${ARGN}
+  )
+  if(_arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "sen_write_cs_project: unknown arguments: ${_arg_UNPARSED_ARGUMENTS}")
+  endif()
+  if(NOT _arg_PROJECT OR NOT _arg_ASSEMBLY_NAME)
+    message(FATAL_ERROR "sen_write_cs_project: PROJECT and ASSEMBLY_NAME are required")
+  endif()
+
+  get_filename_component(_dir ${_arg_PROJECT} DIRECTORY)
+  file(
+    GENERATE
+    OUTPUT ${_dir}/Directory.Build.props
+    CONTENT
+      "<Project>
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath Condition=\"'$(ArtifactsPath)' == ''\">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+  </PropertyGroup>
+</Project>
+"
+  )
+  set(_properties)
+  if(_arg_ROOT_NAMESPACE)
+    string(APPEND _properties "    <RootNamespace>${_arg_ROOT_NAMESPACE}</RootNamespace>\n")
+  endif()
+  if(_arg_VERSION)
+    string(APPEND _properties "    <Version>${_arg_VERSION}</Version>\n")
+  endif()
+  file(
+    GENERATE
+    OUTPUT ${_arg_PROJECT}
+    CONTENT
+      "<Project Sdk=\"Microsoft.NET.Sdk\">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <AssemblyName>${_arg_ASSEMBLY_NAME}</AssemblyName>
+${_properties}    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Optimize>true</Optimize>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include=\"gen/**/*.cs\" />
+  </ItemGroup>
+  <ItemGroup>
+${_arg_REFERENCES}  </ItemGroup>
+</Project>
+"
+  )
+endfunction()
+
+# Builds a C# project with dotnet into an artifacts folder, behind a custom target, and gives what it writes for each
+# target framework: the assembly and its XML documentation, which the project must generate. One dotnet runs at a
+# time, since two starting together race on NuGet's first-run migration and one of them dies: Ninja keeps them apart
+# with the job pool sen_dotnet, and under any other generator each target made here waits for the one made before it.
+#
+# sen_dotnet_build(
+#   TARGET <name>
+#     The custom target that builds the project.
+#
+#   PROJECT <file>
+#     The project file.
+#
+#   ARTIFACTS <dir>
+#     The artifacts folder the build writes to.
+#
+#   ASSEMBLY_NAME <name>
+#     The assembly's file name, without .dll.
+#
+#   [DEPENDS <files...>]
+#     What the build reads besides the project file.
+#
+#   OUTPUTS_VAR <variable>
+#     Set to the netstandard2.0 assembly, the net8.0 assembly, then their XML documentation, in that order.
+# )
+function(sen_dotnet_build)
+  set(_one_value_args
+      TARGET
+      PROJECT
+      ARTIFACTS
+      ASSEMBLY_NAME
+      OUTPUTS_VAR
+  )
+  cmake_parse_arguments(
+    _arg
+    ""
+    "${_one_value_args}"
+    "DEPENDS"
+    ${ARGN}
+  )
+  if(_arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "sen_dotnet_build: unknown arguments: ${_arg_UNPARSED_ARGUMENTS}")
+  endif()
+  foreach(
+    _required
+    TARGET
+    PROJECT
+    ARTIFACTS
+    ASSEMBLY_NAME
+    OUTPUTS_VAR
+  )
+    if(NOT _arg_${_required})
+      message(FATAL_ERROR "sen_dotnet_build: ${_required} is required")
+    endif()
+  endforeach()
+  if(NOT DOTNET_EXEC)
+    find_program(DOTNET_EXEC NAMES dotnet)
+  endif()
+  if(NOT DOTNET_EXEC)
+    message(
+      FATAL_ERROR
+        "sen_dotnet_build: dotnet is not found, so ${_arg_TARGET} cannot be built. Install the .NET 8 SDK."
+    )
+  endif()
+
+  get_property(_pools GLOBAL PROPERTY JOB_POOLS)
+  if(NOT
+     _pools
+     MATCHES
+     "(^|;)sen_dotnet="
+  )
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS sen_dotnet=1)
+  endif()
+
+  # The artifacts layout puts each project's output in bin/<project>/release_<framework>.
+  get_filename_component(_project_name ${_arg_PROJECT} NAME_WLE)
+  set(_bin ${_arg_ARTIFACTS}/bin/${_project_name})
+  set(_outputs)
+  foreach(_extension dll xml)
+    foreach(_framework netstandard2.0 net8.0)
+      list(APPEND _outputs ${_bin}/release_${_framework}/${_arg_ASSEMBLY_NAME}.${_extension})
+    endforeach()
+  endforeach()
+  add_custom_command(
+    OUTPUT ${_outputs}
+    COMMAND ${CMAKE_COMMAND} -E env DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 ${DOTNET_EXEC} build
+            ${_arg_PROJECT} -c Release --nologo -v minimal -p:ArtifactsPath=${_arg_ARTIFACTS}
+    DEPENDS ${_arg_PROJECT} ${_arg_DEPENDS}
+    JOB_POOL sen_dotnet
+    COMMENT "Compiling the C# assembly ${_arg_ASSEMBLY_NAME} for both target frameworks -> ${_arg_ARTIFACTS}"
+    VERBATIM
+  )
+  add_custom_target(${_arg_TARGET} ALL DEPENDS ${_outputs})
+  if(NOT
+     CMAKE_GENERATOR
+     MATCHES
+     "Ninja"
+  )
+    get_property(_previous GLOBAL PROPERTY SEN_DOTNET_LAST_TARGET)
+    if(_previous AND TARGET ${_previous})
+      add_dependencies(${_arg_TARGET} ${_previous})
+    endif()
+    set_property(GLOBAL PROPERTY SEN_DOTNET_LAST_TARGET ${_arg_TARGET})
+  endif()
+  set(${_arg_OUTPUTS_VAR}
+      ${_outputs}
+      PARENT_SCOPE
+  )
+endfunction()
+
+# Generates the C# sources of a package from STL or HLA FOM files and compiles them into one assembly with
+# dotnet, against Sen's C# runtime and the assemblies of the packages it imports. Creates a custom target.
+#
+# sen_generate_cs(
+#   TARGET <name>
+#     Name of the custom CMake target. The assembly takes the same name unless ASSEMBLY gives one.
+#
+#   [ASSEMBLY <name>]
+#     Name of the assembly, the namespace of its Package class, and of its project file. The file is
+#     <name>.CSharp.dll, so it never shares a module name with the package's native library on Windows.
+#
+#   [BASE_PATH <path>]
+#     Root directory for import resolution. Defaults to CMAKE_CURRENT_SOURCE_DIR. With PACKAGE, the STL files sit under
+#     it, and it is the package's own BASE_PATH, which places its generated headers.
+#
+#   [IMPORT_PATHS <dirs...>]
+#     Further roots for import resolution, such as the directory of a FOM an STL file imports.
+#
+#   [STL_FILES <files...>]
+#     Sen Type Language (.stl) files to generate from, each under BASE_PATH. Mutually exclusive with HLA_FOM_DIRS.
+#
+#   [HLA_FOM_DIRS <dirs...>]
+#     Directories containing HLA FOM XML files to generate from. Mutually exclusive with STL_FILES. The HLA set every
+#     FOM shares, in package hla, is not written: it is Sen.Hla's, which the assembly references.
+#
+#   [HLA_MAPPINGS_FILE <files...>]
+#     HLA mapping files forwarded to the generator. Requires HLA_FOM_DIRS.
+#
+#   [HLA_EXTENSIONS_FILE <files...>]
+#     XML files, or directories of them, that add members to types the FOM declares: the package's own, so both
+#     describe the same classes. Requires HLA_FOM_DIRS.
+#
+#   [CODEGEN_SETTINGS <file>]
+#     The settings file the package's C++ is generated with, so both describe the same classes.
+#
+#   [NAMESPACES <package.prefix=CSharp.Namespace>...]
+#     Packages placed under another namespace than their own, for a package whose own would clash.
+#
+#   [REFERENCES <targets...>]
+#     Other sen_generate_cs targets whose types this package uses.
+#
+#   [PACKAGE <target>]
+#     The package (add_sen_package) these types compile in. Builds its glue, <PACKAGE>_c, from the same inputs: the
+#     library a C# process links and publishes the package's classes through. Needs Sen's C library, and a package
+#     built with PUBLIC_SYMBOLS.
+#
+#   [VERSION <version>]
+#     The assembly's version. Defaults to the project's version.
+# )
+#
+# The generator writes one C# file per input file, under <binary dir>/<TARGET>/gen, an STL file's in its own
+# directory relative to BASE_PATH. The compile needs dotnet and the C# runtime: Sen's own bindings/cs in its build,
+# or the assemblies an installed Sen carries. Without either the target writes the .cs files and the compile is
+# skipped with a note. The compile runs through sen_dotnet_build, one dotnet at a time. The project file is recorded
+# on the target as SEN_CS_PROJECT, and the assemblies and their XML documentation as SEN_CS_OUTPUTS.
+function(sen_generate_cs)
+  sen_codegen_tool_depends(_tool_depends)
+  set(_one_value_args
+      TARGET
+      ASSEMBLY
+      BASE_PATH
+      CODEGEN_SETTINGS
+      PACKAGE
+      VERSION
+  )
+  set(_multi_value_args
+      STL_FILES
+      HLA_FOM_DIRS
+      HLA_MAPPINGS_FILE
+      HLA_EXTENSIONS_FILE
+      IMPORT_PATHS
+      NAMESPACES
+      REFERENCES
+  )
+  cmake_parse_arguments(
+    _arg
+    ""
+    "${_one_value_args}"
+    "${_multi_value_args}"
+    ${ARGN}
+  )
+  if(_arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "sen_generate_cs: unknown arguments: ${_arg_UNPARSED_ARGUMENTS}")
+  endif()
+  if(NOT _arg_TARGET)
+    message(FATAL_ERROR "sen_generate_cs: no TARGET set")
+  endif()
+  if(_arg_STL_FILES AND _arg_HLA_FOM_DIRS)
+    message(FATAL_ERROR "sen_generate_cs: STL_FILES and HLA_FOM_DIRS cannot be present at the same time")
+  endif()
+  if(NOT _arg_STL_FILES AND NOT _arg_HLA_FOM_DIRS)
+    message(FATAL_ERROR "sen_generate_cs: neither STL_FILES nor HLA_FOM_DIRS set")
+  endif()
+  if(_arg_HLA_MAPPINGS_FILE AND NOT _arg_HLA_FOM_DIRS)
+    message(FATAL_ERROR "sen_generate_cs: HLA_MAPPINGS_FILE is defined, but no HLA_FOM_DIRS were specified")
+  endif()
+  if(_arg_HLA_EXTENSIONS_FILE AND NOT _arg_HLA_FOM_DIRS)
+    message(FATAL_ERROR "sen_generate_cs: HLA_EXTENSIONS_FILE is defined, but no HLA_FOM_DIRS were specified")
+  endif()
+  # The glue calls the package's generated code, which only PUBLIC_SYMBOLS exports. A package that does not record
+  # the flag, one not made by add_sen_package in this build, is not checked.
+  if(_arg_PACKAGE AND TARGET ${_arg_PACKAGE})
+    get_target_property(_public_symbols ${_arg_PACKAGE} SEN_PUBLIC_SYMBOLS)
+    if(_public_symbols STREQUAL "NO")
+      message(
+        FATAL_ERROR
+          "sen_generate_cs: PACKAGE ${_arg_PACKAGE} is built without PUBLIC_SYMBOLS. Its C# glue calls "
+          "the package's generated code, which only PUBLIC_SYMBOLS exports: add it to the package's "
+          "add_sen_package."
+      )
+    endif()
+  endif()
+
+  set(_assembly ${_arg_TARGET})
+  if(_arg_ASSEMBLY)
+    set(_assembly ${_arg_ASSEMBLY})
+  endif()
+  # Windows matches module names without case, so Airfield.dll and the package's airfield.dll would be one module.
+  set(_assembly_file ${_assembly}.CSharp)
+
+  set(_dir ${CMAKE_CURRENT_BINARY_DIR}/${_arg_TARGET})
+  set(_gen_dir ${_dir}/gen)
+  set(_stamp ${_dir}/generated.stamp)
+
+  # A referenced package's namespace mappings hold here too, and its sources, its own references' included, are this
+  # one's inputs: this package's C# spells the referenced types and inlines how to read them, and its glue hosts their
+  # members.
+  # The assembly compiles against every model it uses, directly or through another, and against Sen.Hla where any of
+  # them, or this one, is a FOM model: C# needs the assembly of each base class.
+  set(_namespaces ${_arg_NAMESPACES})
+  set(_reference_sources)
+  set(_closure)
+  set(_uses_hla FALSE)
+  if(_arg_HLA_FOM_DIRS)
+    set(_uses_hla TRUE)
+  endif()
+  foreach(_reference ${_arg_REFERENCES})
+    get_target_property(_reference_namespaces ${_reference} SEN_CS_NAMESPACES)
+    get_target_property(_reference_stamp ${_reference} SEN_CS_STAMP)
+    get_target_property(_reference_inputs ${_reference} SEN_CS_SOURCES)
+    get_target_property(_reference_closure ${_reference} SEN_CS_CLOSURE)
+    get_target_property(_reference_uses_hla ${_reference} SEN_CS_USES_HLA)
+    if(NOT _reference_stamp)
+      message(FATAL_ERROR "sen_generate_cs: ${_reference} is not a sen_generate_cs target")
+    endif()
+    if(_reference_namespaces)
+      list(APPEND _namespaces ${_reference_namespaces})
+    endif()
+    if(_reference_inputs)
+      list(APPEND _reference_sources ${_reference_inputs})
+    endif()
+    list(APPEND _closure ${_reference})
+    if(_reference_closure)
+      list(APPEND _closure ${_reference_closure})
+    endif()
+    if(_reference_uses_hla)
+      set(_uses_hla TRUE)
+    endif()
+  endforeach()
+  if(_closure)
+    list(REMOVE_DUPLICATES _closure)
+  endif()
+  # A FOM model's HLA set, the root object class and an optional of each basic type, is Sen.Hla's, shipped beside the
+  # runtime, so two FOM models in one program share one copy of it.
+  set(_hla_provided)
+  if(_arg_HLA_FOM_DIRS)
+    foreach(_mapping ${_arg_NAMESPACES})
+      if(_mapping MATCHES "^hla=")
+        message(
+          FATAL_ERROR
+            "sen_generate_cs: the hla package's types are Sen.Hla's, so NAMESPACES cannot place them: "
+            "${_mapping}"
+        )
+      endif()
+    endforeach()
+    list(APPEND _namespaces hla=Sen.Hla)
+    set(_hla_provided --provided hla)
+  endif()
+  if(_namespaces)
+    list(REMOVE_DUPLICATES _namespaces)
+  endif()
+
+  set(_opts -o ${_gen_dir} ${_hla_provided})
+  foreach(_mapping ${_namespaces})
+    list(
+      APPEND
+      _opts
+      -n
+      ${_mapping}
+    )
+  endforeach()
+  # The assembly's Package class carries the token the glue embeds, from the same inputs.
+  if(_arg_PACKAGE)
+    list(
+      APPEND
+      _opts
+      -p
+      ${_arg_PACKAGE}
+      --package-namespace
+      ${_assembly}
+    )
+  endif()
+
+  set(_settings_opt)
+  set(_settings_dep)
+  if(_arg_CODEGEN_SETTINGS)
+    get_filename_component(_settings_dep ${_arg_CODEGEN_SETTINGS} ABSOLUTE)
+    set(_settings_opt --settings ${_settings_dep})
+  endif()
+
+  if(_arg_STL_FILES)
+    if(_arg_BASE_PATH)
+      get_filename_component(_abs_base_path ${_arg_BASE_PATH} ABSOLUTE)
+    else()
+      set(_abs_base_path ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+    set(_import_opts -i ${_abs_base_path})
+    foreach(_import ${_arg_IMPORT_PATHS})
+      get_filename_component(_abs_import ${_import} ABSOLUTE)
+      list(
+        APPEND
+        _import_opts
+        -i
+        ${_abs_import}
+      )
+    endforeach()
+    # Each file's C# and glue are written in its directory relative to the base path, as Sen runs its C++ generator
+    # for each file in its own directory.
+    set(_inputs)
+    set(_rel_inputs)
+    foreach(_stl_file ${_arg_STL_FILES})
+      get_filename_component(_abs_stl_file ${_stl_file} ABSOLUTE)
+      file(
+        RELATIVE_PATH
+        _rel_input
+        ${_abs_base_path}
+        ${_abs_stl_file}
+      )
+      if(_rel_input MATCHES "^\\.\\./" OR IS_ABSOLUTE "${_rel_input}")
+        message(
+          FATAL_ERROR "sen_generate_cs: STL files are taken under BASE_PATH, and ${_abs_stl_file} is not"
+        )
+      endif()
+      list(APPEND _inputs ${_abs_stl_file})
+      list(APPEND _rel_inputs ${_rel_input})
+    endforeach()
+    set(_generate
+        sen::cli_gen
+        cs
+        ${_opts}
+        --relative-to
+        ${_abs_base_path}
+        stl
+        ${_settings_opt}
+        ${_inputs}
+        ${_import_opts}
+    )
+  else()
+    set(_inputs)
+    set(_abs_fom_dirs)
+    set(_fom_xml_files)
+    foreach(_fom_dir ${_arg_HLA_FOM_DIRS})
+      get_filename_component(_abs_fom_dir ${_fom_dir} ABSOLUTE)
+      list(APPEND _abs_fom_dirs ${_abs_fom_dir})
+      # This list becomes the glue's OUTPUT, so without CONFIGURE_DEPENDS a FOM file added after configuring gets
+      # no glue to compile.
+      file(
+        GLOB _xml_files
+        LIST_DIRECTORIES false
+        CONFIGURE_DEPENDS "${_abs_fom_dir}/*.xml"
+      )
+      list(APPEND _inputs ${_xml_files})
+      list(APPEND _fom_xml_files ${_xml_files})
+    endforeach()
+    set(_mapping_opt)
+    if(_arg_HLA_MAPPINGS_FILE)
+      set(_abs_mappings)
+      foreach(_mappings_file ${_arg_HLA_MAPPINGS_FILE})
+        get_filename_component(_abs_mapping ${_mappings_file} ABSOLUTE)
+        list(APPEND _abs_mappings ${_abs_mapping})
+      endforeach()
+      list(APPEND _inputs ${_abs_mappings})
+      list(
+        JOIN
+        _abs_mappings
+        ","
+        _all_mappings
+      )
+      set(_mapping_opt "--mappings=${_all_mappings}")
+    endif()
+    set(_extensions_opt)
+    if(_arg_HLA_EXTENSIONS_FILE)
+      set(_abs_extensions)
+      foreach(_extensions_file ${_arg_HLA_EXTENSIONS_FILE})
+        get_filename_component(_abs_extension ${_extensions_file} ABSOLUTE)
+        list(APPEND _abs_extensions ${_abs_extension})
+      endforeach()
+      list(APPEND _inputs ${_abs_extensions})
+      list(
+        JOIN
+        _abs_extensions
+        ","
+        _all_extensions
+      )
+      set(_extensions_opt "--extensions=${_all_extensions}")
+    endif()
+    set(_generate
+        sen::cli_gen
+        cs
+        ${_opts}
+        fom
+        ${_settings_opt}
+        ${_mapping_opt}
+        ${_extensions_opt}
+        --directories=${_abs_fom_dirs}
+    )
+  endif()
+
+  # The C# generation and the glue depend on these files, which they read, and not on a reference's generation: CMake
+  # gives another target's output no target-level dependency, only a file one across directories and a copy of its
+  # rule within one, which Make and Xcode mishandle.
+  set(_sources ${_inputs} ${_settings_dep} ${_reference_sources})
+  list(REMOVE_DUPLICATES _sources)
+
+  # The glue is C++ and needs no dotnet. One run over every input, so its contract token covers the whole package;
+  # each input's glue is a unit of its own, so a large FOM compiles in parallel.
+  if(_arg_PACKAGE)
+    if(NOT TARGET ${_arg_PACKAGE})
+      message(FATAL_ERROR "sen_generate_cs: PACKAGE ${_arg_PACKAGE} is not a target")
+    endif()
+    # Sen's C library: sen::c in Sen's own build, sen::sen_c from an installed Sen.
+    if(TARGET sen::c)
+      set(_c_library sen::c)
+    elseif(TARGET sen::sen_c)
+      set(_c_library sen::sen_c)
+    else()
+      message(FATAL_ERROR "sen_generate_cs: PACKAGE needs Sen's C library, and this Sen was built without it")
+    endif()
+    set(_glue_dir ${_dir}/glue)
+    # Named as the generator names them: an STL file's path under the base path, as Sen runs its C++ generator for
+    # each file in its own directory; or the lower-cased FOM directory and XML names as Sen names its own C++, with the
+    # FOM's root types in hla.stl.
+    set(_glue_sources ${_glue_dir}/${_arg_PACKAGE}.glue_package.cpp)
+    if(_arg_STL_FILES)
+      foreach(_rel_input ${_rel_inputs})
+        list(APPEND _glue_sources ${_glue_dir}/${_rel_input}.glue.cpp)
+      endforeach()
+    else()
+      list(APPEND _glue_sources ${_glue_dir}/hla.stl.glue.cpp)
+      foreach(_xml_file ${_fom_xml_files})
+        get_filename_component(_xml_dir ${_xml_file} DIRECTORY)
+        get_filename_component(_xml_dir_name ${_xml_dir} NAME)
+        get_filename_component(_xml_name ${_xml_file} NAME)
+        string(TOLOWER "${_xml_dir_name}/${_xml_name}" _xml_glue)
+        list(APPEND _glue_sources ${_glue_dir}/${_xml_glue}.glue.cpp)
+      endforeach()
+    endif()
+    set(_glue_opts
+        -o
+        ${_glue_dir}
+        -p
+        ${_arg_PACKAGE}
+    )
+    if(_arg_STL_FILES)
+      # Each file's generated header is included from its directory under the base path.
+      set(_glue_generate
+          sen::cli_gen
+          glue
+          ${_glue_opts}
+          --relative-to
+          ${_abs_base_path}
+          stl
+          ${_settings_opt}
+          ${_inputs}
+          ${_import_opts}
+      )
+    else()
+      set(_glue_generate
+          sen::cli_gen
+          glue
+          ${_glue_opts}
+          fom
+          ${_settings_opt}
+          ${_mapping_opt}
+          ${_extensions_opt}
+          --directories=${_abs_fom_dirs}
+      )
+    endif()
+    add_custom_command(
+      OUTPUT ${_glue_sources}
+      COMMAND ${CMAKE_COMMAND} -E rm -rf ${_glue_dir}
+      COMMAND ${_glue_generate}
+      DEPENDS ${_tool_depends} ${_sources}
+      WORKING_DIRECTORY ${_dir}
+      COMMENT "Generating the glue of ${_arg_PACKAGE} in ${_glue_dir}"
+      VERBATIM COMMAND_EXPAND_LISTS
+    )
+    add_library(${_arg_PACKAGE}_c SHARED ${_glue_sources})
+    sen_configure_target(${_arg_PACKAGE}_c)
+    # Hidden as Sen's packages are, so only the C entry points are exported.
+    set_target_properties(
+      ${_arg_PACKAGE}_c PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES
+    )
+    # The C# runtime names the glue's file itself (bindings/cs/Sen/Interop/Glue.cs): lib<package>_c.so or .dylib, and
+    # <package>_c.dll. A project's prefix or postfix for a configuration would hide it.
+    if(WIN32)
+      set(_glue_prefix "")
+    else()
+      set(_glue_prefix lib)
+    endif()
+    set_target_properties(${_arg_PACKAGE}_c PROPERTIES OUTPUT_NAME ${_arg_PACKAGE}_c PREFIX "${_glue_prefix}")
+    foreach(
+      _config
+      Debug
+      Release
+      RelWithDebInfo
+      MinSizeRel
+      ${CMAKE_CONFIGURATION_TYPES}
+      ${CMAKE_BUILD_TYPE}
+    )
+      string(TOUPPER "${_config}" _config)
+      set_property(TARGET ${_arg_PACKAGE}_c PROPERTY ${_config}_POSTFIX "")
+    endforeach()
+    target_link_libraries(${_arg_PACKAGE}_c PRIVATE ${_arg_PACKAGE} ${_c_library} sen::kernel)
+    sen_skip_linting(${_glue_sources})
+  endif()
+
+  # The directory is emptied first, so a type or a file that is gone leaves no source behind to compile.
+  add_custom_command(
+    OUTPUT ${_stamp}
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${_gen_dir}
+    COMMAND ${_generate}
+    COMMAND ${CMAKE_COMMAND} -E touch ${_stamp}
+    DEPENDS ${_tool_depends} ${_sources}
+    WORKING_DIRECTORY ${_dir}
+    COMMENT "Generating the C# of ${_arg_TARGET} in ${_gen_dir}"
+    VERBATIM COMMAND_EXPAND_LISTS
+  )
+
+  # The runtime: the assemblies Sen's own build makes, or those an installed Sen carries.
+  get_property(_runtime_outputs GLOBAL PROPERTY SEN_CS_RUNTIME_OUTPUTS)
+  get_property(_installed_runtime GLOBAL PROPERTY SEN_CS_INSTALLED_RUNTIME)
+  if(NOT _runtime_outputs AND NOT _installed_runtime)
+    message(
+      STATUS
+        "sen_generate_cs: this Sen is built without its C# runtime; ${_arg_TARGET} writes its sources only"
+    )
+    add_custom_target(${_arg_TARGET} ALL DEPENDS ${_stamp})
+    set_target_properties(
+      ${_arg_TARGET}
+      PROPERTIES SEN_CS_STAMP ${_stamp}
+                 SEN_CS_NAMESPACES "${_namespaces}"
+                 SEN_CS_SOURCES "${_sources}"
+                 SEN_CS_CLOSURE "${_closure}"
+                 SEN_CS_USES_HLA ${_uses_hla}
+    )
+    return()
+  endif()
+
+  # In Sen's own build each reference is a project, with the artifacts folder its own build wrote: MSBuild finds it
+  # built and builds nothing again, and a program that references this project gets these as projects too, so none is
+  # copied beside this assembly. An installed Sen has no projects, and its assemblies are referenced by path.
+  set(_references)
+  set(_reference_deps)
+  set(_reference_projects)
+  set(_reference_assemblies)
+  if(_runtime_outputs)
+    get_property(_runtime_project GLOBAL PROPERTY SEN_CS_RUNTIME_PROJECT)
+    list(APPEND _reference_projects ${_runtime_project})
+    list(
+      GET
+      _runtime_outputs
+      0
+      _built
+    )
+    list(APPEND _reference_assemblies ${_built})
+    list(APPEND _reference_deps ${_runtime_outputs})
+  else()
+    # Sen.dll's netstandard2.0 build needs System.Memory, as Sen.csproj says, which a reference by path does not bring.
+    string(
+      APPEND
+      _references
+      "    <Reference Include=\"Sen\">
+      <HintPath>${_installed_runtime}/$(TargetFramework)/Sen.dll</HintPath>
+    </Reference>
+    <PackageReference Include=\"System.Memory\" Version=\"4.5.5\" Condition=\"'$(TargetFramework)' == 'netstandard2.0'\" />
+"
+    )
+  endif()
+  if(_uses_hla)
+    get_property(_hla_outputs GLOBAL PROPERTY SEN_CS_HLA_OUTPUTS)
+    if(_hla_outputs)
+      get_property(_hla_project GLOBAL PROPERTY SEN_CS_HLA_PROJECT)
+      list(APPEND _reference_projects ${_hla_project})
+      list(
+        GET
+        _hla_outputs
+        0
+        _built
+      )
+      list(APPEND _reference_assemblies ${_built})
+      list(APPEND _reference_deps ${_hla_outputs})
+    else()
+      string(
+        APPEND
+        _references
+        "    <Reference Include=\"Sen.Hla\">
+      <HintPath>${_installed_runtime}/$(TargetFramework)/Sen.Hla.dll</HintPath>
+    </Reference>
+"
+      )
+    endif()
+  endif()
+  foreach(_reference ${_closure})
+    get_target_property(_reference_project ${_reference} SEN_CS_PROJECT)
+    get_target_property(_reference_outputs ${_reference} SEN_CS_OUTPUTS)
+    list(APPEND _reference_projects ${_reference_project})
+    list(
+      GET
+      _reference_outputs
+      0
+      _built
+    )
+    list(APPEND _reference_assemblies ${_built})
+    list(APPEND _reference_deps ${_reference_outputs})
+  endforeach()
+  foreach(
+    _reference_project
+    _built
+    IN
+    ZIP_LISTS
+    _reference_projects
+    _reference_assemblies
+  )
+    # The build wrote <artifacts>/bin/<project>/release_<framework>/<assembly>.dll.
+    get_filename_component(_reference_artifacts ${_built} DIRECTORY)
+    foreach(_level RANGE 2)
+      get_filename_component(_reference_artifacts ${_reference_artifacts} DIRECTORY)
+    endforeach()
+    string(
+      APPEND
+      _references
+      "    <ProjectReference Include=\"${_reference_project}\" AdditionalProperties=\"ArtifactsPath=${_reference_artifacts}\" Private=\"false\" />
+"
+    )
+  endforeach()
+
+  set(_version ${_arg_VERSION})
+  if(NOT _version)
+    set(_version ${CMAKE_PROJECT_VERSION})
+  endif()
+  set(_project ${_dir}/${_assembly}.csproj)
+  sen_write_cs_project(
+    PROJECT
+    ${_project}
+    ASSEMBLY_NAME
+    ${_assembly_file}
+    ROOT_NAMESPACE
+    ${_assembly}
+    VERSION
+    "${_version}"
+    REFERENCES
+    "${_references}"
+  )
+  sen_dotnet_build(
+    TARGET
+    ${_arg_TARGET}
+    PROJECT
+    ${_project}
+    ARTIFACTS
+    ${_dir}/artifacts
+    ASSEMBLY_NAME
+    ${_assembly_file}
+    DEPENDS
+    ${_stamp}
+    ${_reference_deps}
+    OUTPUTS_VAR
+    _outputs
+  )
+  get_property(_runtime_target GLOBAL PROPERTY SEN_CS_RUNTIME_TARGET)
+  if(_runtime_outputs AND _runtime_target)
+    add_dependencies(${_arg_TARGET} ${_runtime_target})
+  endif()
+  if(_arg_REFERENCES)
+    add_dependencies(${_arg_TARGET} ${_arg_REFERENCES})
+  endif()
+  get_property(_hla_target GLOBAL PROPERTY SEN_CS_HLA_TARGET)
+  if(_uses_hla AND _hla_target)
+    add_dependencies(${_arg_TARGET} ${_hla_target})
+  endif()
+  set_target_properties(
+    ${_arg_TARGET}
+    PROPERTIES SEN_CS_PROJECT ${_project}
+               SEN_CS_OUTPUTS "${_outputs}"
+               SEN_CS_STAMP ${_stamp}
+               SEN_CS_NAMESPACES "${_namespaces}"
+               SEN_CS_SOURCES "${_sources}"
+               SEN_CS_CLOSURE "${_closure}"
+               SEN_CS_USES_HLA ${_uses_hla}
+  )
+endfunction()
+
 # Invokes a Python script at build time to generate a YAML configuration file.
 # Creates a custom target that re-runs the script whenever its inputs change.
 # If mypy is found, also creates a <TARGET>_check target that type-checks the script.

@@ -97,7 +97,8 @@ get_filename_component(SEN_CMAKE_TEMPLATES_DIR "${CMAKE_CURRENT_LIST_DIR}/../tem
 #   [PUBLIC_SYMBOLS]
 #     Export generated code symbols with public visibility. Required when the
 #     generated headers are consumed by Python bindings or other shared libraries
-#     that need to resolve the symbols at link time.
+#     that need to resolve the symbols at link time, and by the package's C# glue,
+#     which sen_generate_cs refuses to build without it.
 #
 #   [TEST_TARGET <name>]
 #     If set, also creates a STATIC library with this name. It links the same
@@ -430,6 +431,15 @@ function(add_sen_package)
     endif()
   endif()
 
+  # Read by sen_generate_cs, whose glue calls the package's generated code.
+  set_property(TARGET ${_arg_TARGET} PROPERTY SEN_PUBLIC_SYMBOLS ${_make_classes_visible})
+
+  # Read by add_sen_cs_package, whose C# and glue must be generated with the package's own settings.
+  if(_arg_CODEGEN_SETTINGS)
+    get_filename_component(_abs_codegen_settings ${_arg_CODEGEN_SETTINGS} ABSOLUTE)
+    set_property(TARGET ${_arg_TARGET} PROPERTY SEN_CODEGEN_SETTINGS ${_abs_codegen_settings})
+  endif()
+
   # create final test target (static) if specified
   if(_arg_TEST_TARGET)
     add_library(${_arg_TEST_TARGET} STATIC)
@@ -608,6 +618,365 @@ function(add_sen_interface_package)
       SEN_IMPORT_DIRS
     )
   endif()
+endfunction()
+
+# Creates the C# of a model: the assembly a .NET program references, and the glue that connects it to Sen. In two
+# forms. With TARGET, it also builds the model's package, as add_sen_package does, with PUBLIC_SYMBOLS and no schema:
+#
+# add_sen_cs_package(
+#   TARGET <name>
+#   STL_FILES <files...> | HLA_FOM_DIRS <dirs...>
+#   [HLA_MAPPINGS_FILE <files...>]
+#   [HLA_EXTENSIONS_FILE <files...>]
+#   [BASE_PATH <path>]
+#   [CODEGEN_SETTINGS <file>]
+#   [MAINTAINER <name>]
+#   [DESCRIPTION <text>]
+#   [VERSION <version>]
+#   [ASSEMBLY <name>]
+#   [NAMESPACES <package.prefix=CSharp.Namespace>...]
+#   [DEPS <targets...>]
+# )
+#
+# With PACKAGE, it adds the C# to a package that exists, reading the model's files from the target:
+#
+# add_sen_cs_package(
+#   PACKAGE <target>
+#   [CODEGEN_SETTINGS <file>]
+#   [ASSEMBLY <name>]
+#   [NAMESPACES <package.prefix=CSharp.Namespace>...]
+#   [DEPS <targets...>]
+# )
+#
+# The C# target is <package>_cs, which records the assembly's name as SEN_CS_ASSEMBLY, and the glue <package>_c, in
+# both forms.
+#
+#   [ASSEMBLY <name>]
+#     The assembly's name, and the namespace of its Package class, which config.Link<...Package>() names. Defaults
+#     to the package's name in .NET casing: my_counter gives MyCounter.
+#
+#   [CODEGEN_SETTINGS <file>]
+#     With PACKAGE, the settings the package was generated with, for a package that does not record them; one made
+#     by add_sen_package in this build does.
+#
+#   [VERSION <version>]
+#     With TARGET, the package's version, as add_sen_package takes it, which the assembly carries too. Without it,
+#     both take the project's version.
+#
+#   [NAMESPACES <package.prefix=CSharp.Namespace>...]
+#     Packages placed under another namespace than their own, as sen_generate_cs takes them.
+#
+#   [DEPS <targets...>]
+#     Other models this one uses, each a package made by add_sen_package or add_sen_cs_package. One without C# code
+#     gets it here. With TARGET, the model's package also depends on them, as add_sen_package's DEPS.
+function(add_sen_cs_package)
+  set(_one_value_args
+      TARGET
+      PACKAGE
+      ASSEMBLY
+      BASE_PATH
+      CODEGEN_SETTINGS
+      MAINTAINER
+      DESCRIPTION
+      VERSION
+  )
+  set(_multi_value_args
+      STL_FILES
+      HLA_FOM_DIRS
+      HLA_MAPPINGS_FILE
+      HLA_EXTENSIONS_FILE
+      NAMESPACES
+      DEPS
+  )
+  cmake_parse_arguments(
+    _arg
+    ""
+    "${_one_value_args}"
+    "${_multi_value_args}"
+    ${ARGN}
+  )
+  if(_arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "add_sen_cs_package: unknown arguments: ${_arg_UNPARSED_ARGUMENTS}")
+  endif()
+
+  if(_arg_PACKAGE)
+    if(_arg_TARGET)
+      message(
+        FATAL_ERROR
+          "add_sen_cs_package: TARGET builds a new model's package, and PACKAGE names one that exists; give one. "
+          "With PACKAGE the C# target is ${_arg_PACKAGE}_cs."
+      )
+    endif()
+    foreach(
+      _model_arg
+      STL_FILES
+      HLA_FOM_DIRS
+      HLA_MAPPINGS_FILE
+      HLA_EXTENSIONS_FILE
+      BASE_PATH
+      MAINTAINER
+      DESCRIPTION
+      VERSION
+    )
+      if(_arg_${_model_arg})
+        message(
+          FATAL_ERROR
+            "add_sen_cs_package: PACKAGE ${_arg_PACKAGE} gives the model, so ${_model_arg} is not taken with it. "
+            "${_model_arg} goes with TARGET, for a new model."
+        )
+      endif()
+    endforeach()
+    if(NOT TARGET ${_arg_PACKAGE})
+      message(FATAL_ERROR "add_sen_cs_package: PACKAGE ${_arg_PACKAGE} is not a target")
+    endif()
+    set(_package ${_arg_PACKAGE})
+  else()
+    if(NOT _arg_TARGET)
+      message(FATAL_ERROR "add_sen_cs_package: give TARGET, for a new model, or PACKAGE, for one that exists")
+    endif()
+    if(_arg_STL_FILES AND _arg_HLA_FOM_DIRS)
+      message(FATAL_ERROR "add_sen_cs_package: STL_FILES and HLA_FOM_DIRS cannot be present at the same time")
+    endif()
+    if(NOT _arg_STL_FILES AND NOT _arg_HLA_FOM_DIRS)
+      message(FATAL_ERROR "add_sen_cs_package: TARGET ${_arg_TARGET} needs STL_FILES or HLA_FOM_DIRS")
+    endif()
+    set(_package ${_arg_TARGET})
+  endif()
+
+  # Each dependency's C# is referenced, and made first when it has none. An interface package carries files and builds
+  # no types, so it has no C# to reference.
+  set(_references)
+  foreach(_dep ${_arg_DEPS})
+    if(NOT TARGET ${_dep})
+      message(FATAL_ERROR "add_sen_cs_package: DEPS ${_dep} is not a target")
+    endif()
+    get_target_property(_dep_type ${_dep} TYPE)
+    if(_dep_type STREQUAL "INTERFACE_LIBRARY")
+      message(
+        FATAL_ERROR
+          "add_sen_cs_package: DEPS ${_dep} is an interface package. It carries STL or FOM files and builds no "
+          "types, so there is no C# for it. Build its model with add_sen_cs_package(TARGET ...) or add_sen_package, "
+          "and name that package in DEPS."
+      )
+    endif()
+    if(NOT TARGET ${_dep}_cs)
+      add_sen_cs_package(PACKAGE ${_dep})
+    endif()
+    list(APPEND _references ${_dep}_cs)
+  endforeach()
+
+  if(_arg_TARGET)
+    set(_package_args)
+    if(_arg_STL_FILES)
+      list(
+        APPEND
+        _package_args
+        STL_FILES
+        ${_arg_STL_FILES}
+      )
+    else()
+      list(
+        APPEND
+        _package_args
+        HLA_FOM_DIRS
+        ${_arg_HLA_FOM_DIRS}
+      )
+      if(_arg_HLA_MAPPINGS_FILE)
+        list(
+          APPEND
+          _package_args
+          HLA_MAPPINGS_FILE
+          ${_arg_HLA_MAPPINGS_FILE}
+        )
+      endif()
+      if(_arg_HLA_EXTENSIONS_FILE)
+        list(
+          APPEND
+          _package_args
+          HLA_EXTENSIONS_FILE
+          ${_arg_HLA_EXTENSIONS_FILE}
+        )
+      endif()
+    endif()
+    foreach(
+      _passed
+      BASE_PATH
+      CODEGEN_SETTINGS
+      MAINTAINER
+      DESCRIPTION
+      VERSION
+    )
+      if(_arg_${_passed})
+        list(
+          APPEND
+          _package_args
+          ${_passed}
+          ${_arg_${_passed}}
+        )
+      endif()
+    endforeach()
+    if(_arg_DEPS)
+      list(
+        APPEND
+        _package_args
+        DEPS
+        ${_arg_DEPS}
+      )
+    endif()
+    add_sen_package(TARGET ${_package} ${_package_args} NO_SCHEMA PUBLIC_SYMBOLS)
+  endif()
+
+  # From here both forms read the model from the package.
+  get_target_property(_stl_files ${_package} STL_FILES)
+  get_target_property(_fom_dirs ${_package} HLA_FOM_DIRS)
+  get_target_property(_mappings ${_package} HLA_MAPPINGS)
+  get_target_property(_extensions ${_package} HLA_EXTENSIONS)
+  get_target_property(_base_path ${_package} BASE_PATH)
+  get_target_property(_import_dirs ${_package} SEN_IMPORT_DIRS)
+  get_target_property(_settings ${_package} SEN_CODEGEN_SETTINGS)
+  if(_arg_CODEGEN_SETTINGS)
+    get_filename_component(_settings ${_arg_CODEGEN_SETTINGS} ABSOLUTE)
+  endif()
+  if(NOT _stl_files AND NOT _fom_dirs)
+    message(
+      FATAL_ERROR
+        "add_sen_cs_package: PACKAGE ${_package} records no STL or FOM files. Name a package made by "
+        "add_sen_package or add_sen_cs_package."
+    )
+  endif()
+
+  set(_assembly ${_arg_ASSEMBLY})
+  if(NOT _assembly)
+    # my_counter gives MyCounter, and a.b_c gives A.BC, as the generator names a package's namespace.
+    string(
+      REPLACE "."
+              ";"
+              _parts
+              "${_package}"
+    )
+    set(_assembly)
+    foreach(_part ${_parts})
+      string(
+        REPLACE "_"
+                ";"
+                _words
+                "${_part}"
+      )
+      set(_name)
+      foreach(_word ${_words})
+        string(
+          SUBSTRING ${_word}
+                    0
+                    1
+                    _first
+        )
+        string(
+          SUBSTRING ${_word}
+                    1
+                    -1
+                    _rest
+        )
+        string(TOUPPER ${_first} _first)
+        string(APPEND _name ${_first}${_rest})
+      endforeach()
+      if(_assembly)
+        string(APPEND _assembly ".")
+      endif()
+      string(APPEND _assembly ${_name})
+    endforeach()
+  endif()
+
+  set(_cs_args
+      TARGET
+      ${_package}_cs
+      ASSEMBLY
+      ${_assembly}
+      PACKAGE
+      ${_package}
+  )
+  if(_stl_files)
+    list(
+      APPEND
+      _cs_args
+      STL_FILES
+      ${_stl_files}
+      BASE_PATH
+      ${_base_path}
+    )
+    # SEN_IMPORT_DIRS holds "-i <dir>" pairs; the generator takes the directories.
+    set(_import_paths ${_import_dirs})
+    if(_import_paths)
+      list(REMOVE_ITEM _import_paths "-i")
+      list(REMOVE_ITEM _import_paths ${_base_path})
+      list(REMOVE_DUPLICATES _import_paths)
+    endif()
+    if(_import_paths)
+      list(
+        APPEND
+        _cs_args
+        IMPORT_PATHS
+        ${_import_paths}
+      )
+    endif()
+  else()
+    list(
+      APPEND
+      _cs_args
+      HLA_FOM_DIRS
+      ${_fom_dirs}
+    )
+    if(_mappings)
+      list(
+        APPEND
+        _cs_args
+        HLA_MAPPINGS_FILE
+        ${_mappings}
+      )
+    endif()
+    if(_extensions)
+      list(
+        APPEND
+        _cs_args
+        HLA_EXTENSIONS_FILE
+        ${_extensions}
+      )
+    endif()
+  endif()
+  if(_settings)
+    list(
+      APPEND
+      _cs_args
+      CODEGEN_SETTINGS
+      ${_settings}
+    )
+  endif()
+  if(_arg_NAMESPACES)
+    list(
+      APPEND
+      _cs_args
+      NAMESPACES
+      ${_arg_NAMESPACES}
+    )
+  endif()
+  # The assembly carries the package's version, as its library does.
+  if(_arg_VERSION)
+    list(
+      APPEND
+      _cs_args
+      VERSION
+      ${_arg_VERSION}
+    )
+  endif()
+  if(_references)
+    list(
+      APPEND
+      _cs_args
+      REFERENCES
+      ${_references}
+    )
+  endif()
+  sen_generate_cs(${_cs_args})
+  set_property(TARGET ${_package}_cs PROPERTY SEN_CS_ASSEMBLY ${_assembly})
 endfunction()
 
 # Deprecated wrapper for add_sen_package(... PUBLIC_SYMBOLS).

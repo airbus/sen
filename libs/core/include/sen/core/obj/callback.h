@@ -19,11 +19,13 @@
 // std
 #include "detail/work_queue.h"
 
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 
@@ -219,6 +221,33 @@ using MethodCallback = Callback<MethodCallInfo, MethodResult<R>>;
 
 /// A property change callback.
 using PropertyCallback = EventCallback<>;
+
+//--------------------------------------------------------------------------------------------------------------
+// MethodCallError
+//--------------------------------------------------------------------------------------------------------------
+
+/// The reason the call machinery answered a method call with an error.
+enum class MethodCallErrorReason : uint8_t
+{
+  objectNoLongerExists,  ///< The target object was destroyed, or was not found in its process, before the call ran.
+  connectionLost,        ///< The connection to the target's process was lost before the call's answer arrived.
+  objectRemoved,         ///< The target object was removed from its source before the call ran.
+};
+
+/// The error a method call answers with when the call itself could not produce a result. An exception thrown by the
+/// method body never uses this type: in the caller's process it arrives unchanged, and from another process as a
+/// std::logic_error or std::runtime_error carrying the body's message.
+class MethodCallError final: public std::runtime_error
+{
+public:
+  explicit MethodCallError(MethodCallErrorReason reason);
+
+  /// The machine-readable reason.
+  [[nodiscard]] MethodCallErrorReason getReason() const noexcept { return reason_; }
+
+private:
+  MethodCallErrorReason reason_;
+};
 
 /// @}
 

@@ -55,7 +55,7 @@ It takes the following parameters:
 | `EXPORT_INTERFACES` |                  |                  | Export the package's interface paths (`BASE_PATH`, `STL_FILES`, the HLA properties and `SEN_IMPORT_DIRS`) to consumers. Pass it only when the package also installs those `.stl` files under `interfaces/` and ships a `<name>_interfaces-config.cmake`. Exported without that, `get_external_interfaces()` builds a path the package never installed and stops the consumer's configure. |
 | `IS_COMPONENT`      |                  |                  | Marks this package as a Sen component. Enables component-specific code generation (e.g. embedding the component name in the schema).                                  |
 | `NO_SCHEMA`         |                  |                  | Skip JSON schema generation. Use this when the package has no YAML configuration interface or when schema generation is handled elsewhere.                             |
-| `PUBLIC_SYMBOLS`    |                  |                  | Export generated code symbols with public visibility. Required when the generated headers are consumed by Python bindings or other shared libraries.                   |
+| `PUBLIC_SYMBOLS`    |                  |                  | Export generated code symbols with public visibility. Required when the generated headers are consumed by Python bindings, the glue library of a [C# model](../bindings/csharp/your_own_model.md#glue) or other shared libraries.                 |
 | `TEST_TARGET`       |                  |                  | If set, also creates a `STATIC` library with this name exposing internal symbols, making them accessible from unit tests without needing a shared-library boundary.   |
 
 For example,
@@ -108,7 +108,10 @@ Below is an example of two packages, where one of them is linked as a dependency
 ```
 
 As you can see, the `hla_fom` package is linked as a dependency of the `aircrafts` package,
-therefore it is marked with the `PUBLIC_SYMBOLS` flag.
+therefore it is marked with the `PUBLIC_SYMBOLS` flag. A package whose C# code
+[`add_sen_cs_package`](../bindings/csharp/reference.md#add_sen_cs_package) generates needs the flag too:
+its [glue library](../bindings/csharp/your_own_model.md#glue) is a separate library that uses the package's
+generated code.
 
 #### How to test the internal implementation of a package? The `TEST_TARGET` option
 

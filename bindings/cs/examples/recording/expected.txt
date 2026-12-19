@@ -1,0 +1,7 @@
+reader: opened airspace_recording, objects recorded: 1
+reader: myAircraft is of class aircrafts.DummyAircraft: kind 1, domain 2
+reader: it was told to fly north at 250 m/s
+reader: the properties that changed: spatial
+reader: between its first recorded position and its last, it went north
+reader: the keyframe nearest the end holds myAircraft
+reader: done

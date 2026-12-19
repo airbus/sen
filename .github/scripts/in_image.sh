@@ -6,9 +6,10 @@
 #
 # As the caller's own user, because the checkout belongs to them: the image's
 # user would leave build output they cannot delete, and root would leave it
-# owned by root. That user is uid 1000 and a runner is 1001, so there is no
-# passwd entry inside and HOME has to be given -- without it conan gets HOME=/
-# and cannot write its cache.
+# owned by root. That user is uid 1000 and a runner is 1001, so the image has no
+# passwd entry for the caller. One is mounted, because dotnet cannot create its
+# locks for a user without one, and HOME is given, so that conan can write its
+# cache.
 #
 # The workspace is mounted at the path it already has. Conan writes absolute
 # paths into what it generates, so a build folder belongs to the path that
@@ -79,8 +80,14 @@ if [ -n "${SEN_IN_IMAGE_DOCKER:-}" ]; then
     )
 fi
 
+passwd=$(mktemp)
+trap 'rm -f "$passwd"' EXIT
+printf '%s\n' "root:x:0:0:root:/root:/bin/bash" "caller:x:$(id -u):$(id -g)::/tmp:/bin/bash" > "$passwd"
+chmod 644 "$passwd"
+
 docker run --rm --interactive \
     --user "$(id -u):$(id -g)" \
+    --volume "$passwd:/etc/passwd:ro" \
     ${docker_socket[@]+"${docker_socket[@]}"} \
     ${git_dir_mount[@]+"${git_dir_mount[@]}"} \
     --cap-add=SYS_PTRACE \

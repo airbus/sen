@@ -299,6 +299,11 @@ TimeStamp ReplayedObject::getPropertyLastTime(const Property* property) const
   return lastCommitTime_;
 }
 
+void ReplayedObject::writePropertyToStream(OutputStream& out, const Property* property) const
+{
+  writePropertyToStream(out, property, bufferCache_.at(property->getId()));
+}
+
 void ReplayedObject::senImplRemoveTypedConnection(ConnId id)
 {
   std::ignore = id;

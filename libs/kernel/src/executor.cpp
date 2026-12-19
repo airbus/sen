@@ -76,7 +76,7 @@ struct InitVisitor
 }  // namespace
 
 Executor::Executor(std::vector<std::unique_ptr<Runner>>& runners)
-  : runners_(runners), group_(0U), startupFinished_(false)
+  : runners_(runners), group_(0U), startupFinished_(false), startUpFailed_(false)
 {
 }
 
@@ -84,6 +84,8 @@ void Executor::preloadOnly() { preloadRunners(); }
 
 void Executor::startUp(bool tryToLockPages, bool tryToLimitCpuIdleLatency)
 {
+  startUpFailed_ = false;
+
   // early exit
   if (runners_.empty())
   {
@@ -139,6 +141,8 @@ void Executor::startUp(bool tryToLockPages, bool tryToLimitCpuIdleLatency)
   }
   catch (const std::exception& err)
   {
+    // Before the shutdown, so a runner it stops can tell a failed start-up from a requested stop.
+    startUpFailed_ = true;
     logger->error(err.what());
     shutDown();  // abort the execution
     throw;

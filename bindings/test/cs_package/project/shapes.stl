@@ -1,0 +1,8 @@
+package shapes;
+
+// A model another one depends on.
+struct Point
+{
+  x : f64,
+  y : f64
+}

@@ -98,7 +98,7 @@ void ReplayImpl::advanceCursor(Duration delta)
   advanceCursorTo(getNextPlaybackTime() + delta);
 }
 
-void ReplayImpl::advanceCursorTo(TimeStamp target)
+bool ReplayImpl::advanceCursorTo(TimeStamp target)
 {
   bool cursorMoved = false;
 
@@ -122,6 +122,8 @@ void ReplayImpl::advanceCursorTo(TimeStamp target)
       pauseImpl();
     }
   }
+
+  return cursorMoved;
 }
 
 void ReplayImpl::flushObjectsActivity() const
@@ -221,8 +223,11 @@ void ReplayImpl::seekImpl(TimeStamp time)
     ++cursor_;
   }
 
-  advanceCursorTo(time);
-  flushObjectsActivity();
+  // A second flush would discard what the first staged for the commit: it starts by clearing the changes.
+  if (!advanceCursorTo(time))
+  {
+    flushObjectsActivity();
+  }
 }
 
 void ReplayImpl::applyCursor()

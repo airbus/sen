@@ -1,0 +1,23 @@
+# Tutorial 3: one pipeline builds a counter of each language. counter_cpp.CounterImpl is the C++ class counter_cpp
+# exports with SEN_EXPORT_CLASS; counter_model.CounterImpl is the C# class Program.cs exports at Link.
+kernel:
+  appName: built_from_yaml
+
+build:
+  - name: counters
+    freqHz: 10
+    group: 3
+    imports: [counter_cpp]
+    objects:
+      - class: counter_cpp.CounterImpl
+        name: cppCounter
+        bus: local.counters
+        step: 2
+        running: true
+        limit: 20
+      - class: counter_model.CounterImpl
+        name: csharpCounter
+        bus: local.counters
+        step: 2
+        running: true
+        limit: 20

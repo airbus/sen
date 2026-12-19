@@ -1,0 +1,4 @@
+client: found calc
+client: add(3, 4) = 7
+client: divide(1, 0) failed: BodyThrew, division by zero
+client: done

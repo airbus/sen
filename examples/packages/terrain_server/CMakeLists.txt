@@ -14,4 +14,5 @@ add_sen_package(
   SOURCES src/terrain_server_impl.cpp src/terrain_client_impl.cpp
   DEPS hla_fom
   SCHEMA_PATH ${CMAKE_CURRENT_BINARY_DIR}
+  PUBLIC_SYMBOLS
 )

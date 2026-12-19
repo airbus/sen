@@ -11,7 +11,10 @@ generator then writes uncovered. ninja reads the first target and refuses the fi
 matches the output the edge attached it to, so there has to be one target, unchanged. A resolved
 target, or a second one beside it, costs every import the file carries.
 
-Usage: check_depfile.py <cli_gen> <stl file> <import root>
+Usage: check_depfile.py <cli_gen> <stl file> <import root> [generator]
+
+The generator is the subcommand that reads the STL file, cpp unless given; cs and glue take the
+same STL options and write the same depfile.
 """
 
 import subprocess
@@ -26,13 +29,14 @@ TARGET = "generated/leaf.stl.h"
 def main() -> int:
     """Generates from one model and reads back the depfile. Non-zero on anything wrong with it."""
     generator, stl_file, import_root = sys.argv[1], sys.argv[2], sys.argv[3]
+    subcommand = sys.argv[4] if len(sys.argv) > 4 else "cpp"
 
     with tempfile.TemporaryDirectory() as work:
         depfile = Path(work) / "written.d"
         result = subprocess.run(
             [
                 generator,
-                "cpp",
+                subcommand,
                 "stl",
                 "--depfile",
                 str(depfile),

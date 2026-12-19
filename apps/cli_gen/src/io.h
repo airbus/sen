@@ -14,8 +14,10 @@
 // std
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /// Opens file
@@ -27,6 +29,12 @@ void readFile(const std::filesystem::path& fileName, std::string& contents);
 /// Writes `body` to `path`, creating parent dirs on demand. Skips the write when the
 /// existing file already has identical contents.
 void writeFile(const std::filesystem::path& path, const std::string& body);
+
+/// Writes each of `contents` under `outDir`, which it creates, printing `<tag>> <path>` for each. Returns the paths
+/// written, so a depfile can name them.
+std::vector<std::filesystem::path> writeOutputs(const std::filesystem::path& outDir,
+                                                const std::map<std::filesystem::path, std::string>& contents,
+                                                std::string_view tag);
 
 /// Writes a make-style depfile naming `target` and every path in `dependencies`.
 ///

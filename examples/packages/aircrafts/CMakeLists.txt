@@ -15,5 +15,6 @@ add_sen_package(
   SOURCES src/dummy_aircraft_impl.cpp
   DEPS hla_fom sen::util
   SCHEMA_PATH ${CMAKE_CURRENT_BINARY_DIR}
+  PUBLIC_SYMBOLS
 )
 # --8<-- [end:package]

@@ -108,6 +108,7 @@ public:
   using ReplayedObjectProxy::senImplGetPropertyImpl;
   using ReplayedObjectProxy::senImplRemoveTypedConnection;
   using ReplayedObjectProxy::senImplWriteAllPropertiesToStream;
+  using ReplayedObjectProxy::senImplWriteChangedPropertiesToStream;
   using ReplayedObjectProxy::senImplWriteDynamicPropertiesToStream;
   using ReplayedObjectProxy::senImplWriteStaticPropertiesToStream;
 
@@ -708,7 +709,7 @@ TEST(ReplayedObjectTest, FieldGetterHandlesSupportedAndInvalidPaths)
 /// @test
 /// Mirrors the owner's committed property values through the proxy, a drain after a committed
 /// change fires exactly one change callback for that property and a repeated drain fires
-/// none, while the proxy's native write and connection operations throw logic errors.
+/// none, while removing a typed connection through the proxy throws a logic error.
 /// @requirements(SEN-364)
 TEST(ReplayedObjectTest, ProxyDrainInputsDetectsChanges)
 {
@@ -741,13 +742,68 @@ TEST(ReplayedObjectTest, ProxyDrainInputsDetectsChanges)
   proxy.executeCallbacks();
   EXPECT_TRUE(proxy.emittedEvents.empty());
 
-  std::vector<uint8_t> buf;
-  sen::ResizableBufferWriter writer(buf);
-  sen::OutputStream out(writer);
-  EXPECT_THROW(proxy.senImplWriteAllPropertiesToStream(out), std::logic_error);
-  EXPECT_THROW(proxy.senImplWriteStaticPropertiesToStream(out), std::logic_error);
-  EXPECT_THROW(proxy.senImplWriteDynamicPropertiesToStream(out), std::logic_error);
   EXPECT_THROW(proxy.senImplRemoveTypedConnection(sen::ConnId {1}), std::logic_error);
+}
+
+/// @test
+/// Between drains as after them, the proxy writes the owner's committed values, as the owner writes
+/// them and as its getter answers them; as changed it writes only what its last drain found changed.
+/// @requirements(SEN-364)
+TEST(ReplayedObjectTest, ProxyWritesTheOwnersCommittedValues)
+{
+  ReplayedObjectSetup setup;
+  auto snapshot = setup.findCreationSnapshot();
+  auto obj = makeObject(snapshot, makeTime(1));
+  TestReplayedObjectProxy proxy(obj.get(), "local");
+
+  const auto written = [](const auto& write)
+  {
+    std::vector<uint8_t> buffer;
+    sen::ResizableBufferWriter writer(buffer);
+    sen::OutputStream out(writer);
+    write(out);
+    return buffer;
+  };
+  const auto proxyAll = [&]() { return written([&](auto& out) { proxy.senImplWriteAllPropertiesToStream(out); }); };
+  const auto ownerAll = [&]() { return written([&](auto& out) { obj->senImplWriteAllPropertiesToStream(out); }); };
+  const auto changed = [&]() { return written([&](auto& out) { proxy.senImplWriteChangedPropertiesToStream(out); }); };
+
+  EXPECT_FALSE(proxyAll().empty());
+  EXPECT_EQ(proxyAll(), ownerAll());
+  EXPECT_EQ(written([&](auto& out) { proxy.senImplWriteStaticPropertiesToStream(out); }),
+            written([&](auto& out) { obj->senImplWriteStaticPropertiesToStream(out); }));
+  EXPECT_EQ(written([&](auto& out) { proxy.senImplWriteDynamicPropertiesToStream(out); }),
+            written([&](auto& out) { obj->senImplWriteDynamicPropertiesToStream(out); }));
+  EXPECT_TRUE(changed().empty());
+
+  // a committed change reaches the getter and the writers at once, and the changed set at the next drain
+  const auto* prop = findPropertyByName(*obj, "testProp");
+  const auto before = ownerAll();
+  const auto t1 = makeTime(5);
+  injectFlushCommit(*obj, t1, setup.findPropertyChangeNamed("testProp"));
+  ASSERT_NE(ownerAll(), before);
+  EXPECT_EQ(proxyAll(), ownerAll());
+  EXPECT_DOUBLE_EQ(proxy.senImplGetPropertyImpl(prop->getId()).getCopyAs<float64_t>(), 12.3);
+  EXPECT_TRUE(changed().empty());
+
+  proxy.drainInputsImpl(t1);
+
+  // one block: the property's id, the value's size, and the value
+  const auto block = changed();
+  sen::InputStream in(block);
+  uint32_t id = 0U;
+  uint32_t size = 0U;
+  float64_t value = 0.0;
+  in.readUInt32(id);
+  in.readUInt32(size);
+  in.readFloat64(value);
+  EXPECT_EQ(id, prop->getId().get());
+  EXPECT_EQ(size, sizeof(float64_t));
+  EXPECT_DOUBLE_EQ(value, 12.3);
+  EXPECT_TRUE(in.atEnd());
+
+  proxy.drainInputsImpl(t1);
+  EXPECT_TRUE(changed().empty());
 }
 
 }  // namespace replayer::test

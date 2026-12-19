@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The harness's C# fleet in a process of its own, the C# counterpart of `sen run fleet.yaml`. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <SenFramework>net8.0</SenFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The fleet and its producer document, the sources the model tests run. -->
+    <Compile Include="../Sen.Model.Tests/HarnessFleet.cs" Link="HarnessFleet.cs" />
+    <Compile Include="../Sen.Model.Tests/HarnessExpected.cs" Link="HarnessExpected.cs" />
+    <Compile Include="../Sen.Model.Tests/HarnessFleetDocument.cs" Link="HarnessFleetDocument.cs" />
+    <Compile Include="../Sen.Model.Tests/RunDocumentJson.cs" Link="RunDocumentJson.cs" />
+    <ProjectReference Include="../Sen/Sen.csproj" SetTargetFramework="TargetFramework=$(SenFramework)" />
+  </ItemGroup>
+  <!-- The generated assemblies exist only in a configured build tree, which passes the file that names them. -->
+  <Import Project="$(SenModelReferences)" Condition="'$(SenModelReferences)' != ''" />
+</Project>

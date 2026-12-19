@@ -98,6 +98,8 @@ RUN printf '%s\n' \
         ccache \
         curl \
         default-jre-headless \
+        # Builds the C# bindings and runs their tests.
+        dotnet-sdk-8.0 \
         # The installer writes a fish activation script beside the POSIX one. Without
         # fish here, the bats cases that parse and source it skip.
         fish \

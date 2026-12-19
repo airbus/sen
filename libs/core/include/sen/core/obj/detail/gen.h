@@ -92,6 +92,7 @@ protected:                                                                      
   void senImplWriteAllPropertiesToStream(::sen::OutputStream& out) const override;                                     \
   void senImplWriteStaticPropertiesToStream(::sen::OutputStream& out) const override;                                  \
   void senImplWriteDynamicPropertiesToStream(::sen::OutputStream& out) const override;                                 \
+  void senImplWriteChangedPropertiesToStream(::sen::OutputStream& out) const override;                                 \
   [[nodiscard]] ::sen::Var senImplGetPropertyImpl(::sen::MemberHash propertyId) const override;                        \
   [[nodiscard]] bool readPropertyFromStream(::sen::MemberHash id, ::sen::InputStream& in, bool initialState) override; \
   [[nodiscard]] ::sen::Var deserializeMethodReturnValueAsVariant(::sen::MemberHash methodId, ::sen::InputStream& in)   \
@@ -115,6 +116,7 @@ protected:                                                                      
   void senImplWriteAllPropertiesToStream(::sen::OutputStream& out) const override;                                     \
   void senImplWriteStaticPropertiesToStream(::sen::OutputStream& out) const override;                                  \
   void senImplWriteDynamicPropertiesToStream(::sen::OutputStream& out) const override;                                 \
+  void senImplWriteChangedPropertiesToStream(::sen::OutputStream& out) const override;                                 \
   void senImplRemoveTypedConnection(::sen::ConnId id) override;                                                        \
   [[nodiscard]] ::sen::Var senImplGetPropertyImpl(::sen::MemberHash propertyId) const override;                        \
   void drainInputsImpl(::sen::TimeStamp lastCommitTime) override;                                                      \

@@ -263,7 +263,10 @@ Checks: >
   zircon-temporary-objects
 # Our headers only. `.*` also matches dependency headers pulled in by our sources, and with
 # WarningsAsErrors below that turns a third-party style choice into our build failure.
-HeaderFilterRegex: .*/(libs|components|apps|test)/.*
+HeaderFilterRegex: .*/(libs|components|apps|bindings|test)/.*
+# ImGui's conan package ships its backends in a folder with the name of one of ours, and the C library's
+# public headers are C, which checks for C++ would have written as C++.
+ExcludeHeaderFilterRegex: .*/(res/bindings|bindings/c/include)/.*
 WarningsAsErrors: '*'
 
 CheckOptions:

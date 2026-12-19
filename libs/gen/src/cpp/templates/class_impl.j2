@@ -156,6 +156,24 @@ void {{remoteName}}::senImplWriteDynamicPropertiesToStream(::sen::OutputStream& 
 ## endif
 }
 
+void {{remoteName}}::senImplWriteChangedPropertiesToStream(::sen::OutputStream& out) const
+{
+  std::ignore = out;
+## if implementsDynamicProperties
+{% set propertyIndex=0 %}
+## for iface in interfacesToImplement
+## for prop in iface.props
+## if prop.dynamic
+  ::sen::impl::writePropertyIfChanged<{{ prop.qualType }}>(flags_[{{propertyIndex}}U], {{ prop.id }}U, out, {{ prop.getter.name }}());  // NOLINT {% set propertyIndex = propertyIndex + 1 %}
+## endif
+## endfor
+## endfor
+## endif
+## if exists("nonInterfaceParent")
+  {{ nonInterfaceParent.qualRemoteName }}::senImplWriteChangedPropertiesToStream(out);
+## endif
+}
+
 void {{remoteName}}::invokeAllPropertyCallbacks()
 {
 ## if implementsProperties
@@ -595,6 +613,28 @@ void {{localProxyName}}::senImplWriteDynamicPropertiesToStream(::sen::OutputStre
 ## endif
 }
 
+void {{localProxyName}}::senImplWriteChangedPropertiesToStream(::sen::OutputStream& out) const
+{
+  std::ignore = out;
+## if implementsProperties
+{% set propertyIndex=0 %}
+## for iface in interfacesToImplement
+## for prop in iface.props
+## if prop.dynamic
+  if (changedProps_[{{propertyIndex}}U]) { ::sen::impl::writePropertyToStream<{{ prop.qualType }}>({{ prop.id }}U, {{ prop.getter.name }}(), out); }  // NOLINT {% set propertyIndex = propertyIndex + 1 %}
+## endif
+## endfor
+## endfor
+## endif
+## if exists("nonInterfaceParent")
+## if inheritsFromLocalObject
+  {{ nonInterfaceParent.type }}::senImplWriteChangedPropertiesToStream(out);
+## else
+  {{ nonInterfaceParent.qualLocalProxyName }}::senImplWriteChangedPropertiesToStream(out);
+## endif
+## endif
+}
+
 ## for iface in interfacesToImplement
 ## if length(iface.methods) != 0
 ## for method in iface.methods
@@ -685,8 +725,7 @@ void {{localProxyName}}::drainInputsImpl(::sen::TimeStamp lastCommitTime)
   std::ignore = id;
   std::ignore = lastCommitTime;
 
-  std::array<bool, {{ dynamicPropertyCount }}> changedProperties = {}; {% set propertyIndex=0 %}
-  std::ignore = changedProperties;
+  changedProps_.fill(false); {% set propertyIndex=0 %}
 
 ## for iface in interfacesToImplement
 ## for prop in iface.props
@@ -694,7 +733,7 @@ void {{localProxyName}}::drainInputsImpl(::sen::TimeStamp lastCommitTime)
   if (const auto& {{ prop.name }}Owner = ptr{{ iface.interfaceName }}_->{{ prop.getter.name}}(); {{ prop.name }}Prop_ != {{ prop.name }}Owner)
   {
     {{ prop.name }}Prop_ = {{ prop.name }}Owner;
-    changedProperties[{{propertyIndex}}U] = true;
+    changedProps_[{{propertyIndex}}U] = true;
   }
 {% set propertyIndex = propertyIndex + 1 %}
 ## endif
@@ -704,7 +743,7 @@ void {{localProxyName}}::drainInputsImpl(::sen::TimeStamp lastCommitTime)
 ## for iface in interfacesToImplement
 ## for prop in iface.props
 ## if prop.dynamic
-  if (changedProperties[{{propertyIndex}}U]) { propEvents_[{{propertyIndex}}U].dispatch({{ prop.id }}U, lastCommitTime, id, {{ prop.transportEnum }}, false, nullptr, this); }  {% set propertyIndex = propertyIndex + 1 %}
+  if (changedProps_[{{propertyIndex}}U]) { propEvents_[{{propertyIndex}}U].dispatch({{ prop.id }}U, lastCommitTime, id, {{ prop.transportEnum }}, false, nullptr, this); }  {% set propertyIndex = propertyIndex + 1 %}
 ## endif
 ## endfor
 ## endfor

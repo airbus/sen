@@ -32,7 +32,8 @@ add_sen_package(
   DEPS sen::db
   PRIVATE_DEPS spdlog::spdlog
   TEST_TARGET replayer_for_testing
-  IS_COMPONENT
+  # the generated code is exported so code built against the package, such as a binding's glue, can call it
+  IS_COMPONENT PUBLIC_SYMBOLS
 )
 
 set_target_properties(replayer PROPERTIES FOLDER "components/replayer")

@@ -6,6 +6,7 @@
 // =====================================================================================================================
 
 #include "utils.h"
+#include "utils/geodetic_fixture.h"
 
 // sen
 #include "sen/core/base/numbers.h"
@@ -212,6 +213,31 @@ TEST(Coordinates, bodyToNedNonDefault)
   EXPECT_NEAR(0, nedAngularAcceleration.x, absoluteError);
   EXPECT_NEAR(-1, nedAngularAcceleration.y, absoluteError);
   EXPECT_NEAR(1, nedAngularAcceleration.z, absoluteError);
+}
+
+/// @test
+/// The conversion to geodetic by algorithm reads the vectors in the algorithm's frame: the same numbers are body axes
+/// for a body-referenced algorithm and ECEF for a world-referenced one.
+/// @requirements(SEN-1057)
+TEST(Coordinates, toGeodeticSituationReadsTheVectorsInTheAlgorithmsFrame)
+{
+  Situation body = impl::toSituation(levelOnTheEquatorHeadingEast());
+  body.velocityVector = {10.0F, 0.0F, 0.0F};
+  body.accelerationVector = {0.0F, 1.0F, 0.0F};
+  const auto fromBody = toGeodeticSituation(SpatialAlgorithm::drFPB, body);
+  EXPECT_NEAR(0, fromBody.velocityVector.x, frameError);
+  EXPECT_NEAR(10, fromBody.velocityVector.y, frameError);
+  EXPECT_NEAR(0, fromBody.velocityVector.z, frameError);
+  EXPECT_NEAR(-1, fromBody.accelerationVector.x, frameError);
+  EXPECT_NEAR(0, fromBody.accelerationVector.y, frameError);
+  EXPECT_NEAR(0, fromBody.accelerationVector.z, frameError);
+
+  Situation world = impl::toSituation(levelOnTheEquatorHeadingEast());
+  world.velocityVector = {0.0F, 0.0F, 10.0F};
+  const auto fromWorld = toGeodeticSituation(SpatialAlgorithm::drFPW, world);
+  EXPECT_NEAR(10, fromWorld.velocityVector.x, frameError);
+  EXPECT_NEAR(0, fromWorld.velocityVector.y, frameError);
+  EXPECT_NEAR(0, fromWorld.velocityVector.z, frameError);
 }
 
 }  // namespace sen::util

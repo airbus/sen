@@ -27,7 +27,8 @@ jobs:
   clang-tidy-diff:
     name: "clang-tidy (changed lines)"
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # The whole tree takes about 90 minutes here, after the generated headers and, on a branch that changes it, the image.
+    timeout-minutes: 180
     permissions:
       contents: read
       # Only the posting step needs this. A pull request from a fork gets a read-only token
@@ -254,9 +255,9 @@ jobs:
           # matching nothing, analysing nothing, and passing.
           $RUN_CLANG_TIDY -p build/clang/Release \
               -export-fixes clang-tidy-fixes.yaml \
-              -header-filter "^$PWD/(libs|components|apps|test)/" \
+              -header-filter "^$PWD/(libs|components|apps|bindings|test)/" \
               -j "$(nproc)" \
-              "^$PWD/(libs|components|apps|test)/" \
+              "^$PWD/(libs|components|apps|bindings|test)/" \
             | tee clang-tidy-output.txt
           IN
 

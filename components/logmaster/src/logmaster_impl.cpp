@@ -7,6 +7,9 @@
 
 #include "logmaster_impl.h"
 
+// component
+#include "logger_impl.h"
+
 // sen
 #include "sen/core/obj/native_object.h"
 #include "sen/kernel/component_api.h"

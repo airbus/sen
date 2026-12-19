@@ -14,4 +14,5 @@ add_sen_package(
   SOURCES src/randomize.h src/weather_server.cpp
   DEPS hla_fom
   SCHEMA_PATH ${CMAKE_CURRENT_BINARY_DIR}
+  PUBLIC_SYMBOLS
 )

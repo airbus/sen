@@ -1,0 +1,6 @@
+operator: coastRadar tracks myAircraft
+operator: csharpAircraft turns west, towards coastRadar: Accepted
+operator: coastRadar gained csharpAircraft at 40 km, bearing 90
+operator: csharpAircraft turns back east: Accepted
+operator: coastRadar lost csharpAircraft
+operator: done
