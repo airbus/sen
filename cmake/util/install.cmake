@@ -97,6 +97,9 @@ install(FILES ${PROJECT_SOURCE_DIR}/cmake/util/Findspdlog.cmake DESTINATION ${CM
 file(COPY ${CMAKE_UTILS_FILES} DESTINATION ${CMAKE_BINARY_DIR}/util)
 file(COPY ${CMAKE_TEMPLATE_FILES} DESTINATION ${CMAKE_BINARY_DIR}/templates)
 
+# We need the Findspdlog cmake file in the binary dir when working in conan editable mode
+file(COPY ${PROJECT_SOURCE_DIR}/cmake/util/Findspdlog.cmake DESTINATION ${CMAKE_BINARY_DIR})
+
 # -------------------------------------------------------------------------------------------------------------
 # licenses
 # -------------------------------------------------------------------------------------------------------------
