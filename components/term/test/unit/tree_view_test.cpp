@@ -221,9 +221,10 @@ constexpr bool underSanitizer = false;
 #endif
 
 /// @test
-/// Building a flat bus scales linearly with the number of siblings, not quadratically. The shape
-/// is measured by how the time grows when the count doubles, not against a wall-clock bound.
-TEST(TreeNode, BuildingAFlatBusIsNotQuadratic)
+/// Adding an object to a crowded bus costs about the same as adding it to a sparse one. The same number
+/// of objects is built on one bus and spread over many, and the two times are compared. The lookup for
+/// each object must not scan its siblings.
+TEST(TreeNode, BusSiblingLookupIsNotScanned)
 {
   // A sanitizer replaces the allocator, which is where this build spends its time, so the ratio here
   // would be a measurement of the sanitizer. The lanes without one keep the assertion.
@@ -236,47 +237,44 @@ TEST(TreeNode, BuildingAFlatBusIsNotQuadratic)
   // siblings per insert makes the build N squared, which is a freeze of about a second at ten thousand
   // objects, on the thread that draws the screen.
   //
-  // This measures the *shape*, not a time. Quadratic work quadruples when the count doubles; linear work
-  // doubles. An absolute bound cannot do this job: a linear scan of twenty thousand children still
-  // finishes inside a second, so a wall-clock limit passes whatever the shape is.
-  constexpr int smallCount = 40000;
-  constexpr int largeCount = 160000;
+  // Both arms build the same number of objects, so they allocate the same amount and miss the cache alike.
+  // Only the number of siblings differs. Comparing a small build with a large one is fragile: memory
+  // costs grow with the count too, and a shared runner reached 11 times the work for four times the objects.
+  constexpr int objectCount = 20000;
+  constexpr int manyBuses = 200;
 
-  const auto buildTime = [](int childCount)
+  const auto buildTime = [](int busCount)
   {
     TreeNode root;
     const auto before = std::chrono::steady_clock::now();
-    for (int i = 0; i < childCount; ++i)
+    for (int i = 0; i < objectCount; ++i)
     {
-      std::vector<std::string> path {"object_" + std::to_string(i)};
+      std::vector<std::string> path {"bus_" + std::to_string(i % busCount), "object_" + std::to_string(i)};
       root.getOrCreateChild(path);
     }
     return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - before).count();
   };
 
-  // Warm up, so the first allocation and the first cache miss are not counted against the small arm.
-  std::ignore = buildTime(2000);
+  // Warm up, so the first allocation and the first cache miss are not counted against either arm.
+  std::ignore = buildTime(manyBuses);
 
   // Both arms in one pass, alternating, so a machine that slows between them slows both. Taking five
   // runs of one arm and then five of the other does not survive another job starting in between: every
   // attempt of the later arm is then slow and the minimum cannot throw it away.
   constexpr int attempts = 5;
-  auto small = buildTime(smallCount);
-  auto large = buildTime(largeCount);
+  auto spread = buildTime(manyBuses);
+  auto flat = buildTime(1);
   for (int i = 1; i < attempts; ++i)
   {
-    small = std::min(small, buildTime(smallCount));
-    large = std::min(large, buildTime(largeCount));
+    spread = std::min(spread, buildTime(manyBuses));
+    flat = std::min(flat, buildTime(1));
   }
-  ASSERT_GT(small, 0) << "the small build was too fast to time, so the ratio below means nothing";
+  ASSERT_GT(spread, 0) << "the spread build was too fast to time, so the ratio below means nothing";
 
-  // Quadrupling rather than doubling, because the constant factor grows with the working set and eats a
-  // doubling's margin. Measured over thirty runs: doubling gave 2.00 to 2.54 against a bound of 3.0, and
-  // a loaded runner reached 3.11. Quadrupling gave 5.04 to 6.77, where a scan per insert measures near 16.
-  const double ratio = static_cast<double>(large) / static_cast<double>(small);
-  EXPECT_LT(ratio, 10.0) << "quadrupling the object count multiplied the work by " << ratio
-                         << ", which is the shape of a scan per insert (" << small << " then " << large
-                         << " microseconds)";
+  const double ratio = static_cast<double>(flat) / static_cast<double>(spread);
+  EXPECT_LT(ratio, 5.0) << "putting every object on one bus multiplied the work by " << ratio
+                        << ", which is the shape of a scan per insert (" << spread << " then " << flat
+                        << " microseconds)";
 
   // And the index has to agree with the list it indexes, or a second `ls` finds the wrong node.
   TreeNode root;

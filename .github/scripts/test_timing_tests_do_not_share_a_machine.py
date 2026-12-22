@@ -6,10 +6,10 @@
 # ======================================================================================================================
 """Checks that the suite holding a timing measurement runs one test at a time.
 
-`TreeNode.BuildingAFlatBusIsNotQuadratic` times a build at two sizes and compares them. The
-comparison is the test: quadratic work quadruples when the count doubles, linear work doubles, and
-the bound sits at 3. Taking the minimum of several runs throws away a hiccup inside one phase, and
-not a change in load between the two phases, which is the quantity the ratio is made of.
+`TreeNode.BusSiblingLookupIsNotScanned` times two builds of the same size, one on a single bus and
+one spread over many, and compares them. The comparison is the test: a scan per insert makes the
+crowded bus far slower, and the bound sits at 5. Taking the minimum of several runs throws away a hiccup
+inside one phase, and not a change in load between the two phases, which is the quantity the ratio is made of.
 
 It read 3.0499 against that bound on main (run 38120340775) as soon as the suite began running four
 at a time, and 3.1942 in the nightly's flake hunt (run 38019530320), which has always run at every
@@ -36,7 +36,7 @@ MEASURES_TIME = ROOT / "components" / "term" / "test" / "unit" / "tree_view_test
 def test_the_test_that_measures_time_is_still_there():
     """Fails if it is renamed or removed, which would leave the property below guarding nothing."""
     text = MEASURES_TIME.read_text(encoding="utf-8")
-    assert "BuildingAFlatBusIsNotQuadratic" in text, f"the timing test is gone from {MEASURES_TIME.name}"
+    assert "BusSiblingLookupIsNotScanned" in text, f"the timing test is gone from {MEASURES_TIME.name}"
     assert "steady_clock" in text, "the test no longer measures time, so this check may be obsolete"
 
 
