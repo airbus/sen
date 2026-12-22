@@ -47,6 +47,10 @@ if(TARGET spdlog::spdlog)
     install(DIRECTORY "${SPDLOG_INCLUDES}/spdlog" DESTINATION include)
     install(DIRECTORY "${FMT_INCLUDES}/fmt" DESTINATION include)
 
+    # Add spdlog and fmt includes in binary directory for conan editable mode.
+    file(COPY "${SPDLOG_INCLUDES}/spdlog" DESTINATION ${CMAKE_BINARY_DIR}/include)
+    file(COPY "${FMT_INCLUDES}/fmt" DESTINATION ${CMAKE_BINARY_DIR}/include)
+
     # The library as well as the headers, so a consumer links the copy Sen ships rather than
     # compiling its own. The wildcard before the extension covers the `d` spdlog appends in Debug on
     # every platform; a release-only pattern matches nothing and installs nothing.
