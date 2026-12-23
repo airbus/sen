@@ -7,9 +7,11 @@
 
 // sen
 #include "message_dispatcher.h"
+#include "object_access.h"
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/timestamp.h"
 #include "sen/core/obj/interest.h"
+#include "sen/core/obj/native_object.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
 #include "sen/core/obj/object_source.h"
@@ -27,12 +29,14 @@
 #include <gtest/gtest.h>
 
 // std
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <functional>
 #include <future>
 #include <memory>
 #include <stdexcept>
@@ -41,6 +45,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -80,6 +85,60 @@ public:
 
   [[nodiscard]] bool isRealTimeOnly() const noexcept override { return true; }
 };
+
+/// Makes an object with the id of another.
+std::shared_ptr<MyClassImpl> makeWithIdOf(const std::string& name, const sen::NativeObject& other)
+{
+  auto object = std::make_shared<MyClassImpl>(name, sen::VarMap {});
+  sen::NativeObjectTestAccess::setId(*object, other.getId());
+  return object;
+}
+
+/// Runs a component that calls `atInit` once and `atCycle` in every cycle, counted from one.
+/// Returns the sorted names of the objects a reader of the bus sees in the last cycle.
+std::vector<std::string> namesSeenOnTheBus(std::size_t cycles,
+                                           const std::function<void(sen::ObjectSource&)>& atInit,
+                                           const std::function<void(sen::ObjectSource&, std::size_t)>& atCycle)
+{
+  std::vector<std::string> names;
+  std::shared_ptr<sen::ObjectSource> source;
+  std::shared_ptr<sen::Subscription<test::MyClassInterface>> subscription;
+
+  sen::kernel::TestComponent component;
+  component.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source = api.getSource("local.test");
+      atInit(*source);
+      return sen::kernel::done();
+    });
+  component.onRun(
+    [&](sen::kernel::RunApi& api)
+    {
+      subscription = api.selectAllFrom<test::MyClassInterface>("local.test");
+      std::size_t cycle = 0U;
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            atCycle(*source, ++cycle);
+                            names.clear();
+                            for (const auto* object: subscription->list.getObjects())
+                            {
+                              names.push_back(object->asObject().getName());
+                            }
+                          });
+    });
+
+  {
+    sen::kernel::TestKernel kernel(&component);
+    kernel.step(cycles);
+    subscription.reset();
+    source.reset();
+  }
+
+  std::sort(names.begin(), names.end());
+  return names;
+}
 
 //--------------------------------------------------------------------------------------------------------------
 // Tests
@@ -608,6 +667,216 @@ TEST(TestKernel, sameNameDifferentBuses)
 
   source1.reset();
   source2.reset();
+}
+
+/// @test
+/// Refuses an object whose id is already on the bus. The first object stays.
+TEST(TestKernel, repeatedIds)
+{
+  auto first = std::make_shared<MyClassImpl>("first", sen::VarMap {});
+  auto second = makeWithIdOf("second", *first);
+  bool firstAdded = false;
+  bool secondAdded = true;
+
+  const auto names = namesSeenOnTheBus(
+    3U,
+    [&](sen::ObjectSource& source)
+    {
+      firstAdded = source.add(first);
+      secondAdded = source.add(second);
+    },
+    [](sen::ObjectSource& /*source*/, std::size_t /*cycle*/) {});
+
+  ASSERT_TRUE(firstAdded);
+  EXPECT_FALSE(secondAdded);
+  EXPECT_EQ(names, std::vector<std::string> {"first"});
+}
+
+/// @test
+/// Refuses only the object that repeats an id when several are added at once.
+TEST(TestKernel, repeatedIdsInOneAdd)
+{
+  auto first = std::make_shared<MyClassImpl>("first", sen::VarMap {});
+  auto second = makeWithIdOf("second", *first);
+  auto third = std::make_shared<MyClassImpl>("third", sen::VarMap {});
+  bool added = true;
+
+  const auto names = namesSeenOnTheBus(
+    3U,
+    [&](sen::ObjectSource& source)
+    { added = source.add(std::vector<std::shared_ptr<MyClassImpl>> {first, second, third}); },
+    [](sen::ObjectSource& /*source*/, std::size_t /*cycle*/) {});
+
+  EXPECT_FALSE(added);
+  EXPECT_EQ(names, (std::vector<std::string> {"first", "third"}));
+}
+
+/// @test
+/// Refuses an id held by a pending or published object of another participant, and accepts it on another bus.
+TEST(TestKernel, repeatedIdsAcrossLocalParticipants)
+{
+  auto first = std::make_shared<MyClassImpl>("first", sen::VarMap {});
+  auto second = makeWithIdOf("second", *first);
+  auto third = makeWithIdOf("third", *first);
+
+  std::shared_ptr<sen::ObjectSource> source1;
+  std::shared_ptr<sen::ObjectSource> source2;
+  std::shared_ptr<sen::ObjectSource> otherBus;
+  bool firstAdded = false;
+  bool secondAdded = true;
+  bool thirdAdded = true;
+  bool thirdAddedToOtherBus = false;
+
+  sen::kernel::TestComponent component1;
+  component1.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source1 = api.getSource("local.test");
+      firstAdded = source1->add(first);
+      return sen::kernel::done();
+    });
+  component1.onRun([&](auto& api) { return api.execLoop(std::chrono::seconds(1), [&]() {}); });
+
+  sen::kernel::TestComponent component2;
+  component2.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source2 = api.getSource("local.test");
+      otherBus = api.getSource("local.other");
+      secondAdded = source2->add(second);
+      return sen::kernel::done();
+    });
+  component2.onRun(
+    [&](sen::kernel::RunApi& api)
+    {
+      std::size_t cycle = 0U;
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            // the first cycle's commit published the first object
+                            if (++cycle == 2U)
+                            {
+                              thirdAdded = source2->add(third);
+                              thirdAddedToOtherBus = otherBus->add(third);
+                            }
+                          });
+    });
+
+  // Keep the first object pending during both initializations
+  sen::kernel::KernelConfig config;
+  sen::kernel::KernelConfig::ComponentToLoad component1ToLoad;
+  component1ToLoad.component.instance = &component1;
+  component1ToLoad.component.info.name = "component1";
+  component1ToLoad.config.group = 2U;
+  config.addToLoad(std::move(component1ToLoad));
+
+  sen::kernel::KernelConfig::ComponentToLoad component2ToLoad;
+  component2ToLoad.component.instance = &component2;
+  component2ToLoad.component.info.name = "component2";
+  component2ToLoad.config.group = 2U;
+  config.addToLoad(std::move(component2ToLoad));
+
+  {
+    sen::kernel::TestKernel kernel(std::move(config));
+    kernel.step(3U);
+    source1.reset();
+    source2.reset();
+    otherBus.reset();
+  }
+
+  ASSERT_TRUE(firstAdded);
+  EXPECT_FALSE(secondAdded) << "an id held by a pending object of another participant was given again";
+  EXPECT_FALSE(thirdAdded) << "an id held by a published object of another participant was given again";
+  EXPECT_TRUE(thirdAddedToOtherBus) << "an id is held per bus, and the other bus has no object with it";
+}
+
+/// @test
+/// Removing an object that was refused for its id leaves the one holding that id on the bus.
+TEST(TestKernel, removingAnObjectRefusedForItsIdKeepsTheOneHoldingIt)
+{
+  auto first = std::make_shared<MyClassImpl>("first", sen::VarMap {});
+  auto second = makeWithIdOf("second", *first);
+  bool secondAdded = true;
+
+  const auto names = namesSeenOnTheBus(
+    4U,
+    [&](sen::ObjectSource& source) { std::ignore = source.add(first); },
+    [&](sen::ObjectSource& source, std::size_t cycle)
+    {
+      if (cycle == 2U)
+      {
+        secondAdded = source.add(second);
+        source.remove(second);
+      }
+    });
+
+  ASSERT_FALSE(secondAdded) << "the second object was taken, so its removal says nothing about the first";
+  EXPECT_EQ(names, std::vector<std::string> {"first"}) << "removing the refused object took out the one holding its id";
+}
+
+/// @test
+/// An id is free again once the object holding it has gone.
+TEST(TestKernel, anIdIsFreeOnceItsObjectHasGone)
+{
+  auto first = std::make_shared<MyClassImpl>("first", sen::VarMap {});
+  auto second = makeWithIdOf("second", *first);
+  bool secondAddedWhileHeld = true;
+  bool secondAddedAfter = false;
+
+  const auto names = namesSeenOnTheBus(
+    4U,
+    [&](sen::ObjectSource& source) { std::ignore = source.add(first); },
+    [&](sen::ObjectSource& source, std::size_t cycle)
+    {
+      if (cycle == 2U)
+      {
+        secondAddedWhileHeld = source.add(second);
+        source.remove(first);
+      }
+      else if (cycle == 3U)
+      {
+        secondAddedAfter = source.add(second);
+      }
+    });
+
+  ASSERT_FALSE(secondAddedWhileHeld) << "the id was given again while the first object held it";
+  EXPECT_TRUE(secondAddedAfter) << "the id stayed taken after the object holding it had gone";
+  EXPECT_EQ(names, std::vector<std::string> {"second"});
+}
+
+/// @test
+/// A removed object holds its id until the cycle's commit, and can itself be added again before it.
+TEST(TestKernel, aRemovedObjectHoldsItsIdUntilTheCommit)
+{
+  auto first = std::make_shared<MyClassImpl>("first", sen::VarMap {});
+  auto second = makeWithIdOf("second", *first);
+  bool firstAddedAgain = false;
+  bool secondAddedInTheCycle = true;
+  bool secondAddedAfter = false;
+
+  const auto names = namesSeenOnTheBus(
+    5U,
+    [&](sen::ObjectSource& source) { std::ignore = source.add(first); },
+    [&](sen::ObjectSource& source, std::size_t cycle)
+    {
+      if (cycle == 2U)
+      {
+        source.remove(first);
+        firstAddedAgain = source.add(first);
+        source.remove(first);
+        secondAddedInTheCycle = source.add(second);
+      }
+      else if (cycle == 3U)
+      {
+        secondAddedAfter = source.add(second);
+      }
+    });
+
+  ASSERT_TRUE(firstAddedAgain) << "an object removed and added again in one cycle was refused its own id";
+  EXPECT_FALSE(secondAddedInTheCycle) << "the id was given again before the removal of the object holding it took "
+                                         "effect";
+  EXPECT_TRUE(secondAddedAfter) << "the id stayed taken after the removal took effect";
+  EXPECT_EQ(names, std::vector<std::string> {"second"});
 }
 
 /// @test

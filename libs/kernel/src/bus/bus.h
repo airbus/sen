@@ -120,6 +120,9 @@ public:
   /// If any of the objects published in the bus has the input name, the registration time of that object is returned
   [[nodiscard]] std::optional<TimeStamp> isObjectNameUsedLocally(std::string_view name);
 
+  /// The object of this process on the bus with the input id, or nullptr
+  [[nodiscard]] const Object* isObjectIdUsedLocally(ObjectId id);
+
 private:
   bool updateLocalTypesSpecs();
   void sendMessageToParticipant(MessageCategory category, InputStream& in, RemoteParticipant& participant);
