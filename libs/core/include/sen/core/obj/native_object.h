@@ -42,6 +42,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -51,6 +52,39 @@ namespace sen
 
 /// \addtogroup obj
 /// @{
+
+namespace impl
+{
+
+/// Ranks the two overloads of keepsDefaultUpdate: the one that names `&T::update` first.
+struct UpdateNotNamed
+{
+};
+
+struct UpdateNamed: UpdateNotNamed
+{
+};
+
+template <typename T>
+constexpr auto keepsDefaultUpdate(UpdateNamed /*tag*/) noexcept -> decltype(static_cast<void>(&T::update), true)
+{
+  return std::is_same_v<decltype(&T::update), void (NativeObject::*)(kernel::RunApi&)>;
+}
+
+template <typename T>
+constexpr bool keepsDefaultUpdate(UpdateNotNamed /*tag*/) noexcept
+{
+  return false;
+}
+
+/// True when `T` does not override NativeObject::update(). False when `&T::update` cannot be named here, as when it is
+/// protected or overloaded.
+template <typename T>
+struct KeepsDefaultUpdate: std::bool_constant<keepsDefaultUpdate<T>(UpdateNamed {})>
+{
+};
+
+}  // namespace impl
 
 using StreamCall = sen::std_util::move_only_function<void(OutputStream&)>;
 using VariantCall = sen::std_util::move_only_function<void(Var&)>;
@@ -75,6 +109,18 @@ public:
   /// or interactions with other objects. This method is typically
   /// called in an execution loop. Does nothing by default.
   virtual void update(kernel::RunApi& runApi);
+
+  /// True if update() needs to be called for this object. Asked once, when the object is added.
+  /// Not asked when Sen knows at compile time that the class does not override update(). A class that declares
+  /// `using NativeObject::update;` counts as one that does not.
+  [[nodiscard]] virtual bool needsUpdate() const noexcept { return true; }
+
+  /// Notes whether `T`, the object's own class, overrides update(). Called by Sen.
+  template <typename T>
+  void senImplNoteOwnClass() noexcept
+  {
+    keepsDefaultUpdate_.store(impl::KeepsDefaultUpdate<T>::value, std::memory_order_relaxed);
+  }
 
   /// Implement this function to react to the fact that the object
   /// has been unregistered from the execution context.
@@ -246,6 +292,8 @@ private:
   TimeStamp lastCommitTime_;
   mutable std::shared_mutex dataAccessMutex_;
   ObjectId id_;
+  // Set by senImplNoteOwnClass().
+  std::atomic_bool keepsDefaultUpdate_ = false;
   std::string name_;
   std::string localName_;
   std::atomic_uint32_t nextConnection_ = 1U;
