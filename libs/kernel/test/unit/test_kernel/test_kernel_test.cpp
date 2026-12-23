@@ -9,7 +9,9 @@
 #include "message_dispatcher.h"
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/timestamp.h"
+#include "sen/core/meta/class_type.h"
 #include "sen/core/obj/interest.h"
+#include "sen/core/obj/native_object.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
 #include "sen/core/obj/object_source.h"
@@ -33,6 +35,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <functional>
 #include <future>
 #include <memory>
 #include <stdexcept>
@@ -41,6 +44,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -59,6 +63,134 @@ public:
 
   using MyClassBase::somethingHappened;
 };
+
+/// Logs its name on each update.
+class UpdateLogger: public MyClassImpl
+{
+public:
+  SEN_NOCOPY_NOMOVE(UpdateLogger)
+
+public:
+  UpdateLogger(const std::string& name, bool needsUpdate, std::vector<std::string>& log)
+    : MyClassImpl(name, sen::VarMap {}), needsUpdate_(needsUpdate), log_(log)
+  {
+  }
+
+  ~UpdateLogger() override = default;
+
+  [[nodiscard]] bool needsUpdate() const noexcept override { return needsUpdate_; }
+
+  void update(sen::kernel::RunApi& api) override
+  {
+    MyClassImpl::update(api);
+    log_.emplace_back(getName());
+  }
+
+private:
+  bool needsUpdate_;
+  std::vector<std::string>& log_;
+};
+
+/// Counts its updates.
+class CountedUpdate: public MyClassImpl
+{
+public:
+  SEN_NOCOPY_NOMOVE(CountedUpdate)
+
+public:
+  CountedUpdate(const std::string& name, const sen::VarMap& args): MyClassImpl(name, args) {}
+  ~CountedUpdate() override = default;
+
+  void update(sen::kernel::RunApi& api) override
+  {
+    MyClassImpl::update(api);
+    ++updates_;
+  }
+
+  [[nodiscard]] int timesUpdated() const noexcept { return updates_; }
+
+private:
+  std::atomic<int> updates_ = 0;
+};
+
+SEN_EXPORT_CLASS(CountedUpdate)
+
+/// Overrides update() as a protected member.
+class ProtectedUpdate: public MyClassImpl
+{
+public:
+  SEN_NOCOPY_NOMOVE(ProtectedUpdate)
+
+public:
+  ProtectedUpdate(const std::string& name, const sen::VarMap& args): MyClassImpl(name, args) {}
+  ~ProtectedUpdate() override = default;
+
+  [[nodiscard]] int timesUpdated() const noexcept { return updates_; }
+
+protected:
+  void update(sen::kernel::RunApi& api) override
+  {
+    MyClassImpl::update(api);
+    ++updates_;
+  }
+
+private:
+  std::atomic<int> updates_ = 0;
+};
+
+/// Inherits an override of update().
+class InheritedUpdate: public CountedUpdate
+{
+public:
+  SEN_NOCOPY_NOMOVE(InheritedUpdate)
+
+public:
+  InheritedUpdate(const std::string& name, const sen::VarMap& args): CountedUpdate(name, args) {}
+  ~InheritedUpdate() override = default;
+};
+
+/// Does not override update(), and counts the calls to needsUpdate().
+class AskedCounter: public MyClassImpl
+{
+public:
+  SEN_NOCOPY_NOMOVE(AskedCounter)
+
+public:
+  AskedCounter(const std::string& name, const sen::VarMap& args): MyClassImpl(name, args) {}
+  ~AskedCounter() override = default;
+
+  [[nodiscard]] bool needsUpdate() const noexcept override
+  {
+    ++asked_;
+    return true;
+  }
+
+  [[nodiscard]] int timesAsked() const noexcept { return asked_; }
+
+private:
+  mutable std::atomic<int> asked_ = 0;
+};
+
+SEN_EXPORT_CLASS(AskedCounter)
+
+/// Adds objects to local.test, then runs a few cycles.
+void addAndRun(const std::function<void(sen::ObjectSource&)>& addObjects)
+{
+  sen::kernel::TestComponent component;
+  std::shared_ptr<sen::ObjectSource> source;
+  component.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source = api.getSource("local.test");
+      addObjects(*source);
+      return sen::kernel::done();
+    });
+  component.onRun([](auto& api) { return api.execLoop(std::chrono::seconds(1), []() {}); });
+
+  sen::kernel::TestKernel kernel(&component);
+  kernel.step(3);
+  source.reset();
+}
 
 void runKernelStepAndDestroy(sen::kernel::TestComponent& component)
 {
@@ -419,6 +551,151 @@ TEST(TestKernel, commitWithoutATimeStampsTheKernelsOwn)
   ASSERT_EQ(std::future_status::ready, cycleDone.wait_for(std::chrono::seconds {10}));
 
   EXPECT_EQ(object->getLastCommitTime(), senTime);
+}
+
+/// @test
+/// Updates only the objects that need it, in the order they were added, and none after its removal.
+TEST(TestKernel, onlyTheObjectsThatNeedAnUpdateAreUpdated)
+{
+  std::vector<std::string> log;
+  auto first = std::make_shared<UpdateLogger>("first", true, log);
+  auto quiet = std::make_shared<UpdateLogger>("quiet", false, log);
+  auto last = std::make_shared<UpdateLogger>("last", true, log);
+
+  sen::kernel::TestComponent component;
+  std::shared_ptr<sen::ObjectSource> source;
+  component.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source = api.getSource("local.test");
+      source->add(first);
+      source->add(quiet);
+      source->add(last);
+      return sen::kernel::done();
+    });
+
+  bool removeFirst = false;
+  component.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            if (removeFirst)
+                            {
+                              removeFirst = false;
+                              source->remove(first);
+                            }
+                          });
+    });
+
+  sen::kernel::TestKernel kernel(&component);
+  kernel.step(5);
+  log.clear();
+  kernel.step();
+  EXPECT_EQ(log, (std::vector<std::string> {"first", "last"}));
+
+  removeFirst = true;
+  kernel.step();
+  log.clear();
+  kernel.step();
+  EXPECT_EQ(log, (std::vector<std::string> {"last"}));
+
+  source.reset();
+}
+
+/// @test
+/// Tells at compile time whether a class overrides update().
+TEST(TestKernel, aClassKeepsTheDefaultUpdateUnlessItOrABaseOverridesIt)
+{
+  EXPECT_TRUE(sen::impl::KeepsDefaultUpdate<MyClassImpl>::value);
+  EXPECT_TRUE(sen::impl::KeepsDefaultUpdate<AskedCounter>::value);
+  EXPECT_FALSE(sen::impl::KeepsDefaultUpdate<CountedUpdate>::value);
+  EXPECT_FALSE(sen::impl::KeepsDefaultUpdate<InheritedUpdate>::value);
+  EXPECT_FALSE(sen::impl::KeepsDefaultUpdate<ProtectedUpdate>::value);
+}
+
+/// @test
+/// Does not ask an object added through its own class when that class does not override update().
+TEST(TestKernel, anObjectAddedThroughItsClassWithoutAnUpdateIsNotAsked)
+{
+  auto object = std::make_shared<AskedCounter>("object", sen::VarMap {});
+  addAndRun([&](sen::ObjectSource& source) { source.add(object); });
+  EXPECT_EQ(object->timesAsked(), 0);
+}
+
+/// @test
+/// The same, for a vector of objects.
+TEST(TestKernel, objectsAddedInAVectorOfTheirClassWithoutAnUpdateAreNotAsked)
+{
+  std::vector<std::shared_ptr<AskedCounter>> objects {std::make_shared<AskedCounter>("first", sen::VarMap {}),
+                                                      std::make_shared<AskedCounter>("second", sen::VarMap {})};
+  addAndRun([&](sen::ObjectSource& source) { source.add(objects); });
+  EXPECT_EQ(objects[0]->timesAsked(), 0);
+  EXPECT_EQ(objects[1]->timesAsked(), 0);
+}
+
+/// @test
+/// Asks an object added as a NativeObject, and updates one that overrides update().
+TEST(TestKernel, objectsAddedAsNativeObjectsAreUpdated)
+{
+  auto quiet = std::make_shared<AskedCounter>("quiet", sen::VarMap {});
+  auto updating = std::make_shared<CountedUpdate>("updating", sen::VarMap {});
+  addAndRun(
+    [&](sen::ObjectSource& source)
+    {
+      source.add(std::static_pointer_cast<sen::NativeObject>(quiet));
+      source.add(std::static_pointer_cast<sen::NativeObject>(updating));
+    });
+  EXPECT_EQ(quiet->timesAsked(), 1);
+  EXPECT_GT(updating->timesUpdated(), 0);
+}
+
+/// @test
+/// Does not ask an object made by the factory of SEN_EXPORT_CLASS when its class does not override update().
+TEST(TestKernel, theFactoryTellsWhetherAClassOverridesUpdate)
+{
+  sen::InstanceStorageType quiet;
+  makeAskedCounter("quiet", {}, quiet);
+  sen::InstanceStorageType updating;
+  makeCountedUpdate("updating", {}, updating);
+
+  addAndRun(
+    [&](sen::ObjectSource& source)
+    {
+      source.add(quiet);
+      source.add(updating);
+    });
+
+  EXPECT_EQ(std::dynamic_pointer_cast<AskedCounter>(quiet)->timesAsked(), 0);
+  EXPECT_GT(std::dynamic_pointer_cast<CountedUpdate>(updating)->timesUpdated(), 0);
+}
+
+/// @test
+/// Updates an object added through a base class when its own class overrides update().
+TEST(TestKernel, anObjectAddedThroughABaseClassIsUpdated)
+{
+  auto object = std::make_shared<CountedUpdate>("object", sen::VarMap {});
+  addAndRun([&](sen::ObjectSource& source) { source.add(std::shared_ptr<MyClassImpl>(object)); });
+  EXPECT_GT(object->timesUpdated(), 0);
+}
+
+/// @test
+/// Updates an object whose update() is protected.
+TEST(TestKernel, aProtectedUpdateIsCalled)
+{
+  auto object = std::make_shared<ProtectedUpdate>("object", sen::VarMap {});
+  addAndRun([&](sen::ObjectSource& source) { source.add(object); });
+  EXPECT_GT(object->timesUpdated(), 0);
+}
+
+/// @test
+/// Updates an object that inherits an override of update().
+TEST(TestKernel, anInheritedUpdateIsCalled)
+{
+  auto object = std::make_shared<InheritedUpdate>("object", sen::VarMap {});
+  addAndRun([&](sen::ObjectSource& source) { source.add(object); });
+  EXPECT_GT(object->timesUpdated(), 0);
 }
 
 /// @test

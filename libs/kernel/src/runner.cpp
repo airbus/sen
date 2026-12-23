@@ -577,6 +577,7 @@ void Runner::stopThread()
   // those lists would hold dangling pointers in between.
   objectsList_.clear();
   objectsThatNeedPreAndPostUpdateCalls_.clear();
+  objectsThatNeedUpdate_.clear();
   objectsMap_.clear();
   objectCount_ = 0U;
 
@@ -676,15 +677,21 @@ void Runner::registerObjects(ObjectOwnerId from, Span<std::shared_ptr<NativeObje
     const auto node = std::prev(objectsList_.end());
     const auto serial = ++registrationSerial_;
 
+    // Added before the hooks below run, to keep the order of objectsList_. Removed below if not needed.
+    objectsThatNeedUpdate_.emplace_back(object.get());
+    const auto updateNode = std::prev(objectsThatNeedUpdate_.end());
+
     // An already registered object would leave this node reachable from no map entry, and the
     // cycle walks the list, so it would be updated twice and then dangle.
-    if (!objectsMap_.emplace(object, ObjectRegistration {node, serial}).second)
+    if (!objectsMap_.emplace(object, ObjectRegistration {node, serial, updateNode}).second)
     {
       // Uniform with the other erase from this list. Nothing between the emplace_back above and
       // here can move a cursor, so this steps nothing today; relying on that would make the erase
       // correct only while these lines stay free of anything that calls user code.
       stepCursorsPast(objectsList_, node);
       objectsList_.erase(node);
+      stepCursorsPast(objectsThatNeedUpdate_, updateNode);
+      objectsThatNeedUpdate_.erase(updateNode);
       spdlog::debug("Object '{}' is already registered with runner '{}'; ignoring the second registration.",
                     object->getName(),
                     name_);
@@ -722,10 +729,12 @@ void Runner::registerObjects(ObjectOwnerId from, Span<std::shared_ptr<NativeObje
     // covers it. Asked after registered() rather than before, because an override may be deciding
     // its answer in that hook.
     const bool wantsPreDrainOrPreCommit = object->needsPreDrainOrPreCommit();
+    const bool wantsUpdate = !object->keepsDefaultUpdate_.load(std::memory_order_relaxed) && object->needsUpdate();
 
     // Asked again so it covers either statement above removing the object: commit() dispatches
-    // properties and needsPreDrainOrPreCommit() is virtual.
-    if (const auto itr = objectsMap_.find(object); itr == objectsMap_.end() || itr->second.serial != serial)
+    // properties, and needsPreDrainOrPreCommit() and needsUpdate() are virtual.
+    const auto itr = objectsMap_.find(object);
+    if (itr == objectsMap_.end() || itr->second.serial != serial)
     {
       continue;
     }
@@ -733,6 +742,13 @@ void Runner::registerObjects(ObjectOwnerId from, Span<std::shared_ptr<NativeObje
     if (wantsPreDrainOrPreCommit)
     {
       objectsThatNeedPreAndPostUpdateCalls_.push_back(object.get());
+    }
+
+    if (!wantsUpdate)
+    {
+      stepCursorsPast(objectsThatNeedUpdate_, *itr->second.updateNode);
+      objectsThatNeedUpdate_.erase(*itr->second.updateNode);
+      itr->second.updateNode.reset();
     }
   }
 }
@@ -782,6 +798,11 @@ void Runner::unregisterObjects(ObjectOwnerId from, Span<std::shared_ptr<NativeOb
     // or any other the hook asked to remove.
     stepCursorsPast(objectsList_, it->second.node);
     objectsList_.erase(it->second.node);
+    if (it->second.updateNode.has_value())
+    {
+      stepCursorsPast(objectsThatNeedUpdate_, *it->second.updateNode);
+      objectsThatNeedUpdate_.erase(*it->second.updateNode);
+    }
     objectsMap_.erase(it);
 
     // Unconditional, because needsPreDrainOrPreCommit() can answer differently now than it did at
