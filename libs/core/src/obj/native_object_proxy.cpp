@@ -184,6 +184,13 @@ void NativeObjectProxy::drainInputs()
     // a commit in between would pair the new values with the previous stamp until the next drain.
     // Going through getLastCommitTime() would re-lock dataAccessMutex_ on this thread.
     lastCommitTime_ = owner_->lastCommitTime_;
+
+    // No commit has changed a value since the last drain.
+    if (owner_->commitsWithChanges_ == drainedCommitsWithChanges_)
+    {
+      return;
+    }
+    drainedCommitsWithChanges_ = owner_->commitsWithChanges_;
     drainInputsImpl(lastCommitTime_);
   }
 }
