@@ -1118,6 +1118,7 @@ void {{localName}}<P>::{{ prop.setter.name }}({{ passedType(prop) }} val)
   auto writeLock = this->createWriterLock();
   flags_[{{ propertyIndex }}U].setValue({{ prop.name }}Prop_, val);  // NOLINT
   somePropertyIsDirty_ = true;
+  this->senImplNoteNextValueSet();
 ## else if prop.staticRO
   {{ prop.name }}Prop_ = val;
 ## endif

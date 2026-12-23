@@ -357,6 +357,9 @@ void ReplayedObject::senImplCommitImpl(TimeStamp time)
       bufferCache_[propId->getId()] = propData->buffer;
       timeCache_[propId->getId()] = propData->time;
     }
+
+    // replayed changes do not go through a generated setter
+    senImplNoteNextValueSet();
   }
 }
 
