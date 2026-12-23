@@ -52,6 +52,7 @@ target_include_directories(
   kernel_test
   PRIVATE ${PROJECT_SOURCE_DIR}/libs/kernel/src
   PRIVATE ${PROJECT_SOURCE_DIR}/libs/kernel/src/bus
+  PRIVATE ${PROJECT_SOURCE_DIR}/libs/core/test/support
   PRIVATE ${asio_SOURCE_DIR}
   PRIVATE ${concurrentqueue_SOURCE_DIR}
   PRIVATE ${spdlog_SOURCE_DIR}/include

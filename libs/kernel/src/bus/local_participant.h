@@ -113,6 +113,9 @@ public:  // implements Participant
   /// registration timestamp of that object
   [[nodiscard]] std::optional<TimeStamp> objectNameUsed(std::string_view name) const;
 
+  /// The local object with the input id, or nullptr
+  [[nodiscard]] const Object* objectIdUsed(ObjectId id) const;
+
 public:  // implements ObjectSource
   bool add(const Span<NativeObjectPtr>& instances) final;
   void remove(const Span<NativeObjectPtr>& instances) final;
@@ -167,6 +170,9 @@ private:
   void flushLocalObjectsState(const std::list<::sen::impl::SerializableEvent>& events);
   void removeSingleObject(Object* instance);
 
+  /// Another object on the bus with the id of the input one, or nullptr
+  [[nodiscard]] const Object* idUsedByAnotherObject(const Object& instance) const;
+
 private:  // to be accessed from the ProxyManager to check the cache before constructing a proxy
   friend class ProxyManager;
 
@@ -209,6 +215,7 @@ private:
   std::shared_ptr<spdlog::logger> logger_;
   std::string debugName_;
   std::set<std::string> localObjectNames_;
+  std::unordered_map<ObjectId, const Object*> localObjectIds_;
   std::unordered_map<ObjectId, std::shared_ptr<Object>> tempNewObjects_;
   std::unordered_map<ObjectId, std::shared_ptr<Object>>* targetNewObjects_;
 };
