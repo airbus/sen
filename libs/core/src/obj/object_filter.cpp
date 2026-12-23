@@ -131,8 +131,15 @@ public:
 
   void evaluateTrackedObjects()
   {
-    // clear it because we will recompute this here
-    currentAdditions_.clear();
+    // Keep the entries to avoid reallocating them, but drop their references, so that an object nobody else holds
+    // is found expired below.
+    for (auto& [id, addition]: currentAdditions_)
+    {
+      if (auto* discovery = std::get_if<ObjectInstanceDiscovery>(&addition); discovery != nullptr)
+      {
+        discovery->instance.reset();
+      }
+    }
 
     // reserve space to avoid re-allocations
     currentAdditions_.reserve(trackedObjects_.size());
@@ -153,6 +160,7 @@ public:
           newRemovalsCache_.emplace_back(ObjectRemoval {interest_->getId(), trackedObjId, owner_->getOwnerId()});
         }
 
+        currentAdditions_.erase(trackedObjId);
         expired.push_back(trackedObjId);
         continue;
       }
@@ -162,6 +170,11 @@ public:
         // store it
         auto [additionsItr, done] = currentAdditions_.try_emplace(
           trackedObjId, ObjectInstanceDiscovery {instance, trackedObjId, interest_->getId(), owner_->getOwnerId()});
+        if (!done)
+        {
+          additionsItr->second =
+            ObjectInstanceDiscovery {instance, trackedObjId, interest_->getId(), owner_->getOwnerId()};
+        }
 
         // if not present, make it so
         if (!trackedObj.notified)
@@ -173,6 +186,7 @@ public:
       else
       {
         // the object should not be present. We don't include it into the addedObjects list.
+        currentAdditions_.erase(trackedObjId);
         if (trackedObj.notified)
         {
           // not passing and present, we need to remove it
@@ -650,14 +664,36 @@ void ObjectFilter::evaluate(const ObjectSet& objects)
 
   pruneExpiredProviders(providers_);
 
-  lastPresentObjects_ = objects.currentObjects;
-
-  // The caller still lists these as current in this pass, so the snapshot would seed a provider
-  // created later with an object that is already gone. Erased before the notifications below,
-  // because a listener can subscribe from inside one.
-  for (const auto& deletedId: objects.deletedObjects)
+  // Comparing is cheaper than copying the whole set.
+  const auto snapshotIsCurrent = [&]()
   {
-    lastPresentObjects_.erase(deletedId);
+    if (!objects.newObjects.empty() || !objects.deletedObjects.empty() ||
+        lastPresentObjects_.size() != objects.currentObjects.size())
+    {
+      return false;
+    }
+    for (const auto& [id, object]: objects.currentObjects)
+    {
+      const auto itr = lastPresentObjects_.find(id);
+      if (itr == lastPresentObjects_.end() || itr->second != object)
+      {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (!snapshotIsCurrent())
+  {
+    lastPresentObjects_ = objects.currentObjects;
+
+    // The caller still lists these as current in this pass, so the snapshot would seed a provider
+    // created later with an object that is already gone. Erased before the notifications below,
+    // because a listener can subscribe from inside one.
+    for (const auto& deletedId: objects.deletedObjects)
+    {
+      lastPresentObjects_.erase(deletedId);
+    }
   }
 
   // check the removed objects
