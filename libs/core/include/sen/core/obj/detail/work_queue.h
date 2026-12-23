@@ -32,7 +32,8 @@ public:
   SEN_NOCOPY_NOMOVE(WorkQueue)
 
 public:
-  WorkQueue(std::size_t maxSize, bool dropOldest);
+  /// Without `preallocate`, the queue takes no memory for calls until the first push.
+  WorkQueue(std::size_t maxSize, bool dropOldest, bool preallocate = true);
   ~WorkQueue();
 
 public:

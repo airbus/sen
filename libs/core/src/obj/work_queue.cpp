@@ -49,9 +49,9 @@ class WorkQueueImpl final
   SEN_NOCOPY_NOMOVE(WorkQueueImpl)
 
 public:
-  WorkQueueImpl(std::size_t maxSize, bool dropOldest): maxSize_(maxSize), dropOld_(dropOldest)
+  WorkQueueImpl(std::size_t maxSize, bool dropOldest, bool preallocate)
+    : queue_(preallocate ? 6U * BlockingQueue::BLOCK_SIZE : 0U), maxSize_(maxSize), dropOld_(dropOldest)
   {
-    callBuffer_.reserve(32U * BlockingQueue::BLOCK_SIZE);  // NOLINT
   }
 
   ~WorkQueueImpl() = default;
@@ -191,7 +191,8 @@ private:
 // WorkQueue
 //------------------------------------------------------------------------------------------------//
 
-WorkQueue::WorkQueue(std::size_t maxSize, bool dropOldest): pimpl_(std::make_shared<WorkQueueImpl>(maxSize, dropOldest))
+WorkQueue::WorkQueue(std::size_t maxSize, bool dropOldest, bool preallocate)
+  : pimpl_(std::make_shared<WorkQueueImpl>(maxSize, dropOldest, preallocate))
 {
 }
 
