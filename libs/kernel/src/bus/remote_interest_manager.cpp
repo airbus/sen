@@ -115,8 +115,11 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
     return;
   }
 
-  struct RemoteData
+  // a process hands what it receives to all its participants, so each event goes once to each process
+  struct ProcessData
   {
+    RemoteParticipant* participant = nullptr;
+    const ::sen::impl::SerializableEvent* lastEvent = nullptr;
     std::shared_ptr<ResizableHeapBlock> confirmedBuffer = std::make_shared<ResizableHeapBlock>();
     BestEffortBufferList unicastBuffers;
     BestEffortBlockPtr unicastBuffer;
@@ -125,7 +128,7 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
   BestEffortBufferList multicastBuffers;
   BestEffortBlockPtr multicastBuffer;
 
-  std::unordered_map<RemoteParticipant*, RemoteData> remoteDataMap;
+  std::unordered_map<ProcessId, ProcessData> processDataMap;
 
   // collect all the data to be sent
   for (const auto& element: events)
@@ -146,9 +149,15 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
     {
       remoteInterestsHandler_.forEachRemoteWithUpdate(
         update,
-        [this, &remoteDataMap, &element](RemoteParticipant* remote)
+        [this, &processDataMap, &element](RemoteParticipant* remote)
         {
-          auto& remoteData = remoteDataMap[remote];
+          auto& processData = processDataMap[remote->getAddress().proc];
+          if (processData.lastEvent == &element)
+          {
+            return;
+          }
+          processData.participant = remote;
+          processData.lastEvent = &element;
 
           if (element.transportMode == TransportMode::confirmed)
           {
@@ -156,10 +165,10 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
             auto maxEventSize = getMaxEventSerializedSize(element);
 
             // reserve space for potential resizes
-            remoteData.confirmedBuffer->reserve(remoteData.confirmedBuffer->size() + maxEventSize);
+            processData.confirmedBuffer->reserve(processData.confirmedBuffer->size() + maxEventSize);
 
             // write the event - ResizableBufferWriter as we already reserved enough space
-            ResizableBufferWriter confirmedWriter(*remoteData.confirmedBuffer);
+            ResizableBufferWriter confirmedWriter(*processData.confirmedBuffer);
             OutputStream reliableStream(confirmedWriter);
             writeEventToStream(reliableStream, element);
           }
@@ -167,7 +176,7 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
           {
             // unicast
             writeEventToBestEffortStream(
-              *bestEffortPool_, element, remoteData.unicastBuffer, remoteData.unicastBuffers);
+              *bestEffortPool_, element, processData.unicastBuffer, processData.unicastBuffers);
           }
         });
     }
@@ -186,23 +195,16 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
     aRemoteParticipant_->sendEventsMulticast(std::move(multicastBuffers), ownerId);
   }
 
-  std::unordered_set<ProcessId> used;
-  used.reserve(remoteDataMap.size());
-  for (auto& [participant, data]: remoteDataMap)
+  for (auto& [process, data]: processDataMap)
   {
-    if (auto proc = participant->getAddress().proc; used.find(proc) == used.end())
+    if (!data.unicastBuffers.empty())
     {
-      if (!data.unicastBuffers.empty())
-      {
-        participant->sendEventsUnicast(std::move(data.unicastBuffers), ownerId);
-      }
+      data.participant->sendEventsUnicast(std::move(data.unicastBuffers), ownerId);
+    }
 
-      if (!data.confirmedBuffer->empty())
-      {
-        participant->sendEventsConfirmed(data.confirmedBuffer, ownerId);
-      }
-
-      used.insert(proc);
+    if (!data.confirmedBuffer->empty())
+    {
+      data.participant->sendEventsConfirmed(data.confirmedBuffer, ownerId);
     }
   }
 }
