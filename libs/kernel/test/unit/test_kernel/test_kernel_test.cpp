@@ -41,6 +41,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -809,4 +810,97 @@ TEST(TestKernel, VirtualTimeMonitoringDistinguishesCpuTimeFromOverruns)
 
   sen::kernel::TestKernel kernel(&component);
   kernel.step(2U);
+}
+
+/// @test
+/// An object held from a dropped query and found again by another query comes with its current values.
+TEST(TestKernel, anObjectHeldFromADroppedQueryComesWithItsCurrentValues)
+{
+  const std::vector<int32_t> props {3, 6, 2, 7};
+  auto object = std::make_shared<MyClassImpl>("myObject", sen::VarMap {});
+
+  sen::kernel::TestComponent publisher;
+  std::shared_ptr<sen::ObjectSource> source;
+  publisher.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source = api.getSource("local.test");
+      source->add(object);
+      return sen::kernel::done();
+    });
+
+  std::size_t published = 0U;
+  publisher.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            if (published < props.size())
+                            {
+                              object->setNextProp(props[published++]);
+                            }
+                          });
+    });
+
+  // the reader keeps the objects of its first query, which it drops at the second cycle
+  sen::kernel::TestComponent reader;
+  std::vector<int32_t> found;
+  reader.onRun(
+    [&](auto& api)
+    {
+      std::vector<std::shared_ptr<sen::Object>> held;
+      auto all = api.template selectAllFrom<sen::Object>(std::string("local.test"),
+                                                         [&](const auto& added)
+                                                         {
+                                                           for (const auto& proxy: added.untyped())
+                                                           {
+                                                             held.push_back(proxy);
+                                                           }
+                                                         });
+
+      auto high = api.template selectFrom<test::MyClassInterface>(std::string("local.test"),
+                                                                  "SELECT test.MyClass FROM local.test WHERE prop >= 4",
+                                                                  [&](const auto& added)
+                                                                  {
+                                                                    for (const auto* proxy: added)
+                                                                    {
+                                                                      found.push_back(proxy->getProp());
+                                                                    }
+                                                                  });
+
+      std::size_t cycles = 0U;
+      auto result = api.execLoop(std::chrono::seconds(1),
+                                 [&]()
+                                 {
+                                   if (++cycles == 2U)
+                                   {
+                                     all.reset();
+                                   }
+                                 });
+      high.reset();
+      held.clear();
+      return result;
+    });
+
+  sen::kernel::KernelConfig config;
+  sen::kernel::KernelConfig::ComponentToLoad publisherToLoad;
+  publisherToLoad.component.instance = &publisher;
+  publisherToLoad.component.info.name = "publisher";
+  publisherToLoad.config.group = 2U;
+  config.addToLoad(std::move(publisherToLoad));
+
+  sen::kernel::KernelConfig::ComponentToLoad readerToLoad;
+  readerToLoad.component.instance = &reader;
+  readerToLoad.component.info.name = "reader";
+  readerToLoad.config.group = 2U;
+  config.addToLoad(std::move(readerToLoad));
+
+  {
+    sen::kernel::TestKernel kernel(std::move(config));
+    kernel.step(6U);
+  }
+
+  EXPECT_EQ(found, (std::vector<int32_t> {6, 7}));
+  source.reset();
 }
