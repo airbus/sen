@@ -23,6 +23,7 @@ struct CppTemplateSet
   inja::Template variantType;
   inja::Template sequenceType;
   inja::Template aliasType;
+  inja::Template strongTypeType;
   inja::Template optionalType;
   inja::Template quantityType;
   inja::Template classType;

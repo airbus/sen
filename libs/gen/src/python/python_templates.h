@@ -25,6 +25,7 @@ struct PythonTemplateSet
   inja::Template classType;
   inja::Template sequenceType;
   inja::Template aliasType;
+  inja::Template strongTypeType;
   inja::Template quantityType;
 };
 

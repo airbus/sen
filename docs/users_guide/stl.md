@@ -115,7 +115,7 @@ storage. The following are value types:
 
 - Basic types (`u32`, `bool`, `string`, `TimeStamp`, `Duration`, ...)
 - Containers (`sequence`, `array`, `optional`, `quantity`)
-- Custom types declared with `enum`, `struct`, `variant`, `alias`
+- Custom types declared with `enum`, `struct`, `variant`, `alias`, `strong_type`
 
 **Classes are not value types.** A class represents a live element with
 identity and behavior; it cannot appear as a property type, a struct field,
@@ -233,6 +233,32 @@ alias Wrong      sequence<string>;  // does not parse
 
 Aliases shine once you've declared your own structs, variants, and enums:
 any of them can be given a second name for clarity at the call site.
+
+## Strong types
+
+An alias becomes a `using` in C++, so two aliases of `u32` are the same C++
+type. A strong type becomes a type of its own (`SEN_STRONG_TYPE`):
+
+```rust
+strong_type<<type>> <name>;
+```
+
+For example,
+
+```rust
+strong_type<u32>    UserId;
+strong_type<u32>    OrderId;
+strong_type<string> UserName;
+```
+
+`UserId` and `OrderId` are different C++ types. Each is built implicitly from a
+`u32`, read with `get()`, compared like the type it wraps (and a number keeps
+its arithmetic), and can be hashed. Both can be alternatives of one variant,
+`variant AnyId { UserId, OrderId }`.
+
+A strong type wraps a numeric type, an enum, a `bool` or a `string`, possibly
+through an alias. On the wire it is the wrapped value, and other participants
+see it as an alias of the wrapped type.
 
 ## Enumerations
 
@@ -731,6 +757,7 @@ array<f32, 3>        Vec3;
 optional<string>     MaybeName;
 quantity<f32, m>     Distance   [min: 0.0];
 alias DeviceId       u64;
+strong_type<u32>     UserId;
 
 // behavior
 abstract class MyService : extends Base

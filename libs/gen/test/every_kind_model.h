@@ -55,6 +55,8 @@ optional<Colour> MaybeColour;
 // Another name for a distance.
 alias Distance Metres;
 
+strong_type<Colour> Paint;
+
 // The root of the little hierarchy.
 class Base
 {

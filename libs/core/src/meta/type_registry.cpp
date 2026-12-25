@@ -19,6 +19,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
@@ -118,6 +119,8 @@ void iterateOverDependentTypes(const Type& type, std::function<void(ConstTypeHan
     void apply(const QuantityType& type) override { typeDiscovered(type.getElementType()); }
 
     void apply(const AliasType& type) override { typeDiscovered(type.getAliasedType()); }
+
+    void apply(const StrongTypeType& type) override { typeDiscovered(type.getWrappedType()); }
 
     void apply(const OptionalType& type) override { typeDiscovered(type.getType()); }
 

@@ -15,6 +15,7 @@
 #include "python_templates/optional_decl.h"
 #include "python_templates/quantity_decl.h"
 #include "python_templates/sequence_decl.h"
+#include "python_templates/strong_type_decl.h"
 #include "python_templates/struct_decl.h"
 #include "python_templates/variant_decl.h"
 
@@ -37,6 +38,7 @@ PythonTemplateSet makePythonTypeTemplates(inja::Environment& env)
   result.classType = env.parse(sen::decompressSymbolToString(class_decl, class_declSize));
   result.sequenceType = env.parse(sen::decompressSymbolToString(sequence_decl, sequence_declSize));
   result.aliasType = env.parse(sen::decompressSymbolToString(alias_decl, alias_declSize));
+  result.strongTypeType = env.parse(sen::decompressSymbolToString(strong_type_decl, strong_type_declSize));
   result.quantityType = env.parse(sen::decompressSymbolToString(quantity_decl, quantity_declSize));
   return result;
 }

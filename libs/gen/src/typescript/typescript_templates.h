@@ -25,6 +25,7 @@ struct TypeScriptTemplateSet
   inja::Template classTemplate;
   inja::Template sequenceTemplate;
   inja::Template aliasTemplate;
+  inja::Template strongTypeTemplate;
   inja::Template quantityTemplate;
 };
 

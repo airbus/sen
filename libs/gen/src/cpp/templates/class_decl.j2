@@ -457,9 +457,9 @@ template <class P>
       return {[this, getter = ::sen::VariantTraits<{{ prop.qualType }}>::getFieldValueGetterFunction(fields)](){ return getter(&{{ prop.name }}Prop_); }, nullptr};
 ## endif
 ## else if prop.isNativeType
-      return {[this](){ return {{ prop.getter.name }}(); }, {%if prop.dynamic %}&flags_[{{ propertyIndex }}U]{% else %}nullptr{% endif %}};
+      return {[this](){ return {{ prop.getter.name }}(){{ prop.unwrap }}; }, {%if prop.dynamic %}&flags_[{{ propertyIndex }}U]{% else %}nullptr{% endif %}};
 ## else if prop.isEnum
-      return {[this](){ return std::string(::sen::StringConversionTraits<{{ prop.qualType }}>::toString({{ prop.getter.name }}())); }, {%if prop.dynamic %}&flags_[{{ propertyIndex }}U]{% else %}nullptr{% endif %}};
+      return {[this](){ return std::string(::sen::StringConversionTraits<{{ prop.valueQualType }}>::toString({{ prop.getter.name }}(){{ prop.unwrap }})); }, {%if prop.dynamic %}&flags_[{{ propertyIndex }}U]{% else %}nullptr{% endif %}};
 ## else if prop.isDurationType
       return {[this](){ return {{ prop.getter.name }}().toSeconds(); }, {%if prop.dynamic %}&flags_[{{ propertyIndex }}U]{% else %}nullptr{% endif %}};
 ## else if prop.isQuantityType

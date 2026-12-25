@@ -14,6 +14,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -114,6 +115,13 @@ const sen::AliasType& getValidAliasType()
   return *type;
 }
 
+const sen::StrongTypeType& getValidStrongTypeType()
+{
+  static sen::StrongTypeSpec spec = {"Strong", "ns.Strong", "desc", sen::Float32Type::get()};
+  static auto type = sen::StrongTypeType::make(spec);
+  return *type;
+}
+
 const sen::OptionalType& getValidOptionalType()
 {
   static sen::OptionalSpec spec = {"MyOptional", "MyOptional", "desc", sen::Float64Type::get()};
@@ -156,6 +164,7 @@ void checkSpecificVisit(const T& type)
   checkValidOrInvalidVisit<T, sen::SequenceType>(type);
   checkValidOrInvalidVisit<T, sen::QuantityType>(type);
   checkValidOrInvalidVisit<T, sen::AliasType>(type);
+  checkValidOrInvalidVisit<T, sen::StrongTypeType>(type);
   checkValidOrInvalidVisit<T, sen::OptionalType>(type);
 }
 
@@ -168,7 +177,7 @@ void checkNativeSpecificVisit()
 }  // namespace
 
 /// @test
-/// Dispatches each of eleven native and seven custom types through accept to a visitor
+/// Dispatches each of eleven native and eight custom types through accept to a visitor
 /// overloaded on the base Type, each visit hands over exactly the visited instance.
 /// @requirements(SEN-575)
 TEST(TypeVisitor, allTypes)
@@ -193,6 +202,7 @@ TEST(TypeVisitor, allTypes)
   Checker::checkValid(getValidVariantType());
   Checker::checkValid(getValidQuantityType());
   Checker::checkValid(getValidAliasType());
+  Checker::checkValid(getValidStrongTypeType());
   Checker::checkValid(getValidOptionalType());
 }
 
@@ -221,6 +231,7 @@ TEST(TypeVisitor, nativeTypes)
   Checker::checkInvalid(getValidVariantType());
   Checker::checkInvalid(getValidQuantityType());
   Checker::checkInvalid(getValidAliasType());
+  Checker::checkInvalid(getValidStrongTypeType());
   Checker::checkInvalid(getValidOptionalType());
 }
 
@@ -250,6 +261,7 @@ TEST(TypeVisitor, numericTypes)
   Checker::checkInvalid(getValidVariantType());
   Checker::checkInvalid(getValidQuantityType());
   Checker::checkInvalid(getValidAliasType());
+  Checker::checkInvalid(getValidStrongTypeType());
   Checker::checkInvalid(getValidOptionalType());
 }
 
@@ -279,6 +291,7 @@ TEST(TypeVisitor, integralTypes)
   Checker::checkInvalid(getValidVariantType());
   Checker::checkInvalid(getValidQuantityType());
   Checker::checkInvalid(getValidAliasType());
+  Checker::checkInvalid(getValidStrongTypeType());
   Checker::checkInvalid(getValidOptionalType());
 }
 
@@ -309,12 +322,13 @@ TEST(TypeVisitor, realTypes)
   Checker::checkInvalid(getValidVariantType());
   Checker::checkInvalid(getValidQuantityType());
   Checker::checkInvalid(getValidAliasType());
+  Checker::checkInvalid(getValidStrongTypeType());
   Checker::checkInvalid(getValidOptionalType());
 }
 
 /// @test
-/// Dispatches each of eleven native and seven custom concrete types only to the visitor
-/// overloaded on exactly that class, a visitor for any other of the eighteen never sees it.
+/// Dispatches each of eleven native and eight custom concrete types only to the visitor
+/// overloaded on exactly that class, a visitor for any other of the nineteen never sees it.
 /// @requirements(SEN-575)
 TEST(TypeVisitor, specificTypes)
 {
@@ -336,11 +350,12 @@ TEST(TypeVisitor, specificTypes)
   checkSpecificVisit<sen::VariantType>(getValidVariantType());
   checkSpecificVisit<sen::QuantityType>(getValidQuantityType());
   checkSpecificVisit<sen::AliasType>(getValidAliasType());
+  checkSpecificVisit<sen::StrongTypeType>(getValidStrongTypeType());
   checkSpecificVisit<sen::OptionalType>(getValidOptionalType());
 }
 
 /// @test
-/// Dispatches struct, sequence, enum, variant, quantity, alias, and optional types to a
+/// Dispatches struct, sequence, enum, variant, quantity, alias, strong, and optional types to a
 /// visitor overloaded on CustomType.
 /// @requirements(SEN-575)
 TEST(TypeVisitor, customTypes)
@@ -352,11 +367,12 @@ TEST(TypeVisitor, customTypes)
   Checker::checkValid(getValidVariantType());
   Checker::checkValid(getValidQuantityType());
   Checker::checkValid(getValidAliasType());
+  Checker::checkValid(getValidStrongTypeType());
   Checker::checkValid(getValidOptionalType());
 }
 
 /// @test
-/// Accepts canConvert from each of eighteen types, custom and native alike, to String, from
+/// Accepts canConvert from each of nineteen types, custom and native alike, to String, from
 /// each of them to itself, and across assorted numeric, enum, alias, optional, and time
 /// pairings. Cross-kind pairings such as optional to struct or struct to a native are refused.
 /// @requirements(SEN-575)
@@ -366,6 +382,7 @@ TEST(TypeMatch, canConvert)
   {
     EXPECT_TRUE(canConvert(getValidOptionalType(), *sen::StringType::get()).isOk());
     EXPECT_TRUE(canConvert(getValidAliasType(), *sen::StringType::get()).isOk());
+    EXPECT_TRUE(canConvert(getValidStrongTypeType(), *sen::StringType::get()).isOk());
     EXPECT_TRUE(canConvert(getValidEnumType(), *sen::StringType::get()).isOk());
     EXPECT_TRUE(canConvert(getValidQuantityType(), *sen::StringType::get()).isOk());
     EXPECT_TRUE(canConvert(getValidSequenceType(), *sen::StringType::get()).isOk());
@@ -388,6 +405,7 @@ TEST(TypeMatch, canConvert)
   {
     EXPECT_TRUE(canConvert(getValidOptionalType(), getValidOptionalType()).isOk());
     EXPECT_TRUE(canConvert(getValidAliasType(), getValidAliasType()).isOk());
+    EXPECT_TRUE(canConvert(getValidStrongTypeType(), getValidStrongTypeType()).isOk());
     EXPECT_TRUE(canConvert(getValidEnumType(), getValidEnumType()).isOk());
     EXPECT_TRUE(canConvert(getValidQuantityType(), getValidQuantityType()).isOk());
     EXPECT_TRUE(canConvert(getValidSequenceType(), getValidSequenceType()).isOk());
@@ -410,6 +428,7 @@ TEST(TypeMatch, canConvert)
   {
     EXPECT_TRUE(canConvert(getValidOptionalType(), *sen::UInt64Type::get()).isOk());
     EXPECT_TRUE(canConvert(getValidAliasType(), *sen::UInt8Type::get()).isOk());
+    EXPECT_TRUE(canConvert(getValidStrongTypeType(), *sen::UInt8Type::get()).isOk());
     EXPECT_TRUE(canConvert(getValidEnumType(), *sen::Float32Type::get()).isOk());
     EXPECT_TRUE(canConvert(getValidQuantityType(), *sen::Float64Type::get()).isOk());
     EXPECT_TRUE(canConvert(*sen::UInt8Type::get(), *sen::UInt32Type::get()).isOk());
@@ -425,6 +444,7 @@ TEST(TypeMatch, canConvert)
   {
     EXPECT_FALSE(canConvert(getValidOptionalType(), getValidStructType()).isOk());
     EXPECT_FALSE(canConvert(getValidAliasType(), getValidVariantType()).isOk());
+    EXPECT_FALSE(canConvert(getValidStrongTypeType(), getValidVariantType()).isOk());
     EXPECT_FALSE(canConvert(getValidEnumType(), getValidOptionalType()).isOk());
     EXPECT_FALSE(canConvert(getValidQuantityType(), *sen::DurationType::get()).isOk());
     EXPECT_FALSE(canConvert(getValidVariantType(), getValidQuantityType()).isOk());

@@ -24,6 +24,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type_traits.h"
@@ -617,6 +618,11 @@ public:
     result_ = adaptVariant(*type.getAliasedType(), var_, std::nullopt, useStrings_);
   }
 
+  void apply(const StrongTypeType& type) override
+  {
+    result_ = adaptVariant(*type.getWrappedType(), var_, std::nullopt, useStrings_);
+  }
+
   void apply(const OptionalType& type) override
   {
     if (var_.isEmpty())
@@ -944,6 +950,8 @@ public:  // specific types
   void apply(const QuantityType& type) override { type.getElementType()->accept(*this); }
 
   void apply(const AliasType& type) override { type.getAliasedType()->accept(*this); }
+
+  void apply(const StrongTypeType& type) override { type.getWrappedType()->accept(*this); }
 
   void apply(const OptionalType& type) override
   {
@@ -1285,6 +1293,8 @@ public:  // specific types
 
   void apply(const AliasType& type) override { type.getAliasedType()->accept(*this); }
 
+  void apply(const StrongTypeType& type) override { type.getWrappedType()->accept(*this); }
+
   void apply(const OptionalType& type) override
   {
     const auto isPresent = !var_.isEmpty();
@@ -1511,6 +1521,8 @@ public:  // specific types
   void apply(const QuantityType& type) override { type.getElementType()->accept(*this); }
 
   void apply(const AliasType& type) override { type.getAliasedType()->accept(*this); }
+
+  void apply(const StrongTypeType& type) override { type.getWrappedType()->accept(*this); }
 
   void apply(const OptionalType& type) override
   {

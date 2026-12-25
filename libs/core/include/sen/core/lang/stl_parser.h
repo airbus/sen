@@ -58,6 +58,7 @@ private:  // declarations
   [[nodiscard]] StlArrayStatement arrayStatement();
   [[nodiscard]] StlQuantityStatement quantityStatement();
   [[nodiscard]] StlTypeAliasStatement aliasStatement();
+  [[nodiscard]] StlStrongTypeStatement strongTypeStatement();
   [[nodiscard]] StlOptionalTypeStatement optionalTypeStatement();
   [[nodiscard]] StlClassStatement classStatement(bool isAbstract);
   [[nodiscard]] StlInterfaceStatement interfaceStatement();

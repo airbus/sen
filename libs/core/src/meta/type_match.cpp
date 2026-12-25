@@ -19,6 +19,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -739,6 +740,28 @@ public:
 };
 
 //-------------------------------------------------------------------------------------//
+// Strong types
+//-------------------------------------------------------------------------------------//
+
+class StrongTypeChecker: public IssueCollector
+{
+  SEN_NOCOPY_NOMOVE(StrongTypeChecker)
+
+public:
+  using MetaType = StrongTypeType;
+
+  StrongTypeChecker() = default;
+  ~StrongTypeChecker() = default;
+
+public:
+  void check(const StrongTypeType& from, const Type& to)
+  {
+    // see if we can convert the wrapped type.
+    addIssuesForConversion(*from.getWrappedType(), to);
+  }
+};
+
+//-------------------------------------------------------------------------------------//
 // Void
 //-------------------------------------------------------------------------------------//
 
@@ -894,6 +917,8 @@ public:
   void apply(const ClassType& type) override { applyChecker<ClassChecker>(type); }
 
   void apply(const AliasType& type) override { applyChecker<AliasChecker>(type); }
+
+  void apply(const StrongTypeType& type) override { applyChecker<StrongTypeChecker>(type); }
 
   void apply(const OptionalType& type) override { applyChecker<OptionalChecker>(type); }
 
