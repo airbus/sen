@@ -13,11 +13,16 @@
 
 // sen
 #include "sen/core/base/assert.h"
+#include "sen/core/base/integer_compare.h"
+#include "sen/core/base/numbers.h"
 #include "sen/core/base/span.h"
+#include "sen/core/meta/alias_type.h"
 #include "sen/core/meta/class_type.h"
 #include "sen/core/meta/custom_type.h"
+#include "sen/core/meta/native_types.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_registry.h"
+#include "sen/core/meta/var.h"
 #include "sen/core/obj/native_object.h"
 #include "sen/core/obj/object_source.h"
 #include "sen/kernel/component_api.h"
@@ -30,11 +35,18 @@
 #include <spdlog/spdlog.h>  // NOLINT(misc-include-cleaner)
 
 // std
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <exception>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -62,6 +74,85 @@ namespace
 [[nodiscard]] inline bool isValid(const BusAddress& address) noexcept
 {
   return !address.sessionName.empty() && !address.busName.empty();
+}
+
+/// Whether a whole number of type T holds a configured value as it is written.
+template <typename T>
+[[nodiscard]] bool holdsWhole(const Var& value)
+{
+  if (value.holds<int64_t>())
+  {
+    return std_util::cmp_greater_equal(value.get<int64_t>(), std::numeric_limits<T>::lowest()) &&
+           std_util::cmp_less_equal(value.get<int64_t>(), std::numeric_limits<T>::max());
+  }
+  if (value.holds<uint64_t>())
+  {
+    return std_util::cmp_less_equal(value.get<uint64_t>(), std::numeric_limits<T>::max());
+  }
+  if (value.holds<float64_t>())
+  {
+    const auto real = value.get<float64_t>();
+    return std::trunc(real) == real && real >= static_cast<float64_t>(std::numeric_limits<T>::lowest()) &&
+           real < std::ldexp(1.0, std::numeric_limits<T>::digits);
+  }
+  if (value.holds<std::string>())
+  {
+    std::string_view digits(value.get<std::string>());
+    if (digits.size() > 1U && digits.front() == '+')
+    {
+      digits.remove_prefix(1U);
+    }
+    const auto* last = digits.data() + digits.size();  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    T number {};
+    const auto read = std::from_chars(digits.data(), last, number);
+    return read.ec == std::errc() && read.ptr == last;
+  }
+  return true;
+}
+
+/// Warns when a whole-number property gets another value than the one configured for it.
+template <typename T>
+void warnIfNotHeldWhole(const std::string& object, const std::string& property, const Type& type, const Var& value)
+{
+  if (holdsWhole<T>(value))
+  {
+    return;
+  }
+
+  try
+  {
+    spdlog::warn("object '{}': property '{}' of type '{}' gets {} for the configured value {}",
+                 object,
+                 property,
+                 type.getName(),
+                 getCopyAs<T>(value),
+                 toJson(value));
+  }
+  catch (const std::exception&)
+  {
+    // the object's creation refuses a value that is not a number
+  }
+}
+
+void warnIfNotHeldWhole(const std::string& object,
+                        const std::string& property,
+                        const ::sen::IntegralType& type,
+                        const Var& value)
+{
+  switch (type.getByteSize())
+  {
+    case 1U:
+      return warnIfNotHeldWhole<uint8_t>(object, property, type, value);
+    case 2U:
+      return type.isSigned() ? warnIfNotHeldWhole<int16_t>(object, property, type, value)
+                             : warnIfNotHeldWhole<uint16_t>(object, property, type, value);
+    case 4U:
+      return type.isSigned() ? warnIfNotHeldWhole<int32_t>(object, property, type, value)
+                             : warnIfNotHeldWhole<uint32_t>(object, property, type, value);
+    default:
+      return type.isSigned() ? warnIfNotHeldWhole<int64_t>(object, property, type, value)
+                             : warnIfNotHeldWhole<uint64_t>(object, property, type, value);
+  }
 }
 
 }  // namespace
@@ -318,6 +409,27 @@ void PipelineComponent::validateConfig(const CustomTypeRegistry& reg) const
         err.append(obj.className);
         err.append("'");
         throw std::runtime_error(err);
+      }
+    }
+
+    // warn of a whole-number property that cannot hold its configured value
+    for (const auto& [name, value]: obj.params)
+    {
+      const auto* property = classType->searchPropertyByName(name);
+      if (property == nullptr)
+      {
+        continue;
+      }
+
+      const Type* type = property->getType().type();
+      while (const auto* alias = type->asAliasType())
+      {
+        type = alias->getAliasedType().type();
+      }
+
+      if (const auto* integral = type->asIntegralType(); integral != nullptr)
+      {
+        warnIfNotHeldWhole(obj.name, name, *integral, value);
       }
     }
   }
