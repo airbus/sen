@@ -107,6 +107,10 @@ std::shared_ptr<::sen::impl::ProxyObject> ProxyManager::getOrCreateProxy(const O
         participant->finishObjectResolution(id);
       }
     }
+
+    // bring it up to date before the new interest sees it
+    const std::lock_guard lock(*existing);
+    existing->drainInputs();
     return existing;
   }
 
