@@ -28,3 +28,11 @@ class SecondOrder
 {
   var cfg : ConfigBA [writable];
 }
+
+// Writable properties with each of the transport modes.
+class WritableExample
+{
+  var plain : u32 [writable];
+  var light : u32 [writable, bestEffort];
+  var sure  : u32 [writable, confirmed];
+}

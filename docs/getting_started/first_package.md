@@ -125,9 +125,9 @@ class MyClass
    `Vec2`).
 2. Defines the namespace for the types defined in this file.
 3. Once defined for a given instance, does not change.
-4. Can be set by external callers. Sen generates a setter that's visible from the outside. This
-   property goes over UDP.
-5. Similar to the previous property, but this one goes over TCP.
+4. Can be set by external callers. Sen generates a setter that's visible from the outside. The
+   changes of this property go over UDP.
+5. Similar to the previous property, but the changes of this one go over TCP.
 6. This property is read-only from the outside. Its setter is generated on the base class, so your
    own implementation can change it, but it is not on the interface other objects hold.
 7. A plain counter. The `update()` implementation below increments it on every cycle.
