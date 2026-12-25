@@ -517,6 +517,9 @@ The table below lists every attribute and which declarations it applies to.
 | `min: <literal>`     |            |          |          |     ✓     | Lower bound for the quantity's value.                                                     |
 | `max: <literal>`     |            |          |          |     ✓     | Upper bound for the quantity's value.                                                     |
 
+For a property, `confirmed` and `bestEffort` say how its changes are sent. Setting a `writable`
+property from another process is always confirmed.
+
 Example combining several:
 
 ```rust

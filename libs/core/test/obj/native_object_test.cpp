@@ -32,6 +32,7 @@
 // std
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <memory>
 #include <stdexcept>
@@ -869,4 +870,88 @@ TEST(NativeObject, WriteAllPropertiesToStreamDelegation)
   sen::impl::writeAllPropertiesToStream(&obj, out);
 
   EXPECT_FALSE(buffer.empty());
+}
+
+namespace
+{
+
+struct PublicWritableObject final: example_class::WritableExampleBase
+{
+  using WritableExampleBase::commit;
+  using WritableExampleBase::senImplWriteChangedPropertiesToStream;
+  using WritableExampleBase::WritableExampleBase;
+};
+
+/// The transport modes with which a new object sends one change of its properties.
+[[nodiscard]] std::vector<sen::TransportMode> changeTransportModes(
+  const std::function<void(PublicWritableObject&)>& change)
+{
+  PublicWritableObject obj("modes");
+  change(obj);
+  obj.commit(sen::TimeStamp {100});
+
+  std::vector<sen::TransportMode> modes;
+  const auto pool = sen::FixedMemoryBlockPool<64U>::make();
+  std::vector<std::shared_ptr<sen::FixedMemoryBlock>> blocks;
+  const auto providerFor = [&modes, &pool, &blocks](sen::TransportMode mode) -> sen::impl::BufferProvider
+  {
+    return [&modes, &pool, &blocks, mode](std::size_t /*size*/)
+    {
+      modes.push_back(mode);
+      blocks.push_back(pool->getBlockPtr());
+      return sen::ResizableBufferWriter<sen::FixedMemoryBlock>(*blocks.back());
+    };
+  };
+
+  std::vector<uint8_t> confirmedBytes;
+  sen::ResizableBufferWriter confirmedWriter(confirmedBytes);
+  sen::OutputStream confirmed(confirmedWriter);
+  obj.senImplWriteChangedPropertiesToStream(
+    confirmed, providerFor(sen::TransportMode::unicast), providerFor(sen::TransportMode::multicast));
+
+  if (!confirmedBytes.empty())
+  {
+    modes.push_back(sen::TransportMode::confirmed);
+  }
+  return modes;
+}
+
+}  // namespace
+
+/// @test
+/// The changes of a property are sent as the property says
+TEST(NativeObject, PropertyChangesAreSentAsThePropertySays)
+{
+  using Modes = std::vector<sen::TransportMode>;
+
+  EXPECT_EQ(changeTransportModes([](auto& obj) { obj.setNextPlain(1U); }), Modes {sen::TransportMode::multicast});
+  EXPECT_EQ(changeTransportModes([](auto& obj) { obj.setNextLight(1U); }), Modes {sen::TransportMode::unicast});
+  EXPECT_EQ(changeTransportModes([](auto& obj) { obj.setNextSure(1U); }), Modes {sen::TransportMode::confirmed});
+}
+
+/// @test
+/// Setting a property of an object in the same process is not dropped when the owner's queue is full
+TEST(NativeObject, SettingAPropertyInTheSameProcessIsNotDropped)
+{
+  sen::impl::WorkQueue queue(1U, false);  // room for one call; the ones after it are dropped
+  queue.enable();
+
+  const auto owner = std::make_shared<PublicWritableObject>("owner");
+  sen::kernel::impl::Runner::setQueues(owner.get(), &queue, nullptr);
+  const auto proxy = std::make_shared<example_class::WritableExampleLocalProxy>(owner.get(), "local");
+
+  queue.push([]() {}, false);
+
+  proxy->setNextPlain(1U);
+  proxy->setNextLight(2U);
+  proxy->setNextSure(3U);
+
+  while (queue.executeAll())
+  {
+  }
+  owner->commit(sen::TimeStamp {100});
+
+  EXPECT_EQ(owner->getPlain(), 1U);
+  EXPECT_EQ(owner->getLight(), 2U);
+  EXPECT_EQ(owner->getSure(), 3U);
 }

@@ -37,6 +37,7 @@
 // std
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -986,4 +987,76 @@ TEST(RemoteObject, WritingAllPropertiesWaitsForTheProxyLock)
   reader.join();
 
   EXPECT_TRUE(written.load());
+}
+
+namespace
+{
+
+/// What the setters of a WritableExample proxy sent, in the order plain, light, sure.
+struct SetterCalls
+{
+  std::vector<TransportMode> modes;
+  std::vector<std::size_t> argSizes;
+};
+
+/// With a writer schema, the proxy converts the arguments to the types of the other side.
+[[nodiscard]] SetterCalls setterCalls(sen::MaybeConstTypeHandle<sen::ClassType> writerSchema)
+{
+  WorkQueue queue(50, false);
+  SetterCalls calls;
+
+  auto info = createTestInfo(&queue,
+                             [&calls](TransportMode mode,
+                                      sen::ObjectOwnerId /*ownerId*/,
+                                      sen::ObjectId /*objectId*/,
+                                      MemberHash /*methodId*/,
+                                      const sen::MemBlockPtr& args) -> sen::Result<CallId, std::string>
+                             {
+                               calls.modes.push_back(mode);
+                               calls.argSizes.push_back(args->size());
+                               return sen::Ok(CallId {1U});
+                             });
+  info.type = example_class::WritableExampleInterface::meta();
+  info.writerSchema = std::move(writerSchema);
+
+  const auto obj = std::make_shared<example_class::WritableExampleRemoteProxy>(std::move(info));
+  obj->setNextPlain(1U);
+  obj->setNextLight(2U);
+  obj->setNextSure(3U);
+  return calls;
+}
+
+const std::vector<TransportMode> allConfirmed(3U, TransportMode::confirmed);
+
+}  // namespace
+
+/// @test
+/// Setting a remote property is always confirmed, whatever the property says
+TEST(RemoteObject, SettingARemotePropertyIsAlwaysConfirmed)
+{
+  const auto calls = setterCalls(std::nullopt);
+
+  EXPECT_EQ(calls.modes, allConfirmed);
+  EXPECT_EQ(calls.argSizes, std::vector<std::size_t>(3U, sizeof(uint32_t)));
+}
+
+/// @test
+/// The same when the two sides have different types
+TEST(RemoteObject, SettingARemotePropertyOfAnotherTypeIsAlwaysConfirmed)
+{
+  sen::ClassSpec spec;
+  spec.name = "WritableExample";
+  spec.qualifiedName = "example_class.WritableExample";
+  spec.properties.emplace_back(
+    "plain", "", sen::UInt64Type::get(), sen::PropertyCategory::dynamicRW, TransportMode::multicast);
+  spec.properties.emplace_back(
+    "light", "", sen::UInt64Type::get(), sen::PropertyCategory::dynamicRW, TransportMode::unicast);
+  spec.properties.emplace_back(
+    "sure", "", sen::UInt64Type::get(), sen::PropertyCategory::dynamicRW, TransportMode::confirmed);
+
+  const auto calls = setterCalls(sen::ClassType::make(spec));
+
+  EXPECT_EQ(calls.modes, allConfirmed);
+  // u64 arguments show that the values were converted
+  EXPECT_EQ(calls.argSizes, std::vector<std::size_t>(3U, sizeof(uint64_t)));
 }
