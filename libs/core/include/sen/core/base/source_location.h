@@ -50,7 +50,7 @@ struct SourceLocation
   std::string_view functionName {"function name not set"};
 };
 
-#ifdef WIN32
+#ifdef _WIN32
 #  define SEN_PRETTY_FUNCTION_NAME __FUNCSIG__
 #else
 #  define SEN_PRETTY_FUNCTION_NAME __PRETTY_FUNCTION__
