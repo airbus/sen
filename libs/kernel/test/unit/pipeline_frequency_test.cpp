@@ -57,5 +57,5 @@ TEST(APipelineFrequency, acceptsLessThanOneHertz)
 TEST(APipelineFrequency, defaultsWhenOmitted)
 {
   const auto bootloader = sen::kernel::Bootloader::fromYamlString(configWith(""), false);
-  EXPECT_EQ(bootloader->getConfig().getPipelinesToLoad().front().period, sen::Duration::fromHertz(30.0F));
+  EXPECT_EQ(bootloader->getConfig().getPipelinesToLoad().front().period, sen::Duration::fromHertz(30.0));
 }
