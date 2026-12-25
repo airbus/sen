@@ -114,16 +114,20 @@ template <typename T>
     return val;
   }
 
-  if (yaml.is_integer())
+  // a leading plus sign is skipped, and a whole number past int64 is read as unsigned or else as a real
+  const auto digits = (yaml.len > 1U && yaml[0] == '+' && yaml[1] != '+' && yaml[1] != '-') ? yaml.sub(1) : yaml;
+  if (digits.is_integer())
   {
-    int64_t val = 0;
-    c4::from_chars(yaml, &val);
-    return val;
-  }
-  if (yaml.is_unsigned_integer())
-  {
-    uint64_t val = 0;
-    c4::from_chars(yaml, &val);
+    if (int64_t val = 0; !c4::overflows<int64_t>(digits) && c4::from_chars(digits, &val))
+    {
+      return val;
+    }
+    if (uint64_t val = 0; !c4::overflows<uint64_t>(digits) && c4::from_chars(digits, &val))
+    {
+      return val;
+    }
+    float64_t val = 0.0;
+    c4::from_chars(digits, &val);
     return val;
   }
   if (yaml.is_real())

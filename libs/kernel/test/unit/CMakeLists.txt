@@ -9,6 +9,7 @@ add_sen_unit_test_suite(
   kernel_test
   bus/remote_interest_handler_test.cpp
   build_provenance_test.cpp
+  configuration_numbers_test.cpp
   env_substitution_test.cpp
   logger_levels_test.cpp
   stop_from_component_thread_test.cpp
