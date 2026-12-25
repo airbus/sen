@@ -1402,6 +1402,30 @@ public:
     concatDifferences(getRuntimeDifferences(type.getAliasedType().type(), remoteType_));
   }
 
+  // compared as an alias of the type it wraps, which is what other participants see
+  void apply(const StrongTypeType& type) override
+  {
+    if (const auto* remoteAlias = remoteType_->asAliasType(); remoteAlias != nullptr)
+    {
+      if (type.getWrappedType()->getHash() != remoteAlias->getAliasedType()->getHash())
+      {
+        std::string diff;
+        {
+          diff.append("The local and remote versions of '");
+          diff.append(type.getQualifiedName());
+          diff.append("' wrap a different type.");
+        }
+
+        differences_.emplace_back(diff);
+      }
+
+      concatDifferences(getRuntimeDifferences(type.getWrappedType().type(), remoteAlias->getAliasedType().type()));
+      return;
+    }
+
+    concatDifferences(getRuntimeDifferences(type.getWrappedType().type(), remoteType_));
+  }
+
   void apply(const OptionalType& type) override
   {
     const auto& qualifiedName = type.getQualifiedName();

@@ -3,7 +3,7 @@ namespace {{ namespace }}
 {
 
 {{ blockComment(description, 0) }}
-SEN_STRONG_TYPE({{ name }}, {{ qualAlias }})
+SEN_STRONG_TYPE({{ name }}, {{ qualElementType }})
 
 {% if publicSymbols %}SEN_EXPORT {% endif %}std::ostream& operator<<(std::ostream& out, const {{ name }}& val);
 

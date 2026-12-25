@@ -253,7 +253,8 @@ strong_type<string> UserName;
 
 `UserId` and `OrderId` are different C++ types. Each is built implicitly from a
 `u32`, read with `get()`, compared like the type it wraps (and a number keeps
-its arithmetic), and can be hashed. Both can be alternatives of one variant, `variant AnyId { UserId, OrderId }`.
+its arithmetic), and can be hashed. Both can be alternatives of one variant,
+`variant AnyId { UserId, OrderId }`.
 
 A strong type wraps a numeric type, an enum, a `bool` or a `string`, possibly
 through an alias. On the wire it is the wrapped value, and other participants

@@ -23,6 +23,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/variant_type.h"
@@ -60,13 +61,14 @@ struct KindName
 
 // Section order is the order a reader wants them: the things with behaviour, then
 // the things that describe data, then the wrappers.
-constexpr std::array<KindName, 8> kindNames {{{"classes", "class", "Object classes"},
+constexpr std::array<KindName, 9> kindNames {{{"classes", "class", "Object classes"},
                                               {"structures", "structure", "Fixed records"},
                                               {"enumerations", "enumeration", "Enumerations"},
                                               {"variants", "variant", "Variant records"},
                                               {"sequences", "sequence", "Arrays"},
                                               {"quantities", "quantity", "Quantities"},
                                               {"aliases", "alias", "Aliases"},
+                                              {"strongtypes", "strong type", "Strong types"},
                                               {"optionals", "optional", "Optionals"}}};
 
 // Model text is data, not markup: a leading `=` is a heading, `//` a comment, `~` a
@@ -295,6 +297,10 @@ void forEachReferencedType(const sen::CustomType& type, const std::function<void
   {
     visit(*asAlias->getAliasedType());
   }
+  else if (const auto* asStrong = type.isStrongTypeType() ? type.asStrongTypeType() : nullptr; asStrong != nullptr)
+  {
+    visit(*asStrong->getWrappedType());
+  }
   else if (const auto* asQuantity = type.isQuantityType() ? type.asQuantityType() : nullptr; asQuantity != nullptr)
   {
     visit(*asQuantity->getElementType());
@@ -456,7 +462,7 @@ private:
   /// What the codes in the Flags column mean.
   static void emitFlagLegend(std::ostringstream& out);
 
-  /// Optionals, arrays, aliases and quantities: what is wrapped, and the bounds on it.
+  /// Optionals, arrays, aliases, strong types and quantities: what is wrapped, and the bounds on it.
   void emitWrapping(std::ostringstream& out, const sen::CustomType& type, const std::string& here) const;
   void emitCallables(std::ostringstream& out, const sen::ClassType& type, const std::string& here) const;
   void emitEvents(std::ostringstream& out, const sen::ClassType& type, const std::string& here) const;
@@ -721,6 +727,10 @@ void TypstGenerator::Impl::emitWrapping(std::ostringstream& out,
   else if (const auto* asAlias = type.isAliasType() ? type.asAliasType() : nullptr; asAlias != nullptr)
   {
     out << "#declared[#kw[alias] #" << own << " " << named(*asAlias->getAliasedType()) << "#\";\"]\n";
+  }
+  else if (const auto* asStrong = type.isStrongTypeType() ? type.asStrongTypeType() : nullptr; asStrong != nullptr)
+  {
+    out << "#declared[#kw[strong_type]\\<" << named(*asStrong->getWrappedType()) << "\\> #" << own << "#\";\"]\n";
   }
   else if (const auto* asQuantity = type.isQuantityType() ? type.asQuantityType() : nullptr; asQuantity != nullptr)
   {

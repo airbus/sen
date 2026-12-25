@@ -27,12 +27,21 @@ strong_type<Text> StrongText;  // through a plain alias
 // a user identifier
 strong_type<u32> UserId;
 strong_type<u32> OrderId;  // an order identifier
+strong_type<string> Nickname;
 
 // Two alternatives that wrap the same type. Plain aliases of u32 would collide here.
 variant AnyId
 {
   UserId,
   OrderId
+}
+
+// Two strong types over string and a bare string: three distinct alternatives.
+variant AnyName
+{
+  StrongString,
+  Nickname,
+  string
 }
 
 struct Everything

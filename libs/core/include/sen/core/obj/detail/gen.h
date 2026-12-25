@@ -27,6 +27,7 @@
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_traits.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_traits.h"
 #include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_traits.h"
 #include "sen/core/meta/struct_type.h"
@@ -630,7 +631,7 @@ private:
     [[nodiscard]] static const sen::Unit& unit(sen::Unit::EnsureTag);                                                  \
   };
 
-/// Used by the code generator, after SEN_STRONG_TYPE(classname, ...) NOLINTNEXTLINE
+/// Used by the code generator NOLINTNEXTLINE
 #define SEN_IMPL_GEN_STRONG_TYPE_TRAITS(classname, doExport)                                                           \
   template <>                                                                                                          \
   struct MetaTypeTrait<classname>                                                                                      \
@@ -638,46 +639,19 @@ private:
     [[nodiscard]] SEN_MAYBE_EXPORT(doExport) static ConstTypeHandle<StrongTypeType> meta();                            \
   };                                                                                                                   \
   template <>                                                                                                          \
-  struct VariantTraits<classname>                                                                                      \
+  struct VariantTraits<classname>: private StrongTypeTraitsBase<classname>                                             \
   {                                                                                                                    \
-    static void valueToVariant(const classname& val, Var& var)                                                         \
-    {                                                                                                                  \
-      VariantTraits<classname::ValueType>::valueToVariant(val.get(), var);                                             \
-    }                                                                                                                  \
-    static void variantToValue(const Var& var, classname& val)                                                         \
-    {                                                                                                                  \
-      classname::ValueType value {};                                                                                   \
-      VariantTraits<classname::ValueType>::variantToValue(var, value);                                                 \
-      val.set(std::move(value));                                                                                       \
-    }                                                                                                                  \
+    using StrongTypeTraitsBase<classname>::valueToVariant;                                                             \
+    using StrongTypeTraitsBase<classname>::variantToValue;                                                             \
   };                                                                                                                   \
   template <>                                                                                                          \
-  struct SerializationTraits<classname>                                                                                \
+  struct SerializationTraits<classname>: private StrongTypeTraitsBase<classname>                                       \
   {                                                                                                                    \
-    static void write(OutputStream& out, const classname& val)                                                         \
-    {                                                                                                                  \
-      SerializationTraits<classname::ValueType>::write(out, val.get());                                                \
-    }                                                                                                                  \
-    static void read(InputStream& in, classname& val)                                                                  \
-    {                                                                                                                  \
-      classname::ValueType value {};                                                                                   \
-      SerializationTraits<classname::ValueType>::read(in, value);                                                      \
-      val.set(std::move(value));                                                                                       \
-    }                                                                                                                  \
-    [[nodiscard]] static uint32_t serializedSize(const classname& val) noexcept                                        \
-    {                                                                                                                  \
-      return SerializationTraits<classname::ValueType>::serializedSize(val.get());                                     \
-    }                                                                                                                  \
-    static std::string toJsonString(const classname& val)                                                              \
-    {                                                                                                                  \
-      return SerializationTraits<classname::ValueType>::toJsonString(val.get());                                       \
-    }                                                                                                                  \
-    static void fromJsonString(const std::string& str, classname& val)                                                 \
-    {                                                                                                                  \
-      classname::ValueType value {};                                                                                   \
-      SerializationTraits<classname::ValueType>::fromJsonString(str, value);                                           \
-      val.set(std::move(value));                                                                                       \
-    }                                                                                                                  \
+    using StrongTypeTraitsBase<classname>::write;                                                                      \
+    using StrongTypeTraitsBase<classname>::read;                                                                       \
+    using StrongTypeTraitsBase<classname>::serializedSize;                                                             \
+    using StrongTypeTraitsBase<classname>::toJsonString;                                                               \
+    using StrongTypeTraitsBase<classname>::fromJsonString;                                                             \
   };
 
 #endif  // SEN_CORE_OBJ_DETAIL_GEN_H

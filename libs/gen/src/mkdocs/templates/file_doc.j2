@@ -51,6 +51,13 @@
 
 *** endfor
 
+=== "Strong Types"
+*** for package in packages
+    === "{{ package.name}}"
+{{ package.strongTypeTable }}
+
+*** endfor
+
 ## Classes
 
 {{ classesRoot }}
@@ -80,6 +87,10 @@
 ### Aliases
 
 {{ aliases }}
+
+### Strong Types
+
+{{ strongTypes }}
 
 ### Optionals
 

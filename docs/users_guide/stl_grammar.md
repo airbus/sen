@@ -14,15 +14,15 @@ the parser is correct. Please open an issue so we can reconcile.
 
 ### 1.1 Keywords (case-sensitive)
 
-| Category              | Keywords                                                       |
-| --------------------- |----------------------------------------------------------------|
-| File structure        | `import`, `package`                                            |
-| Type declarations     | `class`, `struct`, `enum`, `variant`                           |
-| Type modifiers        | `abstract`, `extends`                                          |
+| Category              | Keywords                                                            |
+| --------------------- |---------------------------------------------------------------------|
+| File structure        | `import`, `package`                                                 |
+| Type declarations     | `class`, `struct`, `enum`, `variant`                                |
+| Type modifiers        | `abstract`, `extends`                                               |
 | Type constructors     | `sequence`, `array`, `optional`, `quantity`, `alias`, `strong_type` |
-| Class body            | `var`, `fn`, `event`                                           |
-| Boolean literals      | `true`, `false`                                                |
-| Query language        | `SELECT`, `FROM`, `WHERE`, `BETWEEN`, `IN`, `NOT`, `AND`, `OR` |
+| Class body            | `var`, `fn`, `event`                                                |
+| Boolean literals      | `true`, `false`                                                     |
+| Query language        | `SELECT`, `FROM`, `WHERE`, `BETWEEN`, `IN`, `NOT`, `AND`, `OR`      |
 
 The query-language keywords (uppercase) belong to Sen's object-query sub-language,
 not to STL proper. They are included here because they are reserved in the
@@ -282,6 +282,8 @@ alias DeviceId u64;
 alias NameList NameSequence;
 ```
 
+### 3.7 Strong type
+
 A strong type is a distinct type in the generated C++ (`SEN_STRONG_TYPE`) that
 holds a value of the wrapped type:
 
@@ -298,7 +300,7 @@ The wrapped type must be a numeric type, an enum, `bool` or `string`, or a
 plain alias of one of those; the resolver rejects anything else. On the wire a
 strong type is its wrapped value.
 
-### 3.7 Quantity
+### 3.8 Quantity
 
 ```ebnf
 quantityDecl ::= 'quantity' '<' typeExpr (',' identifier )? '>' identifier attributeList? ';'
@@ -320,7 +322,7 @@ quantity<f32, m_per_s>  Speed;
 quantity<f32>           Fraction;
 ```
 
-### 3.8 Top-level sequence / array / optional declarations
+### 3.9 Top-level sequence / array / optional declarations
 
 These give a container a type name so it can be referenced elsewhere:
 

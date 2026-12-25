@@ -17,19 +17,36 @@
 #include "sen/core/meta/type.h"
 
 // std
-#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
 
 namespace sen
 {
+//--------------------------------------------------------------------------------------------------------------
+// StrongTypeType
+//--------------------------------------------------------------------------------------------------------------
 
-namespace
+StrongTypeType::StrongTypeType(StrongTypeSpec spec, Private notUsable)
+  : CustomType(impl::hash<StrongTypeSpec>()(spec)), spec_ {std::move(spec)}
 {
+  std::ignore = notUsable;
+}
 
-/// A numeric type, an enum, a bool or a string, possibly behind plain aliases.
-[[nodiscard]] bool canWrap(const Type& type) noexcept
+TypeHandle<StrongTypeType> StrongTypeType::make(StrongTypeSpec spec)
+{
+  impl::checkUserTypeName(spec.name);
+  impl::checkIdentifier(spec.qualifiedName, true);
+
+  if (!canWrap(*spec.wrappedType))
+  {
+    throwRuntimeError("unsupported wrapped type");
+  }
+
+  return TypeHandle<StrongTypeType> {std::move(spec), Private {}};
+}
+
+bool StrongTypeType::canWrap(const Type& type) noexcept
 {
   const Type* target = &type;
   while (const auto* alias = target->asAliasType())
@@ -40,34 +57,7 @@ namespace
   return target->isNumericType() || target->isEnumType() || target->isBoolType() || target->isStringType();
 }
 
-}  // namespace
-
-StrongTypeType::StrongTypeType(AliasSpec spec, Private notUsable)
-  : CustomType(impl::hash<AliasSpec>()(spec)), spec_ {std::move(spec)}
-{
-  std::ignore = notUsable;
-}
-
-TypeHandle<StrongTypeType> StrongTypeType::make(AliasSpec spec)
-{
-  impl::checkUserTypeName(spec.name);
-  impl::checkIdentifier(spec.qualifiedName, true);
-
-  if (!canWrap(*spec.aliasedType))
-  {
-    std::string err;
-    err.append("strong type '");
-    err.append(spec.qualifiedName);
-    err.append("' wraps '");
-    err.append(spec.aliasedType->getName());
-    err.append("', but a strong type can only wrap a numeric type, an enum, a bool or a string");
-    throwRuntimeError(err);
-  }
-
-  return TypeHandle<StrongTypeType> {std::move(spec), Private {}};
-}
-
-ConstTypeHandle<> StrongTypeType::getWrappedType() const noexcept { return spec_.aliasedType; }
+ConstTypeHandle<> StrongTypeType::getWrappedType() const noexcept { return spec_.wrappedType; }
 
 std::string_view StrongTypeType::getQualifiedName() const noexcept { return spec_.qualifiedName; }
 
@@ -80,6 +70,6 @@ bool StrongTypeType::equals(const Type& other) const noexcept
   return &other == this || (other.isStrongTypeType() && spec_ == other.asStrongTypeType()->spec_);
 }
 
-bool StrongTypeType::isBounded() const noexcept { return spec_.aliasedType->isBounded(); }
+bool StrongTypeType::isBounded() const noexcept { return spec_.wrappedType->isBounded(); }
 
 }  // namespace sen

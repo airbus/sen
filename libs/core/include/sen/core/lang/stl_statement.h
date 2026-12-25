@@ -123,14 +123,14 @@ struct StlTypeAliasStatement
   std::vector<StlToken> description;
 };
 
-struct StlOptionalTypeStatement
+struct StlStrongTypeStatement
 {
   StlToken identifier;
   StlTypeNameStatement typeName;
   std::vector<StlToken> description;
 };
 
-struct StlStrongTypeStatement
+struct StlOptionalTypeStatement
 {
   StlToken identifier;
   StlTypeNameStatement typeName;
@@ -197,8 +197,8 @@ using StlStatement = std::variant<std::monostate,
                                   StlArrayStatement,
                                   StlQuantityStatement,
                                   StlTypeAliasStatement,
-                                  StlOptionalTypeStatement,
                                   StlStrongTypeStatement,
+                                  StlOptionalTypeStatement,
                                   StlClassStatement,
                                   StlInterfaceStatement>;
 

@@ -12,13 +12,16 @@
 #include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
+#include "sen/core/meta/type_visitor.h"
 
 // google test
 #include <gtest/gtest.h>
 
 // std
 #include <exception>
+#include <string>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 using sen::ConstTypeHandle;
@@ -45,7 +48,7 @@ namespace
 /// A strong type wraps every basic type, numbers of every width, bool, string and an enum, also
 /// behind a plain alias, and is its own kind of custom type rather than an alias.
 /// @requirements(SEN-351)
-TEST(StrongTypeType, wrapsEveryBasicType)
+TEST(StrongTypeType, makeBasic)
 {
   const std::vector<ConstTypeHandle<>> basic {sen::UInt8Type::get(),
                                               sen::Int16Type::get(),
@@ -76,9 +79,9 @@ TEST(StrongTypeType, wrapsEveryBasicType)
 
 /// @test
 /// A strong type refuses to wrap anything but a basic type: void, time types, another strong
-/// alias or a plain alias of one, and refuses an empty name.
+/// type or a plain alias of one, and refuses an empty name.
 /// @requirements(SEN-351)
-TEST(StrongTypeType, refusesAnythingElse)
+TEST(StrongTypeType, makeInvalid)
 {
   const auto strong = strongOf(sen::UInt32Type::get());
   for (const auto& wrapped: std::vector<ConstTypeHandle<>> {sen::VoidType::get(),
@@ -97,7 +100,7 @@ TEST(StrongTypeType, refusesAnythingElse)
 /// Two strong types are equal when their data is, and never equal to the plain alias with the
 /// same data, though they share its hash: that is what other participants rebuild it as.
 /// @requirements(SEN-351)
-TEST(StrongTypeType, comparesByItsData)
+TEST(StrongTypeType, comparison)
 {
   EXPECT_EQ(*strongOf(sen::UInt32Type::get()), *strongOf(sen::UInt32Type::get()));
   EXPECT_NE(*strongOf(sen::UInt32Type::get()), *strongOf(sen::UInt16Type::get()));
@@ -109,4 +112,43 @@ TEST(StrongTypeType, comparesByItsData)
   EXPECT_NE(*strong, *plain);
   EXPECT_NE(*plain, *strong);
   EXPECT_EQ(strong->getHash(), plain->getHash());
+}
+
+/// @test
+/// A strong type and a plain alias are told apart everywhere in the meta type system: a strong type
+/// is not a subtype of AliasType, each answers only to its own type query and cast, and a visitor
+/// reaches each through its own apply.
+/// @requirements(SEN-351)
+TEST(StrongTypeType, isNotAPlainAlias)
+{
+  static_assert(!std::is_base_of_v<sen::AliasType, StrongTypeType>);
+  static_assert(!std::is_base_of_v<StrongTypeType, sen::AliasType>);
+
+  const auto strong = strongOf(sen::UInt32Type::get());
+  const auto plain = sen::AliasType::make({"Id", "ns.Id", "an id", sen::UInt32Type::get()});
+
+  EXPECT_TRUE(strong->isStrongTypeType());
+  EXPECT_FALSE(strong->isAliasType());
+  EXPECT_EQ(strong->asAliasType(), nullptr);
+  EXPECT_EQ(dynamic_cast<const sen::AliasType*>(strong.type()), nullptr);
+
+  EXPECT_TRUE(plain->isAliasType());
+  EXPECT_FALSE(plain->isStrongTypeType());
+  EXPECT_EQ(plain->asStrongTypeType(), nullptr);
+  EXPECT_EQ(dynamic_cast<const StrongTypeType*>(plain.type()), nullptr);
+
+  struct KindOf final: sen::TypeVisitor
+  {
+    std::string kind;
+    void apply(const sen::AliasType& /*type*/) override { kind = "alias"; }
+    void apply(const StrongTypeType& /*type*/) override { kind = "strong"; }
+  };
+
+  KindOf strongKind;
+  strong->accept(strongKind);
+  EXPECT_EQ(strongKind.kind, "strong");
+
+  KindOf plainKind;
+  plain->accept(plainKind);
+  EXPECT_EQ(plainKind.kind, "alias");
 }

@@ -41,6 +41,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -241,6 +242,10 @@ TEST(StrongTypeGen, everyBasicTypeBehavesAsTheTypeItWraps)
       EXPECT_EQ(std::hash<Strong> {}(strong), std::hash<Wrapped> {}(strong.get()));
     });
 
+  std::ostringstream printed;
+  printed << UserId {42U};
+  EXPECT_EQ(printed.str(), "42");
+
   EXPECT_EQ(sen::MetaTypeTrait<UserId>::meta()->getQualifiedName(), "test.strong.UserId");
   EXPECT_EQ(sen::MetaTypeTrait<UserId>::meta()->getDescription(), "a user identifier");
   EXPECT_EQ(sen::MetaTypeTrait<OrderId>::meta()->getDescription(), "an order identifier");
@@ -304,6 +309,33 @@ TEST(StrongTypeGen, variantsKeepTheStrongAlternative)
   EXPECT_EQ(sen::toValue<AnyId>(named(std::string("test.strong.UserId"))), AnyId {UserId {9U}});
   EXPECT_EQ(sen::toValue<AnyId>(named(uint32_t {1U})), AnyId {OrderId {9U}});
   EXPECT_THROW(std::ignore = sen::toValue<AnyId>(named(std::string("u32"))), std::exception);
+}
+
+/// @test
+/// A variant of two strong types over string and a bare string has three distinct C++ alternatives:
+/// std::get and std::holds_alternative take each by its type, and the alternative held survives the
+/// round trips.
+/// @requirements(SEN-351)
+TEST(StrongTypeGen, variantOfStrongStringsAndAString)
+{
+  static_assert(std::is_same_v<AnyName, std::variant<StrongString, Nickname, std::string>>);
+
+  const AnyName strong {StrongString {"zipi"}};
+  const AnyName nickname {Nickname {"zape"}};
+  const AnyName bare {std::string("pantuflo")};
+
+  EXPECT_EQ(std::get<StrongString>(strong), StrongString {"zipi"});
+  EXPECT_EQ(std::get<Nickname>(nickname), Nickname {"zape"});
+  EXPECT_EQ(std::get<std::string>(bare), "pantuflo");
+  EXPECT_FALSE(std::holds_alternative<Nickname>(strong));
+  EXPECT_FALSE(std::holds_alternative<std::string>(nickname));
+  EXPECT_THROW(std::ignore = std::get<StrongString>(bare), std::bad_variant_access);
+
+  for (const auto& name: {strong, nickname, bare})
+  {
+    expectRoundTrips(name);
+    EXPECT_EQ(fromBytes<AnyName>(bytesOf(name)).index(), name.index());
+  }
 }
 
 /// @test

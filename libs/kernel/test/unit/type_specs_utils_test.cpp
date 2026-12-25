@@ -431,7 +431,7 @@ TEST(RuntimeCompatibility, HandlesQuantities)
 
 /// @test
 /// getRuntimeDifferences reports what changed between two versions of a struct, sequence, enum,
-/// variant, optional and alias, which the kernel logs when it decides to adapt them. Only the
+/// variant, optional, alias and strong type, which the kernel logs when it decides to adapt them. Only the
 /// class case had a test before this one.
 TEST(RuntimeDifferences, ReportsEveryKindOfChange)
 {
@@ -469,11 +469,13 @@ TEST(RuntimeDifferences, ReportsEveryKindOfChange)
                       variantOf({VariantField {7, "", wide}, VariantField {9, "", wide}})))
     << "an alternative the other side does not have";
 
-  // optional and alias are transparent wrappers
+  // optional, alias and strong type are transparent wrappers
   EXPECT_TRUE(differs(OptionalType::make({"O", "ns.O", "", wide}), OptionalType::make({"O", "ns.O", "", narrow})))
     << "optional value";
   EXPECT_TRUE(differs(AliasType::make({"A", "ns.A", "", wide}), AliasType::make({"A", "ns.A", "", narrow})))
     << "aliased type";
+  EXPECT_TRUE(differs(sen::StrongTypeType::make({"I", "ns.I", "", wide}), AliasType::make({"I", "ns.I", "", narrow})))
+    << "wrapped type";
 }
 
 /// @test

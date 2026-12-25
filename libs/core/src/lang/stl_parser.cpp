@@ -95,14 +95,14 @@ StlStatement StlParser::declaration()
     return aliasStatement();
   }
 
-  if (match({StlTokenType::keywordOptional}))
-  {
-    return optionalTypeStatement();
-  }
-
   if (match({StlTokenType::keywordStrongType}))
   {
     return strongTypeStatement();
+  }
+
+  if (match({StlTokenType::keywordOptional}))
+  {
+    return optionalTypeStatement();
   }
 
   if (match({StlTokenType::keywordClass}))
@@ -656,6 +656,30 @@ StlTypeAliasStatement StlParser::aliasStatement()
   return statement;
 }
 
+StlStrongTypeStatement StlParser::strongTypeStatement()
+{
+  // strong_type -> '<' type_name '>' identifier ';'
+  StlStrongTypeStatement statement;
+  statement.description = previousComment_;
+
+  std::ignore = consume(StlTokenType::less, {"Expected < to start strong_type definition "});
+  statement.typeName = typeNameStatement({"Expected type name for strong_type "});
+  std::ignore = consume(StlTokenType::greater, {"Expected > to end strong_type definition "});
+
+  statement.identifier = consume(StlTokenType::identifier, {"Expected type name"});
+  checkNotReserved(statement.identifier);
+
+  std::ignore = consume(StlTokenType::semicolon, {"Expected ; after strong_type statement"});
+
+  if (const auto& semicolon = previous();
+      check(StlTokenType::comment) && !containsNewLine(semicolon.codeLocation().offset, peek().codeLocation().offset))
+  {
+    statement.description.push_back(consume(StlTokenType::comment, {"Expecting inline comment."}));
+  }
+
+  return statement;
+}
+
 StlOptionalTypeStatement StlParser::optionalTypeStatement()
 {
   // optional -> '<' identifier '>' identifier ';'
@@ -670,30 +694,6 @@ StlOptionalTypeStatement StlParser::optionalTypeStatement()
   checkNotReserved(statement.identifier);
 
   std::ignore = consume(StlTokenType::semicolon, {"Expected ; after optional statement"});
-
-  if (const auto& semicolon = previous();
-      check(StlTokenType::comment) && !containsNewLine(semicolon.codeLocation().offset, peek().codeLocation().offset))
-  {
-    statement.description.push_back(consume(StlTokenType::comment, {"Expecting inline comment."}));
-  }
-
-  return statement;
-}
-
-StlStrongTypeStatement StlParser::strongTypeStatement()
-{
-  // strong_type -> '<' identifier '>' identifier ';'
-  StlStrongTypeStatement statement;
-  statement.description = previousComment_;
-
-  std::ignore = consume(StlTokenType::less, {"Expected < to start strong_type definition "});
-  statement.typeName = typeNameStatement({"Expected type name for strong_type "});
-  std::ignore = consume(StlTokenType::greater, {"Expected > to end strong_type definition "});
-
-  statement.identifier = consume(StlTokenType::identifier, {"Expected type name"});
-  checkNotReserved(statement.identifier);
-
-  std::ignore = consume(StlTokenType::semicolon, {"Expected ; after strong_type statement"});
 
   if (const auto& semicolon = previous();
       check(StlTokenType::comment) && !containsNewLine(semicolon.codeLocation().offset, peek().codeLocation().offset))

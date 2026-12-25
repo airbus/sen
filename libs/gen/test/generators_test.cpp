@@ -221,6 +221,10 @@ strong_type<Colour> Paint;
 
 variant AnyId { UserId, OrderId }
 
+alias UserAlias UserId;
+alias UserAlias2 UserAlias;
+variant AnyUser { UserAlias2, Name }
+
 class Shop
 {
   var owner : UserId [static];
@@ -262,6 +266,73 @@ TEST(GeneratorsAndStrongTypes, jsonSchemaDescribesStrongTypes)
 
   for (const auto* expected:
        {R"("$id": "strong.ids.UserId")", R"("$id": "strong.ids.Name")", R"("$id": "strong.ids.Paint")"})
+  {
+    EXPECT_NE(output.find(expected), std::string::npos) << "missing: " << expected;
+  }
+}
+
+/// @test
+/// The python generator makes each strong_type a NewType of the type it wraps, and a variant matches a
+/// strong alternative by that wrapped type.
+TEST(GeneratorsAndStrongTypes, pythonMakesNewTypes)
+{
+  const ResolvedModel model {strongTypesStl};
+  const auto output = renderedBy("python", model);
+
+  for (const auto* expected: {R"(UserId = NewType("UserId", int))",
+                              R"(Name = NewType("Name", str))",
+                              R"(Paint = NewType("Paint", Colour))",
+                              "isinstance(val, UserId.__supertype__)",
+                              "isinstance(val, UserAlias2.__supertype__)",
+                              "owner: UserId"})
+  {
+    EXPECT_NE(output.find(expected), std::string::npos) << "missing: " << expected;
+  }
+}
+
+/// @test
+/// The typescript generator makes each strong_type a type branded with its qualified name, which
+/// keeps it apart from other strong types over the same type, and a variant names its alternative.
+TEST(GeneratorsAndStrongTypes, typescriptBrandsStrongTypes)
+{
+  const ResolvedModel model {strongTypesStl};
+  const auto output = renderedBy("typescript", model);
+
+  for (const auto* expected: {R"(export type UserId = number & { readonly __brand: "strong.ids.UserId" };)",
+                              R"(export type Name = string & { readonly __brand: "strong.ids.Name" };)",
+                              R"(export type Paint = Colour & { readonly __brand: "strong.ids.Paint" };)",
+                              R"(| { type: "strong.ids.OrderId"; value: OrderId })"})
+  {
+    EXPECT_NE(output.find(expected), std::string::npos) << "missing: " << expected;
+  }
+}
+
+/// @test
+/// The plantuml generator does not depict a strong type, as it does not depict an alias, and names it
+/// where it is used.
+TEST(GeneratorsAndStrongTypes, plantumlNamesStrongTypes)
+{
+  const ResolvedModel model {strongTypesStl};
+  const auto output = renderedBy("uml", model);
+
+  EXPECT_NE(output.find("class AnyId << (V,orchid) Variant >>"), std::string::npos);
+  EXPECT_NE(output.find("    UserId\n    OrderId\n"), std::string::npos);
+  EXPECT_EQ(output.find("class UserId"), std::string::npos);
+}
+
+/// @test
+/// The mkdocs generator documents each strong type in its own section, linked to the type it wraps,
+/// and lists it in the type map.
+TEST(GeneratorsAndStrongTypes, mkdocsDocumentsStrongTypes)
+{
+  const ResolvedModel model {strongTypesStl};
+  const auto output = renderedBy("mkdocs", model);
+
+  for (const auto* expected: {"=== \"Strong Types\"",
+                              "### Strong Types",
+                              "### strong.ids.UserId\n",
+                              "Wrapped Type: [u32](#u32)",
+                              "Wrapped Type: [strong.ids.Colour](#strongidscolour)"})
   {
     EXPECT_NE(output.find(expected), std::string::npos) << "missing: " << expected;
   }

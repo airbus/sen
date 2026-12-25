@@ -150,6 +150,7 @@ set(meta_public_headers
     include/sen/core/meta/quantity_traits.h
     include/sen/core/meta/sequence_type.h
     include/sen/core/meta/sequence_traits.h
+    include/sen/core/meta/strong_type_traits.h
     include/sen/core/meta/strong_type_type.h
     include/sen/core/meta/struct_traits.h
     include/sen/core/meta/struct_type.h

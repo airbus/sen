@@ -20,7 +20,7 @@ std::ostream& operator<<(std::ostream& out, const {{ name }}& val)
     "{{ name }}",
     "{{ senQual }}",
     "{{ description }}",
-    ::sen::MetaTypeTrait<{{ qualAlias }}>::meta()
+    ::sen::MetaTypeTrait<{{ qualElementType }}>::meta()
   });
   return type;
 }

@@ -493,10 +493,15 @@ public:
 
   void operator()(const StlStrongTypeStatement& statement)
   {
-    AliasSpec spec(statement.identifier.lexeme(),
-                   computeQualifiedName(packagePrefix_, statement.identifier.lexeme()),
-                   generateDescription(statement.description),
-                   ensureFindType(statement.typeName, "type not found", TypeKind::valueType));
+    StrongTypeSpec spec(statement.identifier.lexeme(),
+                        computeQualifiedName(packagePrefix_, statement.identifier.lexeme()),
+                        generateDescription(statement.description),
+                        ensureFindType(statement.typeName, "type not found", TypeKind::valueType));
+
+    if (!StrongTypeType::canWrap(*spec.wrappedType))
+    {
+      reportErrorAndThrow(statement.typeName.path.back(), "type is not numeric, an enum, a bool or a string");
+    }
 
     addType([&spec]() { return StrongTypeType::make(spec); }, spec.qualifiedName, statement.identifier);
   }

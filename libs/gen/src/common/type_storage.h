@@ -55,6 +55,12 @@ public:
   /// The type name
   [[nodiscard]] std::tuple<std::string, std::string, std::string> cppTypeName(const sen::Type& type) const;
 
+  /// Adds what a template needs to reach the value of a field or property of the given type, and
+  /// returns the type that value has: for a strong type the type it wraps, else the type with one alias peeled.
+  [[nodiscard]] sen::ConstTypeHandle<> addValueInfo(inja::json& data,
+                                                    const sen::ConstTypeHandle<>& type,
+                                                    const std::string& qualType) const;
+
 private:
   template <typename T>
   inja::json toJsonList(const sen::Span<T>& list) const;
