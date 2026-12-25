@@ -44,6 +44,7 @@ add_sen_package(
           src/process_handler.h
           src/process_handler.cpp
           src/output_queue.h
+          src/send_task.h
           src/shared_buffer_sequence.h
           src/network_exclusion.h
           src/network_exclusion.cpp

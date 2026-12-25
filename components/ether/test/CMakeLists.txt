@@ -15,6 +15,7 @@ add_sen_unit_test_suite(
   port_binding_test.cpp
   tcp_socket_test.cpp
   multicast_socket_test.cpp
+  send_task_test.cpp
   LINK_DEPS
   sen::core
   asio::asio
