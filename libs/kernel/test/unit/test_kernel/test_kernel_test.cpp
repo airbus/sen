@@ -16,6 +16,7 @@
 #include "sen/core/obj/subscription.h"
 #include "sen/kernel/component.h"
 #include "sen/kernel/component_api.h"
+#include "sen/kernel/kernel.h"
 #include "sen/kernel/kernel_config.h"
 #include "sen/kernel/test_kernel.h"
 #include "sen/kernel/tracer.h"
@@ -333,6 +334,37 @@ TEST(TestKernel, repeatedNames)
 
   sen::kernel::TestKernel kernel(&component);
   kernel.step();
+}
+
+/// @test
+/// A component starts when the code that configures the kernel does not give it a group.
+TEST(TestKernel, startsAComponentWithoutAGroup)
+{
+  std::promise<void> started;
+  auto startedFuture = started.get_future();
+
+  sen::kernel::TestComponent component;
+  component.onRun(
+    [&](auto& api)
+    {
+      started.set_value();
+      return api.execLoop(std::chrono::milliseconds(10), []() {});
+    });
+
+  sen::kernel::KernelConfig::ComponentToLoad toLoad;
+  toLoad.component.instance = &component;
+  toLoad.component.info.name = "withoutGroup";
+
+  sen::kernel::KernelConfig config;
+  auto params = config.getParams();
+  params.crashReportDisabled = true;
+  config.setParams(std::move(params));
+  config.addToLoad(std::move(toLoad));
+
+  sen::kernel::Kernel kernel(std::move(config));
+  std::ignore = kernel.run(sen::kernel::KernelBlockMode::doNotBlock);
+  EXPECT_EQ(startedFuture.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+  kernel.requestStop();
 }
 
 /// @test
