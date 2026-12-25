@@ -10,6 +10,7 @@
 // component
 #include "ether_transport.h"
 #include "port_binding.h"
+#include "send_task.h"
 #include "shared_buffer_sequence.h"
 #include "util.h"
 
@@ -36,7 +37,6 @@
 #include <asio/ip/basic_endpoint.hpp>
 #include <asio/ip/tcp.hpp>
 #include <asio/ip/udp.hpp>
-#include <asio/post.hpp>
 #include <asio/read.hpp>  // NOLINT(unused-includes): used by async_read
 #include <asio/socket_base.hpp>
 #include <asio/system_error.hpp>
@@ -480,7 +480,7 @@ void ProcessHandler::sendBusMessageUnicast(const kernel::ParticipantAddr& to, ke
 
   udpOutQueue_.push(SharedBufferSequence(makeBestEffortBusMessageHeader(to, busId), std::move(data)));
 
-  asio::post(io_, [us = shared_from_this()]() { us->maybeSendUdp(); });
+  udpSendTask_.post(io_, [us = shared_from_this()]() { us->maybeSendUdp(); });
 }
 
 void ProcessHandler::sendBusMessageUnicast(const kernel::ParticipantAddr& to,
@@ -499,7 +499,7 @@ void ProcessHandler::sendBusMessageUnicast(const kernel::ParticipantAddr& to,
   udpOutQueue_.push(
     SharedBufferSequence(makeBestEffortBusMessageHeader(to, busId), std::move(data1), std::move(data2)));
 
-  asio::post(io_, [us = shared_from_this()]() { us->maybeSendUdp(); });
+  udpSendTask_.post(io_, [us = shared_from_this()]() { us->maybeSendUdp(); });
 }
 
 void ProcessHandler::sendBusMessageConfirmed(const kernel::ParticipantAddr& to, kernel::BusId busId, MemBlockPtr data)
@@ -509,7 +509,7 @@ void ProcessHandler::sendBusMessageConfirmed(const kernel::ParticipantAddr& to, 
 
   tcpOutQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data)));
 
-  asio::post(io_, [us = shared_from_this()]() { us->maybeSendTcp(); });
+  tcpSendTask_.post(io_, [us = shared_from_this()]() { us->maybeSendTcp(); });
 }
 
 void ProcessHandler::sendBusMessageConfirmed(const kernel::ParticipantAddr& to,
@@ -522,7 +522,7 @@ void ProcessHandler::sendBusMessageConfirmed(const kernel::ParticipantAddr& to,
   auto hdr = makeConfirmedBusMessageHeader(to, busId, static_cast<uint32_t>(span1.size() + span2.size()));
 
   tcpOutQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data1), std::move(data2)));
-  asio::post(io_, [us = shared_from_this()]() { us->maybeSendTcp(); });
+  tcpSendTask_.post(io_, [us = shared_from_this()]() { us->maybeSendTcp(); });
 }
 
 template <typename T>
@@ -543,7 +543,7 @@ void ProcessHandler::tcpSendControlMessage(T&& message)
   auto hdr = makeControlMessageHeader(ctrlSize);
 
   tcpOutQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data)));
-  asio::post(io_, [us = shared_from_this()]() { us->maybeSendTcp(); });
+  tcpSendTask_.post(io_, [us = shared_from_this()]() { us->maybeSendTcp(); });
 }
 
 void ProcessHandler::maybeSendUdp()
@@ -569,7 +569,7 @@ void ProcessHandler::maybeSendUdp()
       }
     }
 
-    asio::post(io_, [us = shared_from_this()]() { us->maybeSendUdp(); });
+    udpSendTask_.post(io_, [us = shared_from_this()]() { us->maybeSendUdp(); });
   }
 }
 

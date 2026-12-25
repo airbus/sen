@@ -11,6 +11,7 @@
 // component
 #include "network_footprint.h"
 #include "output_queue.h"
+#include "send_task.h"
 #include "shared_buffer_sequence.h"
 #include "util.h"
 
@@ -170,6 +171,8 @@ private:
   std::array<OutMessage, tcpBulkBufferSize> tcpBulkBuffer_ {};
   std::array<OutMessage, udpBulkBufferSize> udpBulkBuffer_ {};
   std::atomic_bool sendingTcp_ {false};
+  SendTask udpSendTask_;
+  SendTask tcpSendTask_;
   sen::kernel::Tracer& tracer_;
   std::mutex runtimePortsMutex_;
   RuntimeFootprintPortId tcpSourcePortId_ = invalidRuntimeFootprintPortId;
