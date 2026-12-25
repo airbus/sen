@@ -1026,7 +1026,10 @@ struct SetterCalls
   return calls;
 }
 
-const std::vector<TransportMode> allConfirmed(3U, TransportMode::confirmed);
+[[nodiscard]] std::vector<TransportMode> allConfirmed()
+{
+  return std::vector<TransportMode>(3U, TransportMode::confirmed);
+}
 
 }  // namespace
 
@@ -1036,7 +1039,7 @@ TEST(RemoteObject, SettingARemotePropertyIsAlwaysConfirmed)
 {
   const auto calls = setterCalls(std::nullopt);
 
-  EXPECT_EQ(calls.modes, allConfirmed);
+  EXPECT_EQ(calls.modes, allConfirmed());
   EXPECT_EQ(calls.argSizes, std::vector<std::size_t>(3U, sizeof(uint32_t)));
 }
 
@@ -1056,7 +1059,7 @@ TEST(RemoteObject, SettingARemotePropertyOfAnotherTypeIsAlwaysConfirmed)
 
   const auto calls = setterCalls(sen::ClassType::make(spec));
 
-  EXPECT_EQ(calls.modes, allConfirmed);
+  EXPECT_EQ(calls.modes, allConfirmed());
   // u64 arguments show that the values were converted
   EXPECT_EQ(calls.argSizes, std::vector<std::size_t>(3U, sizeof(uint64_t)));
 }
