@@ -142,6 +142,7 @@ your own components in group 3: the term is ready and has its buses open before 
 appearing on them. Groups are not priorities, and they do not affect scheduling while the system
 runs. They do decide shutdown order: the kernel stops and unloads groups from the highest number
 down, so a component in group 2 outlives one in group 3 and the term is the last thing to go.
+Group 0 is the same as group 1.
 
 ### Queues
 
