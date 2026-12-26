@@ -16,6 +16,7 @@
 // std
 #include <csignal>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -389,8 +390,6 @@ TEST(Compiler, failure)
     checkCompilationFailure(program);
   }
 
-#ifndef WIN32
-  // TODO Fix in windows
   // bad chars
   {
     std::string program = R"(SELECT &%$ FROM bla.bla WHERE 1)";
@@ -398,6 +397,8 @@ TEST(Compiler, failure)
     checkCompilationFailure(program);
   }
 
+#ifndef WIN32
+  // TODO Fix in windows
   // runtime error (bad between use)
   {
     std::string program = R"(SELECT rpr.PhysicalEntity FROM se.env WHERE 5834.43 BETWEEN _ AND _)";
@@ -413,6 +414,28 @@ TEST(Compiler, failure)
   }
 
 #endif
+}
+
+/// @test
+/// Refuses a query with a character the language does not have, or with a string left open, and says which.
+/// @requirements(SEN-363)
+TEST(Compiler, textThatCannotBeScanned)
+{
+  const auto messageOf = [](const std::string& program) -> std::string
+  {
+    try
+    {
+      std::ignore = VM().parse(program);
+    }
+    catch (const std::runtime_error& err)
+    {
+      return err.what();
+    }
+    return "parsed";
+  };
+
+  EXPECT_EQ(messageOf("SELECT some.Class FROM some.bus WHERE a = 1 # 2"), "unexpected character");
+  EXPECT_EQ(messageOf("SELECT some.Class FROM some.bus WHERE a = \"open"), "Unterminated string.");
 }
 
 /// @test
