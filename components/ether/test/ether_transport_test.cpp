@@ -11,8 +11,17 @@
 #include "network_exclusion.h"
 #include "network_footprint.h"
 
+// sen
+#include "sen/core/base/memory_block.h"
+#include "sen/core/base/scope_guard.h"
+#include "sen/core/meta/type.h"
+#include "sen/core/obj/object_provider.h"
+#include "sen/kernel/tracer.h"
+#include "sen/kernel/transport.h"
+
 // generated code
 #include "stl/configuration.stl.h"
+#include "stl/sen/kernel/basic_types.stl.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -213,6 +222,63 @@ TEST_F(EtherTransportTest, TimerOperationsRemainSafeDuringShutdown)
 
   EXPECT_EQ(transport->startTimer(std::chrono::hours(1), []() {}), TimerId {0ULL});
   EXPECT_LE(callbacks, timerCount);
+}
+
+/// @test
+/// A best-effort message that waits to be sent keeps a copy of its own bytes, not the pooled block as large as the
+/// largest datagram that it was written into.
+/// @requirements(SEN-365, SEN-908)
+TEST(EtherTransportSendTest, AWaitingBestEffortMessageKeepsOnlyItsBytes)
+{
+  Configuration config {};
+  config.discovery = TcpDiscovery {};
+  config.busConfig.multicastPort = 50997U;
+  config.busConfig.multicastRange = {
+    ByteRange {239U, 239U}, ByteRange {255U, 255U}, ByteRange {0U, 0U}, ByteRange {50U, 50U}};
+  NetworkExclusions exclusions;
+  asio::io_context discoveryIo;
+  auto discovery = DiscoverySystem::make(config, discoveryIo);
+  auto footprint = std::make_shared<RuntimeNetworkFootprintState>(config, exclusions);
+  EtherTransport transport(config,
+                           "etherTransportSendTest",
+                           "etherTransportSendTest",
+                           discovery,
+                           kernel::getDefaultTracerFactory()("etherTransportSendTest"),
+                           exclusions,
+                           footprint);
+  transport.start(nullptr);
+
+  // The transport's own thread is held, so that nothing is sent while the test looks.
+  std::promise<void> entered;
+  std::promise<void> release;
+  auto released = release.get_future().share();
+  auto stop = sen::makeScopeGuard(
+    [&]()
+    {
+      release.set_value();
+      transport.stop();
+    });
+  ASSERT_NE(transport.startTimer(std::chrono::milliseconds(0),
+                                 [&entered, released]()
+                                 {
+                                   entered.set_value();
+                                   released.wait();
+                                 }),
+            TimerId {0ULL});
+  ASSERT_EQ(entered.get_future().wait_for(std::chrono::seconds(5)), std::future_status::ready);
+
+  kernel::BusId bus {7U};
+  transport.localParticipantJoinedBus(ObjectOwnerId {1U}, bus, "demo");
+
+  auto pool = FixedMemoryBlockPool<kernel::maxBestEffortMessageSize>::make();
+  auto block = pool->getBlockPtr();
+  block->resize(100U);
+  auto header = std::make_shared<ResizableHeapBlock>();
+  header->resize(17U);
+
+  kernel::ParticipantAddr to {};
+  transport.sendTo(to, bus, TransportMode::multicast, header, block);
+  EXPECT_EQ(block.use_count(), 1) << "the waiting message keeps the pooled block";
 }
 
 }  // namespace sen::components::ether
