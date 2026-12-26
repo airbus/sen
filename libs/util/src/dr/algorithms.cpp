@@ -88,7 +88,7 @@ Situation drRvw(const Situation& value, sen::TimeStamp time) noexcept
                                      time,
                                      extrapolateLocationWorld(value, delta),
                                      extrapolateOrientation(value.orientation, delta, value.angularVelocity),
-                                     value.velocityVector,
+                                     extrapolateVelocity(value.velocityVector, value.accelerationVector, delta),
                                      value.angularVelocity,
                                      value.accelerationVector};
 }

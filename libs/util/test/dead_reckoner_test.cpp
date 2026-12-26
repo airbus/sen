@@ -100,6 +100,9 @@ TEST(DeadReckonerTest, drRvw)
   EXPECT_NEAR(5.0, toDeg(sen::std_util::checkedConversion<f64>(situation.orientation.psi.get())), absoluteError);
   EXPECT_NEAR(0.0, toDeg(sen::std_util::checkedConversion<f64>(situation.orientation.theta.get())), absoluteError);
   EXPECT_NEAR(0.0, toDeg(sen::std_util::checkedConversion<f64>(situation.orientation.phi.get())), absoluteError);
+  EXPECT_NEAR(-6, situation.velocityVector.x, absoluteError);
+  EXPECT_NEAR(14, situation.velocityVector.y, absoluteError);
+  EXPECT_NEAR(34, situation.velocityVector.z, absoluteError);
 }
 
 /// @test
@@ -116,6 +119,9 @@ TEST(DeadReckonerTest, drFvw)
   EXPECT_NEAR(-24, situation.worldLocation.x, absoluteError);
   EXPECT_NEAR(24, situation.worldLocation.y, absoluteError);
   EXPECT_NEAR(64, situation.worldLocation.z, absoluteError);
+  EXPECT_NEAR(-14, situation.velocityVector.x, absoluteError);
+  EXPECT_NEAR(14, situation.velocityVector.y, absoluteError);
+  EXPECT_NEAR(34, situation.velocityVector.z, absoluteError);
 }
 
 /// @test
@@ -149,6 +155,9 @@ TEST(DeadReckonerTest, drFvb)
   EXPECT_NEAR(-16, situation.worldLocation.x, absoluteError);
   EXPECT_NEAR(-64, situation.worldLocation.y, absoluteError);
   EXPECT_NEAR(24, situation.worldLocation.z, absoluteError);
+  EXPECT_NEAR(-6, situation.velocityVector.x, absoluteError);
+  EXPECT_NEAR(14, situation.velocityVector.y, absoluteError);
+  EXPECT_NEAR(34, situation.velocityVector.z, absoluteError);
 }
 
 /// @test
@@ -189,6 +198,9 @@ TEST(DeadReckonerTest, drRvb)
   EXPECT_NEAR(90.0, toDeg(sen::std_util::checkedConversion<f64>(situation.orientation.psi.get())), absoluteError);
   EXPECT_NEAR(0.0, toDeg(sen::std_util::checkedConversion<f64>(situation.orientation.theta.get())), absoluteError);
   EXPECT_NEAR(0.0, toDeg(sen::std_util::checkedConversion<f64>(situation.orientation.phi.get())), absoluteError);
+  EXPECT_NEAR(12, situation.velocityVector.x, absoluteError);
+  EXPECT_NEAR(0, situation.velocityVector.y, absoluteError);
+  EXPECT_NEAR(0, situation.velocityVector.z, absoluteError);
 }
 
 /// @test
