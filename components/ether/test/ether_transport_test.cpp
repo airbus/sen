@@ -14,6 +14,7 @@
 // sen
 #include "sen/core/base/memory_block.h"
 #include "sen/core/base/scope_guard.h"
+#include "sen/core/base/span.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/obj/object_provider.h"
 #include "sen/kernel/tracer.h"
@@ -27,16 +28,24 @@
 #include <gtest/gtest.h>
 
 // asio
+#include <asio/buffer.hpp>
 #include <asio/io_context.hpp>
+#include <asio/ip/address_v4.hpp>
+#include <asio/ip/multicast.hpp>
+#include <asio/ip/udp.hpp>
 
 // std
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
+#include <cstdint>
 #include <future>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -224,61 +233,183 @@ TEST_F(EtherTransportTest, TimerOperationsRemainSafeDuringShutdown)
   EXPECT_LE(callbacks, timerCount);
 }
 
+/// Gives the transport its buffers, and takes no notice of what arrives.
+class SilentListener final: public kernel::TransportListener
+{
+public:
+  ByteBufferManager& getBufferManager() override { return buffers_; }
+  void remoteProcessLost(kernel::ProcessId /*who*/) override {}
+  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
+                                  const kernel::ProcessInfo& /*processInfo*/,
+                                  kernel::BusId /*bus*/,
+                                  std::string /*busName*/) override
+  {
+  }
+  void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
+                                kernel::BusId /*bus*/,
+                                std::string /*busName*/) override
+  {
+  }
+  void remoteBroadcastMessageReceived(kernel::BusId /*busId*/,
+                                      Span<const uint8_t> /*msg*/,
+                                      ByteBufferHandle /*buffer*/) override
+  {
+  }
+  void remoteMessageReceived(ObjectOwnerId /*to*/,
+                             kernel::BusId /*busId*/,
+                             Span<const uint8_t> /*msg*/,
+                             ByteBufferHandle /*buffer*/,
+                             bool /*ensureNotDropped*/) override
+  {
+  }
+
+private:
+  ByteBufferManager buffers_;
+};
+
+/// A transport that has joined bus 7, whose group is 239.255.0.50, port 50997.
+class EtherTransportSendTest: public ::testing::Test
+{
+protected:
+  static constexpr uint16_t port = 50997U;
+  static constexpr std::size_t kernelHeaderSize = 17U;
+  static constexpr std::size_t busHeaderSize = 8U;
+
+  void SetUp() override
+  {
+    config_.discovery = TcpDiscovery {};
+    config_.busConfig.multicastPort = port;
+    config_.busConfig.multicastRange =
+      MulticastRange {ByteRange {239U, 239U}, ByteRange {255U, 255U}, ByteRange {0U, 0U}, ByteRange {50U, 50U}};
+    discovery_ = DiscoverySystem::make(config_, discoveryIo_);
+    footprint_ = std::make_shared<RuntimeNetworkFootprintState>(config_, exclusions_);
+    transport_ = std::make_unique<EtherTransport>(config_,
+                                                  "etherTransportSendTest",
+                                                  "etherTransportSendTest",
+                                                  discovery_,
+                                                  kernel::getDefaultTracerFactory()("etherTransportSendTest"),
+                                                  exclusions_,
+                                                  footprint_);
+    transport_->start(&listener_);
+    transport_->localParticipantJoinedBus(ObjectOwnerId {1U}, bus_, "demo");
+  }
+
+  void TearDown() override { transport_->stop(); }
+
+  /// Sends a best-effort message to the bus as the kernel does: its header, and its data in a pooled block.
+  std::shared_ptr<FixedMemoryBlock> send(std::size_t dataSize)
+  {
+    auto block = pool_->getBlockPtr();
+    block->resize(dataSize);
+    auto header = std::make_shared<ResizableHeapBlock>();
+    header->resize(kernelHeaderSize);
+    kernel::ParticipantAddr to {};
+    transport_->sendTo(to, bus_, TransportMode::multicast, header, block);
+    return block;
+  }
+
+  Configuration config_ {};
+  NetworkExclusions exclusions_;
+  asio::io_context discoveryIo_;
+  std::shared_ptr<DiscoverySystem> discovery_;
+  std::shared_ptr<RuntimeNetworkFootprintState> footprint_;
+  SilentListener listener_;
+  std::unique_ptr<EtherTransport> transport_;
+  kernel::BusId bus_ {7U};
+  std::shared_ptr<FixedMemoryBlockPool<kernel::maxBestEffortMessageSize>> pool_ =
+    FixedMemoryBlockPool<kernel::maxBestEffortMessageSize>::make();
+};
+
 /// @test
 /// A best-effort message that waits to be sent keeps a copy of its own bytes, not the pooled block as large as the
 /// largest datagram that it was written into.
 /// @requirements(SEN-365, SEN-908)
-TEST(EtherTransportSendTest, AWaitingBestEffortMessageKeepsOnlyItsBytes)
+TEST_F(EtherTransportSendTest, AWaitingBestEffortMessageKeepsOnlyItsBytes)
 {
-  Configuration config {};
-  config.discovery = TcpDiscovery {};
-  config.busConfig.multicastPort = 50997U;
-  config.busConfig.multicastRange = {
-    ByteRange {239U, 239U}, ByteRange {255U, 255U}, ByteRange {0U, 0U}, ByteRange {50U, 50U}};
-  NetworkExclusions exclusions;
-  asio::io_context discoveryIo;
-  auto discovery = DiscoverySystem::make(config, discoveryIo);
-  auto footprint = std::make_shared<RuntimeNetworkFootprintState>(config, exclusions);
-  EtherTransport transport(config,
-                           "etherTransportSendTest",
-                           "etherTransportSendTest",
-                           discovery,
-                           kernel::getDefaultTracerFactory()("etherTransportSendTest"),
-                           exclusions,
-                           footprint);
-  transport.start(nullptr);
-
   // The transport's own thread is held, so that nothing is sent while the test looks.
   std::promise<void> entered;
   std::promise<void> release;
   auto released = release.get_future().share();
-  auto stop = sen::makeScopeGuard(
-    [&]()
-    {
-      release.set_value();
-      transport.stop();
-    });
-  ASSERT_NE(transport.startTimer(std::chrono::milliseconds(0),
-                                 [&entered, released]()
-                                 {
-                                   entered.set_value();
-                                   released.wait();
-                                 }),
+  auto releaseOnExit = sen::makeScopeGuard([&release]() { release.set_value(); });
+  ASSERT_NE(transport_->startTimer(std::chrono::milliseconds(0),
+                                   [&entered, released]()
+                                   {
+                                     entered.set_value();
+                                     released.wait();
+                                   }),
             TimerId {0ULL});
   ASSERT_EQ(entered.get_future().wait_for(std::chrono::seconds(5)), std::future_status::ready);
 
-  kernel::BusId bus {7U};
-  transport.localParticipantJoinedBus(ObjectOwnerId {1U}, bus, "demo");
-
-  auto pool = FixedMemoryBlockPool<kernel::maxBestEffortMessageSize>::make();
-  auto block = pool->getBlockPtr();
-  block->resize(100U);
-  auto header = std::make_shared<ResizableHeapBlock>();
-  header->resize(17U);
-
-  kernel::ParticipantAddr to {};
-  transport.sendTo(to, bus, TransportMode::multicast, header, block);
+  const auto block = send(100U);
   EXPECT_EQ(block.use_count(), 1) << "the waiting message keeps the pooled block";
+}
+
+/// @test
+/// A best-effort message whose header and data together exceed the largest best-effort message is refused, and one
+/// of exactly that size is taken.
+/// @requirements(SEN-365, SEN-908)
+TEST_F(EtherTransportSendTest, ABestEffortMessageIsRefusedPastTheLargestSize)
+{
+  const auto largestData = kernel::maxBestEffortMessageSize - kernelHeaderSize;
+  EXPECT_NO_THROW(std::ignore = send(largestData));
+  EXPECT_ANY_THROW(std::ignore = send(largestData + 1U));
+}
+
+/// @test
+/// A best-effort message goes out as one datagram of the bus's header, the kernel's header and the data: one that
+/// fits in an IPv4 datagram arrives whole at another reader of the group, and one a byte larger does not.
+/// @requirements(SEN-365, SEN-908)
+TEST_F(EtherTransportSendTest, ABestEffortMessageIsOneDatagramUpToTheIpv4Limit)
+{
+#ifdef __APPLE__
+  GTEST_SKIP() << "macOS gives a UDP socket room to send 9,216 bytes, so no datagram near the limit leaves";
+#endif
+  constexpr std::size_t largestIpv4Datagram = 65507U;
+  const auto largestData = largestIpv4Datagram - busHeaderSize - kernelHeaderSize;
+
+  asio::io_context io;
+  asio::ip::udp::socket reader(io);
+  const auto group = asio::ip::make_address_v4("239.255.0.50");
+  reader.open(asio::ip::udp::v4());
+  reader.set_option(asio::ip::udp::socket::reuse_address(true));
+#ifdef _WIN32
+  reader.bind(asio::ip::udp::endpoint(asio::ip::address_v4::any(), port));
+#else
+  reader.bind(asio::ip::udp::endpoint(group, port));
+#endif
+  reader.set_option(asio::ip::multicast::join_group(group));
+
+  std::vector<uint8_t> datagram(largestIpv4Datagram + 1U);
+  auto next = [&]() -> std::size_t
+  {
+    std::size_t received = 0U;
+    reader.async_receive(asio::buffer(datagram),
+                         [&received](const asio::error_code& error, std::size_t size)
+                         {
+                           if (!error)
+                           {
+                             received = size;
+                           }
+                         });
+    io.restart();
+    io.run_for(std::chrono::seconds(5));
+    if (received == 0U)
+    {
+      reader.cancel();
+      io.restart();
+      io.run();
+    }
+    return received;
+  };
+
+  std::ignore = send(largestData);
+  EXPECT_EQ(next(), largestIpv4Datagram);
+
+  // One byte more is lost on the way out, so the next datagram to arrive is the small one sent after it.
+  constexpr std::size_t smallData = 10U;
+  std::ignore = send(largestData + 1U);
+  std::ignore = send(smallData);
+  EXPECT_EQ(next(), busHeaderSize + kernelHeaderSize + smallData);
 }
 
 }  // namespace sen::components::ether
