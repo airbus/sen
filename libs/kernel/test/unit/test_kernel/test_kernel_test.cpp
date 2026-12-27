@@ -29,18 +29,22 @@
 // std
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <future>
 #include <memory>
+#include <mutex>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -625,6 +629,52 @@ TEST(TestKernel, SafeTeardownWithPendingWork)
   sen::kernel::impl::MessageDispatcher::WorkItem work([buf = std::move(buffer)]() mutable {}, true);
   dispatcher->enqueueMessage(std::move(work));
   dispatcher.reset();
+}
+
+/// @test
+/// Runs work in the order it arrived. The first item waits up to 200 ms for another worker to run a later one.
+/// @requirements(SEN-369)
+TEST(TestKernel, MessageDispatcherKeepsArrivalOrder)
+{
+  constexpr int itemCount = 16;
+  constexpr auto timeForAnotherWorker = std::chrono::milliseconds(200);
+
+  std::mutex mutex;
+  std::condition_variable ran;
+  std::vector<int> order;
+
+  sen::kernel::impl::MessageDispatcher dispatcher(sen::kernel::getDefaultTracerFactory());
+
+  for (int i = 0; i < itemCount; ++i)
+  {
+    sen::kernel::impl::MessageDispatcher::WorkItem work(
+      [&mutex, &ran, &order, i, timeForAnotherWorker]()
+      {
+        std::unique_lock lock(mutex);
+        if (i == 0)
+        {
+          ran.wait_for(lock, timeForAnotherWorker, [&order]() { return !order.empty(); });
+        }
+        order.push_back(i);
+        ran.notify_all();
+      },
+      true);
+    dispatcher.enqueueMessage(std::move(work));
+  }
+
+  dispatcher.start();
+
+  {
+    std::unique_lock lock(mutex);
+    ASSERT_TRUE(ran.wait_for(
+      lock, std::chrono::seconds(10), [&order]() { return order.size() == static_cast<std::size_t>(itemCount); }));
+  }
+
+  dispatcher.stop();
+
+  std::vector<int> expected(itemCount);
+  std::iota(expected.begin(), expected.end(), 0);
+  EXPECT_EQ(order, expected);
 }
 
 /// @test
