@@ -46,6 +46,8 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -60,7 +62,7 @@ namespace sen::components::ether
 namespace
 {
 
-/// Records the thread that reports each lost peer.
+/// Records the thread that reports each lost peer, and the participants that joined.
 class LossListener final: public kernel::TransportListener
 {
 public:
@@ -70,17 +72,49 @@ public:
     return lossThreads_;
   }
 
+  [[nodiscard]] std::vector<ObjectOwnerId> getJoined() const
+  {
+    const std::scoped_lock lock(mutex_);
+    return joined_;
+  }
+
+  /// Sets what to do on the network thread after each participant that joins, and after each lost peer.
+  void setReactions(std::function<void()> onJoined, std::function<void()> onLost)
+  {
+    const std::scoped_lock lock(mutex_);
+    onJoined_ = std::move(onJoined);
+    onLost_ = std::move(onLost);
+  }
+
   ByteBufferManager& getBufferManager() override { return bufferManager_; }
   void remoteProcessLost(kernel::ProcessId /*who*/) override
   {
-    const std::scoped_lock lock(mutex_);
-    lossThreads_.push_back(std::this_thread::get_id());
+    std::function<void()> reaction;
+    {
+      const std::scoped_lock lock(mutex_);
+      lossThreads_.push_back(std::this_thread::get_id());
+      reaction = onLost_;
+    }
+    if (reaction)
+    {
+      reaction();
+    }
   }
-  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
+  void remoteParticipantJoinedBus(kernel::ParticipantAddr addr,
                                   const kernel::ProcessInfo& /*processInfo*/,
                                   kernel::BusId /*bus*/,
                                   std::string /*busName*/) override
   {
+    std::function<void()> reaction;
+    {
+      const std::scoped_lock lock(mutex_);
+      joined_.push_back(addr.id);
+      reaction = onJoined_;
+    }
+    if (reaction)
+    {
+      reaction();
+    }
   }
   void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
                                 kernel::BusId /*bus*/,
@@ -104,6 +138,9 @@ private:
   ByteBufferManager bufferManager_;
   mutable std::mutex mutex_;
   std::vector<std::thread::id> lossThreads_;
+  std::vector<ObjectOwnerId> joined_;
+  std::function<void()> onJoined_;
+  std::function<void()> onLost_;
 };
 
 /// A transport, and connections to it on plain sockets that act as its peers.
@@ -133,8 +170,8 @@ protected:
     return hello;
   }
 
-  /// A connection on which the transport has said its hello, and we have not.
-  [[nodiscard]] asio::ip::tcp::socket open()
+  /// A connection on which nothing was said yet.
+  [[nodiscard]] asio::ip::tcp::socket dial()
   {
     uint16_t port = 0U;
     for (const auto& entry: footprint_->snapshot().ports)
@@ -150,6 +187,13 @@ protected:
 
     asio::ip::tcp::socket socket(io_);
     socket.connect(asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), port));
+    return socket;
+  }
+
+  /// A connection on which the transport has said its hello, and we have not.
+  [[nodiscard]] asio::ip::tcp::socket open()
+  {
+    auto socket = dial();
     std::ignore = readControlMessage(socket);  // the transport's hello
     return socket;
   }
@@ -164,22 +208,26 @@ protected:
     return socket;
   }
 
-  /// Sends a control message after its header: category 1, then the size.
-  static void sendControlMessage(asio::ip::tcp::socket& socket, const ControlMessage& message)
+  /// The bytes of a control message after its header: category 1, then the size.
+  [[nodiscard]] static std::vector<uint8_t> toBytes(const ControlMessage& message)
   {
     std::vector<uint8_t> bytes;
     ResizableBufferWriter writer(bytes);
     OutputStream out(writer);
     SerializationTraits<ControlMessage>::write(out, message);
 
-    std::vector<uint8_t> header;
-    ResizableBufferWriter headerWriter(header);
+    std::vector<uint8_t> result;
+    ResizableBufferWriter headerWriter(result);
     OutputStream headerOut(headerWriter);
     headerOut.writeUInt8(1U);
     headerOut.writeUInt32(static_cast<uint32_t>(bytes.size()));
+    result.insert(result.end(), bytes.begin(), bytes.end());
+    return result;
+  }
 
-    asio::write(socket, asio::buffer(header));  // NOLINT(misc-include-cleaner)
-    asio::write(socket, asio::buffer(bytes));   // NOLINT(misc-include-cleaner)
+  static void sendControlMessage(asio::ip::tcp::socket& socket, const ControlMessage& message)
+  {
+    asio::write(socket, asio::buffer(toBytes(message)));  // NOLINT(misc-include-cleaner)
   }
 
   [[nodiscard]] static ControlMessage readControlMessage(asio::ip::tcp::socket& socket)
@@ -232,6 +280,10 @@ protected:
   }
 
   [[nodiscard]] EtherTransport& getTransport() noexcept { return transport_; }
+  [[nodiscard]] LossListener& getListener() noexcept { return listener_; }
+
+  /// Makes every connection fail, as no UDP port can be bound for it. To be called before the transport starts.
+  void excludeUdpPort() { config_.portConfig->udpUnicast = PinnedPort {excludedPort}; }
 
 private:
   [[nodiscard]] static Configuration makeConfiguration()
@@ -274,6 +326,17 @@ private:
   asio::io_context io_;
 };
 
+/// A transport that can bind no UDP port for its peers.
+class PeerLossWithoutUdpPort: public PeerLoss
+{
+protected:
+  void SetUp() override
+  {
+    excludeUdpPort();
+    PeerLoss::SetUp();
+  }
+};
+
 }  // namespace
 
 /// @test
@@ -311,6 +374,46 @@ TEST_F(PeerLoss, APeerOfAnotherKernelVersionIsReportedLostOnce)
   sendControlMessage(peer, ControlMessage(std::move(hello)));
 
   ASSERT_TRUE(isClosedByTheTransport(peer));
+  EXPECT_EQ(waitForLosses().size(), 1U);
+}
+
+/// @test
+/// A message that was already read when its peer is lost is not handed over.
+TEST_F(PeerLoss, NothingIsHandedOverOnceAPeerIsLost)
+{
+  auto peer = connect(1U);
+  auto other = connect(2U);
+
+  // the first message ends the other peer, and that ends this one: just between the header and the rest of the second
+  getListener().setReactions([this]() { getTransport().beamLost(makePeerInfo(2U)); },
+                             [this]() { getTransport().beamLost(makePeerInfo(1U)); });
+
+  auto bytes = toBytes(ControlMessage(BusJoined {1U, 7U, "bus"}));
+  const auto second = toBytes(ControlMessage(BusJoined {2U, 7U, "bus"}));
+  bytes.insert(bytes.end(), second.begin(), second.end());
+  asio::write(peer, asio::buffer(bytes));  // NOLINT(misc-include-cleaner)
+
+  EXPECT_EQ(waitForLosses().size(), 2U);
+  EXPECT_EQ(getListener().getJoined(), std::vector<ObjectOwnerId> {ObjectOwnerId {1U}});
+}
+
+/// @test
+/// A peer that connects to us but gets no UDP port is reported lost once, and the transport can be used meanwhile.
+TEST_F(PeerLossWithoutUdpPort, APeerIsReportedLostWithoutTheLockOfTheTransport)
+{
+  std::future<void> otherThread;
+  std::promise<bool> usable;
+  getListener().setReactions(
+    {},
+    [&]()
+    {
+      otherThread = std::async(std::launch::async, [this]() { getTransport().beamLost(makePeerInfo(1U)); });
+      usable.set_value(otherThread.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+    });
+
+  auto peer = dial();
+  EXPECT_TRUE(isClosedByTheTransport(peer));
+  EXPECT_TRUE(usable.get_future().get());
   EXPECT_EQ(waitForLosses().size(), 1U);
 }
 

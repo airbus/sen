@@ -443,8 +443,8 @@ void ProcessHandler::onConnected()
   catch (const std::exception& error)
   {
     logger_->error("could not prepare UDP unicast socket: {}", error.what());
-    const auto keepAlive = shared_from_this();
-    keepAlive->onDisconnected(asio::error::operation_aborted);
+    // the transport may hold its lock
+    asio::post(io_, [us = shared_from_this()]() { us->onDisconnected(asio::error::operation_aborted); });
     return;
   }
 
@@ -655,7 +655,8 @@ void ProcessHandler::readTcpHeader()
 {
   auto cb = [us = shared_from_this()](const auto& err, auto bytesReceived) mutable
   {
-    if (err)
+    // a read that had already succeeded still comes here after the peer was reported lost
+    if (err || us->disconnected_)
     {
       us->onDisconnected(err);
       return;
@@ -687,7 +688,8 @@ void ProcessHandler::readTcpPayload(uint8_t category, uint32_t payloadSize)
   {
     std::ignore = bytesReceived;
 
-    if (err)
+    // a read that had already succeeded still comes here after the peer was reported lost
+    if (err || us->disconnected_)
     {
       us->onDisconnected(err);
       return;
@@ -719,6 +721,11 @@ void ProcessHandler::readUdpMessage()
 
   auto cb = [us = shared_from_this(), buffer = std::move(buffer)](const auto& err, auto bytesReceived) mutable
   {
+    if (us->disconnected_)
+    {
+      return;
+    }
+
     if (err)
     {
       if (err != asio::error::operation_aborted)
