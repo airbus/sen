@@ -29,6 +29,7 @@
 
 // asio
 #include <asio/buffer.hpp>
+#include <asio/error_code.hpp>
 #include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/multicast.hpp>
@@ -308,6 +309,9 @@ protected:
     return block;
   }
 
+  [[nodiscard]] EtherTransport& getTransport() const { return *transport_; }
+
+private:
   Configuration config_ {};
   NetworkExclusions exclusions_;
   asio::io_context discoveryIo_;
@@ -331,12 +335,12 @@ TEST_F(EtherTransportSendTest, AWaitingBestEffortMessageKeepsOnlyItsBytes)
   std::promise<void> release;
   auto released = release.get_future().share();
   auto releaseOnExit = sen::makeScopeGuard([&release]() { release.set_value(); });
-  ASSERT_NE(transport_->startTimer(std::chrono::milliseconds(0),
-                                   [&entered, released]()
-                                   {
-                                     entered.set_value();
-                                     released.wait();
-                                   }),
+  ASSERT_NE(getTransport().startTimer(std::chrono::milliseconds(0),
+                                      [&entered, released]()
+                                      {
+                                        entered.set_value();
+                                        released.wait();
+                                      }),
             TimerId {0ULL});
   ASSERT_EQ(entered.get_future().wait_for(std::chrono::seconds(5)), std::future_status::ready);
 
