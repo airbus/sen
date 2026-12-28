@@ -93,6 +93,7 @@ set(obj_detail_headers
     include/sen/core/obj/detail/remote_object.h
     include/sen/core/obj/detail/event_buffer.h
     include/sen/core/obj/detail/gen.h
+    include/sen/core/obj/detail/interest_index.h
 )
 
 set(obj_sources

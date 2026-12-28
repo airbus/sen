@@ -47,7 +47,7 @@ public:
 
 public:
   /// The originating interest
-  [[nodiscard]] const Interest& getLocalInterest() const noexcept { return *interest_; }
+  [[nodiscard]] const Interest& getInterest() const noexcept { return *interest_; }
 
   /// Update the state of current proxies and notify listeners about new and deleted objects
   void notifyChangesToLocalListeners();

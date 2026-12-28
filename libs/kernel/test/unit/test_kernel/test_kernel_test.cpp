@@ -10,6 +10,7 @@
 #include "object_access.h"
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/duration.h"
+#include "sen/core/base/hash32.h"
 #include "sen/core/base/timestamp.h"
 #include "sen/core/meta/class_type.h"
 #include "sen/core/obj/callback.h"
@@ -1747,6 +1748,106 @@ TEST(TestKernel, VirtualTimeMonitoringDistinguishesCpuTimeFromOverruns)
 
   sen::kernel::TestKernel kernel(&component);
   kernel.step(2U);
+}
+
+/// @test
+/// Two queries of one component whose texts differ and whose ids are the same each find their own
+/// object of another component, and closing and opening one again leaves the other as it was.
+/// @requirements(SEN-363)
+TEST(TestKernel, twoQueriesWithTheSameIdFindTheirOwnObjects)
+{
+  // Two texts with the same hash. A compiler may take them for one if they are written out as literals.
+  const auto makeQuery = [](const std::string& name)
+  { return "SELECT test.MyClass FROM local.test WHERE name = \"" + name + "\""; };
+  const std::string firstQuery = makeQuery("glckdcb");
+  const std::string secondQuery = makeQuery("tqartam");
+  ASSERT_NE(firstQuery, secondQuery);
+  ASSERT_EQ(sen::crc32(firstQuery), sen::crc32(secondQuery));
+
+  std::shared_ptr<sen::ObjectSource> publisherSource;
+  sen::kernel::TestComponent publisher;
+  publisher.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      publisherSource = api.getSource("local.test");
+      publisherSource->add(std::make_shared<MyClassImpl>("glckdcb", sen::VarMap {}));
+      publisherSource->add(std::make_shared<MyClassImpl>("tqartam", sen::VarMap {}));
+      return sen::kernel::done();
+    });
+  publisher.onRun([](auto& api) { return api.execLoop(std::chrono::seconds(1), []() {}); });
+
+  std::shared_ptr<sen::Subscription<test::MyClassInterface>> first;
+  std::shared_ptr<sen::Subscription<test::MyClassInterface>> second;
+  std::size_t secondChanges = 0U;
+  bool wantFirst = true;
+  bool wantSecond = true;
+
+  sen::kernel::TestComponent subscriber;
+  subscriber.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(
+        std::chrono::seconds(1),
+        [&]()
+        {
+          if (wantFirst != (first != nullptr))
+          {
+            first = wantFirst ? api.template selectFrom<test::MyClassInterface>("local.test", firstQuery) : nullptr;
+          }
+          if (wantSecond != (second != nullptr))
+          {
+            const auto count = [&](const auto& /*objects*/) { ++secondChanges; };
+            second = wantSecond
+                       ? api.template selectFrom<test::MyClassInterface>("local.test", secondQuery, count, count)
+                       : nullptr;
+          }
+        });
+    });
+
+  sen::kernel::KernelConfig config;
+  sen::kernel::KernelConfig::ComponentToLoad publisherToLoad;
+  publisherToLoad.component.instance = &publisher;
+  publisherToLoad.component.info.name = "publisher";
+  publisherToLoad.config.group = 2U;
+  config.addToLoad(std::move(publisherToLoad));
+
+  sen::kernel::KernelConfig::ComponentToLoad subscriberToLoad;
+  subscriberToLoad.component.instance = &subscriber;
+  subscriberToLoad.component.info.name = "subscriber";
+  subscriberToLoad.config.group = 2U;
+  config.addToLoad(std::move(subscriberToLoad));
+
+  sen::kernel::TestKernel kernel(std::move(config));
+
+  const auto expectOnly = [](const auto& subscription, const std::string& name)
+  {
+    ASSERT_NE(subscription, nullptr);
+    ASSERT_EQ(subscription->list.getUntypedObjects().size(), 1U);
+    EXPECT_EQ(subscription->list.getUntypedObjects().front()->getName(), name);
+  };
+
+  kernel.step(5U);
+  expectOnly(first, "glckdcb");
+  expectOnly(second, "tqartam");
+  EXPECT_EQ(secondChanges, 1U);
+
+  wantFirst = false;
+  kernel.step(5U);
+  EXPECT_EQ(first, nullptr);
+  expectOnly(second, "tqartam");
+
+  wantFirst = true;
+  kernel.step(5U);
+  expectOnly(first, "glckdcb");
+  expectOnly(second, "tqartam");
+  EXPECT_EQ(secondChanges, 1U);
+
+  wantFirst = false;
+  wantSecond = false;
+  kernel.step(2U);
+  EXPECT_EQ(first, nullptr);
+  EXPECT_EQ(second, nullptr);
+  publisherSource.reset();
 }
 
 /// @test

@@ -1068,3 +1068,60 @@ TEST(ObjectFilter, HasActiveListeners)
   filter.removeSubscriber(interest, &listener, false);
   EXPECT_FALSE(filter.hasActiveListeners());
 }
+
+/// @test
+/// Serves two queries with different texts and the same id as two separate queries, while both are
+/// open, after one is closed and after it is opened again.
+/// @requirements(SEN-363)
+TEST(ObjectFilter, TwoQueriesWithTheSameIdStaySeparate)
+{
+  TestObjectFilter filter(getTestOwnerId());
+
+  // Two texts with the same hash. A compiler may take them for one if they are written out as literals.
+  const auto makeInterest = [](const std::string& value)
+  { return createInterestWithRegistry("SELECT * FROM session.bus WHERE prop1 = \"" + value + "\""); };
+  const auto firstInterest = makeInterest("aspjwwk");
+  const auto secondInterest = makeInterest("rnrsgud");
+  ASSERT_NE(firstInterest->getQueryString(), secondInterest->getQueryString());
+  ASSERT_EQ(firstInterest->getId(), secondInterest->getId());
+
+  const auto makeObject = [](const std::string& name, const std::string& value)
+  {
+    auto obj = std::make_shared<TestOwner>(name);
+    obj->setNextProp1(value);
+    obj->commit(sen::TimeStamp {100});
+    return obj;
+  };
+  const auto firstObj = makeObject("FirstObj", "aspjwwk");
+  const auto secondObj = makeObject("SecondObj", "rnrsgud");
+
+  TestObjectFilter::ObjectSet set;
+  set.newObjects = {{firstObj->getId(), firstObj}, {secondObj->getId(), secondObj}};
+  set.currentObjects = set.newObjects;
+
+  MockListener firstListener;
+  MockListener secondListener;
+  filter.addSubscriber(firstInterest, &firstListener, true);
+  filter.addSubscriber(secondInterest, &secondListener, true);
+  filter.evaluate(set);
+
+  using Ids = std::vector<sen::ObjectId>;
+  EXPECT_EQ(firstListener.added, Ids {firstObj->getId()});
+  EXPECT_EQ(secondListener.added, Ids {secondObj->getId()});
+
+  filter.removeSubscriber(firstInterest, &firstListener, false);
+
+  MockListener laterListener;
+  filter.addSubscriber(firstInterest, &laterListener, true);
+  EXPECT_EQ(laterListener.added, Ids {firstObj->getId()});
+  EXPECT_EQ(secondListener.added, Ids {secondObj->getId()});
+
+  filter.removeSubscriber(&laterListener, false);
+  filter.removeSubscriber(&secondListener, false);
+  EXPECT_FALSE(filter.hasActiveListeners());
+
+  MockListener lastListener;
+  filter.addSubscriber(secondInterest, &lastListener, true);
+  EXPECT_EQ(lastListener.added, Ids {secondObj->getId()});
+  filter.removeSubscriber(secondInterest, &lastListener, false);
+}

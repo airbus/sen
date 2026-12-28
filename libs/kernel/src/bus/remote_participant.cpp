@@ -205,34 +205,17 @@ void RemoteObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
                                        ObjectProviderListener* listener,
                                        bool notifyAboutExisting)
 {
-  // try to find an existing provider, and use it if available
-  for (const auto& [first, second]: providers_)
+  // The other process knows an interest by its id only, so the id finds the provider.
+  auto& provider = providers_[interest->getId()];
+  if (!provider)
   {
-    if (second->getInterest() == *interest)
-    {
-      second->addListener(listener, notifyAboutExisting);
-
-      // notify the other process
-      if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
-      {
-        owner_->localInterestStarted(*localParticipant, interest);
-      }
-      return;
-    }
+    provider = std::make_unique<RemoteProvider>();
   }
 
-  // if here, it is the first time we have seen interest in this one,
-  // so we need to notify the other process about it in order for it to
-  // start sending us objects that satisfy it.
-
-  // create and save the provider
-  auto provider = std::make_unique<RemoteProvider>(interest);
-  auto [itr, done] = providers_.insert({interest->getId(), std::move(provider)});
-
   // add the listener
-  itr->second->addListener(listener, notifyAboutExisting);
+  provider->addListener(listener, notifyAboutExisting);
 
-  // notify the other process
+  // notify the other process, so that it starts sending us the objects that satisfy the interest
   if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
   {
     owner_->localInterestStarted(*localParticipant, interest);
@@ -243,25 +226,23 @@ void RemoteObjectFilter::removeSubscriber(std::shared_ptr<Interest> interest,
                                           ObjectProviderListener* listener,
                                           bool notifyAboutExisting)
 {
-  // try to find an existing provider, and use it if available
-  for (const auto& [id, provider]: providers_)
+  const auto itr = providers_.find(interest->getId());
+  if (itr == providers_.end())
   {
-    if (provider->getInterest() == *interest)
+    return;
+  }
+
+  itr->second->removeListener(listener, notifyAboutExisting);
+
+  if (!itr->second->hasListeners())
+  {
+    // it was the last listener for this provider, we don't need it anymore
+    if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
     {
-      provider->removeListener(listener, notifyAboutExisting);
-
-      if (!provider->hasListeners())
-      {
-        // it was the last listener for this provider, we don't need it anymore
-        if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
-        {
-          owner_->localInterestStopped(*localParticipant, id);
-        }
-
-        providers_.erase(id);
-      }
-      return;
+      owner_->localInterestStopped(*localParticipant, itr->first);
     }
+
+    providers_.erase(itr);
   }
 }
 

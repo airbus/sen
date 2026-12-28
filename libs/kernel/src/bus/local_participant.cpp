@@ -565,22 +565,22 @@ void LocalParticipant::localSubscriberAdded(const std::shared_ptr<Interest>& int
                    interest->getId().get());
   }
 
-  // Look if we already have a manager for this interest. The scan and the emplace below have to
+  // Look if we already have a manager for this interest. The lookup and the emplace below have to
   // be one step: teardownMutex_, taken at the top of this function and held throughout, is what
   // makes them so. The container being lock-free does not, because it keys on the manager and
-  // two threads scanning at once would each create one.
-  for (const auto& proxyManager: interestsOnOthers_)
+  // two threads looking at once would each create one.
+  if (auto* proxyManager = interestsOnOthersIndex_.find(*interest); proxyManager != nullptr)
   {
-    if (proxyManager->getLocalInterest() == *interest)
-    {
-      proxyManager->addListener(listener, notifyAboutExisting);
-      return;
-    }
+    // the callbacks of this call can end the last subscription that the manager serves
+    const auto keptAlive = proxyManager->shared_from_this();
+    proxyManager->addListener(listener, notifyAboutExisting);
+    return;
   }
 
   // we need to create a manager for this interest
   auto newProxyManager = std::make_shared<ProxyManager>(*this, interest, workQueue_, objectsNamePrefix_);
   interestsOnOthers_.emplace(newProxyManager);
+  interestsOnOthersIndex_.add(*newProxyManager);
 
   newProxyManager->addListener(listener, notifyAboutExisting);
 
@@ -617,13 +617,14 @@ void LocalParticipant::localSubscriberRemoved(const std::shared_ptr<Interest>& i
 
   for (auto itr = interestsOnOthers_.begin(); itr != interestsOnOthers_.end(); ++itr)
   {
-    if (auto* proxyManager = itr->get(); proxyManager->getLocalInterest() == *interest)
+    if (auto* proxyManager = itr->get(); proxyManager->getInterest() == *interest)
     {
       proxyManager->removeListener(listener, notifyAboutExisting);
 
       // delete the manager if there are no listeners
       if (!proxyManager->hasListeners())
       {
+        interestsOnOthersIndex_.remove(*proxyManager);
         interestsOnOthers_.erase(itr);
       }
       return;
@@ -664,6 +665,7 @@ void LocalParticipant::localSubscriberRemoved(ObjectProviderListener* listener, 
     {
       const auto toRemove = *it;
       ++it;
+      interestsOnOthersIndex_.remove(*toRemove);
       interestsOnOthers_.erase(toRemove);
       continue;
     }

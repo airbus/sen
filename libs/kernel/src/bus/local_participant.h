@@ -27,6 +27,7 @@
 // sen
 #include "sen/core/base/class_helpers.h"
 #include "sen/core/base/span.h"
+#include "sen/core/obj/detail/interest_index.h"
 #include "sen/core/obj/detail/native_object_impl.h"
 #include "sen/core/obj/detail/proxy_object.h"
 #include "sen/core/obj/interest.h"
@@ -209,6 +210,7 @@ private:
   RemoteInterestsManager remoteInterestsManager_;
   ::sen::impl::WorkQueue& workQueue_;
   ConcurrentProxyManagerList interestsOnOthers_;
+  ::sen::impl::InterestIndex<ProxyManager> interestsOnOthersIndex_;  // guarded by teardownMutex_
   // Mutable because lookup also removes an expired entry, while remaining logically a cache lookup.
   mutable std::unordered_map<ObjectId, std::weak_ptr<sen::impl::ProxyObject>> objectIdToProxy_;
   std::size_t drainsSinceProxyCleanup_ {0U};

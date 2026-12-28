@@ -69,12 +69,11 @@ public:
   SEN_NOCOPY_NOMOVE(RemoteProvider)
 
 public:
-  explicit RemoteProvider(std::shared_ptr<Interest> interest): interest_(std::move(interest)) {}
+  RemoteProvider() = default;
 
   ~RemoteProvider() override { notifyRemovedOnExistingObjectsForAllListeners(); }
 
 public:
-  [[nodiscard]] const Interest& getInterest() const noexcept { return *interest_; }
   [[nodiscard]] bool contains(ObjectId id) const noexcept
   {
     return currentAdditions_.find(id) != currentAdditions_.end();
@@ -89,7 +88,6 @@ protected:  // implements ObjectProvider
   void notifyRemovedOnExistingObjects(ObjectProviderListener* listener) override;
 
 private:
-  std::shared_ptr<Interest> interest_;
   std::unordered_map<ObjectId, ObjectAddition> currentAdditions_;
 };
 
