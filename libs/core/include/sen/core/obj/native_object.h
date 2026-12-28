@@ -222,9 +222,12 @@ private:
   using EventCallbackMap = std::unordered_map<MemberHash, EventCallbackInfo>;
 
 protected:
+  /// Locks the object to set a value, and notes that the next commit changes one.
   [[nodiscard]] std::lock_guard<std::shared_mutex> createWriterLock() const
   {
-    return std::lock_guard(dataAccessMutex_);
+    dataAccessMutex_.lock();
+    nextValueSet_ = true;
+    return {dataAccessMutex_, std::adopt_lock};
   }
 
   [[nodiscard]] std::shared_lock<std::shared_mutex> createReaderLock() const
@@ -252,7 +255,7 @@ private:
   mutable std::shared_mutex dataAccessMutex_;
   ObjectId id_;
   // The next commit changes a value. Guarded by dataAccessMutex_.
-  bool nextValueSet_ = false;
+  mutable bool nextValueSet_ = false;
   std::string name_;
   std::string localName_;
   std::atomic_uint32_t nextConnection_ = 1U;

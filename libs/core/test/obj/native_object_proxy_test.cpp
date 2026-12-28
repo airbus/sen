@@ -11,6 +11,7 @@
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/connection_guard.h"
+#include "sen/core/obj/detail/property_flags.h"
 #include "sen/core/obj/detail/work_queue.h"
 #include "sen/core/obj/native_object.h"
 
@@ -21,6 +22,7 @@
 #include <gtest/gtest.h>
 
 // std
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -63,6 +65,47 @@ struct ProxyTestFixture
   }
 
   [[nodiscard]] sen::impl::WorkQueue* getQueue() const { return sen::impl::getWorkQueue(owner.get()); }
+};
+
+/// Has one more value, whose setter does nothing for the proxies beyond taking the writer lock.
+struct LockingOwner final: example_class::ExampleClassBase
+{
+  using ExampleClassBase::commit;
+  using ExampleClassBase::ExampleClassBase;
+
+  [[nodiscard]] std::uint32_t getValue() const { return buffer[flags.currentIndex()]; }  // NOLINT
+
+  void setNextValue(std::uint32_t value)
+  {
+    auto writeLock = createWriterLock();
+    flags.setValue(buffer, value);
+  }
+
+  void senImplCommitImpl(TimeStamp time) override
+  {
+    flags.advanceCurrent();
+    ExampleClassBase::senImplCommitImpl(time);
+  }
+
+  sen::impl::PropBuffer<std::uint32_t> buffer {};  // NOLINT(misc-non-private-member-variables-in-classes)
+  sen::impl::PropertyFlags flags;                  // NOLINT(misc-non-private-member-variables-in-classes)
+};
+
+struct LockingOwnerProxy final: example_class::ExampleClassLocalProxy
+{
+  explicit LockingOwnerProxy(LockingOwner* lockingOwner)
+    : ExampleClassLocalProxy(lockingOwner, "localProxy"), owner(lockingOwner)
+  {
+  }
+
+  void drainInputsImpl(TimeStamp lastCommitTime) override
+  {
+    ExampleClassLocalProxy::drainInputsImpl(lastCommitTime);
+    value = owner->getValue();
+  }
+
+  LockingOwner* owner;      // NOLINT(misc-non-private-member-variables-in-classes)
+  std::uint32_t value = 0;  // NOLINT(misc-non-private-member-variables-in-classes)
 };
 
 }  // namespace
@@ -164,6 +207,26 @@ TEST(NativeObjectProxy, DrainInputsDoesNotFireWhenUnchanged)
   }
 
   EXPECT_FALSE(propertyTriggered);
+}
+
+/// @test
+/// Reads every value the owner sets under its writer lock, the ones set after the first drain included.
+/// @requirements(SEN-351, SEN-573)
+TEST(NativeObjectProxy, DrainInputsSeesValuesSetUnderTheWriterLock)
+{
+  const auto owner = std::make_shared<LockingOwner>("TestOwner");
+  LockingOwnerProxy proxy(owner.get());
+  proxy.drainInputs();
+
+  owner->setNextValue(1U);
+  owner->commit(TimeStamp {100});
+  proxy.drainInputs();
+  EXPECT_EQ(proxy.value, 1U);
+
+  owner->setNextValue(2U);
+  owner->commit(TimeStamp {200});
+  proxy.drainInputs();
+  EXPECT_EQ(proxy.value, 2U);
 }
 
 /// @test

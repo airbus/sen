@@ -358,7 +358,7 @@ void ReplayedObject::senImplCommitImpl(TimeStamp time)
       timeCache_[propId->getId()] = propData->time;
     }
 
-    // replayed changes do not go through a generated setter
+    // replayed changes are set without createWriterLock
     senImplNoteNextValueSet();
   }
 }
