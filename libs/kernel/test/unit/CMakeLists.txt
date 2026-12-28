@@ -59,6 +59,9 @@ target_include_directories(
 
 target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue)
 
+# test_kernel_test.cpp loads this package by its name.
+add_dependencies(kernel_test my_package)
+
 set_target_properties(
   kernel_test PROPERTIES FOLDER "test" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
 )
