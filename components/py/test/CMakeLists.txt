@@ -121,6 +121,17 @@ add_sen_integration_test(
 )
 
 add_sen_integration_test(
+  py_equal_objects_test
+  DESCRIPTION
+  "Finds an object that a script kept again with another Python object for the same Sen object."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/equal_objects.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_open_query
+)
+
+add_sen_integration_test(
   py_wait_until_test
   DESCRIPTION
   "Waits from Python until a condition on an object holds."
@@ -302,6 +313,9 @@ append_test_env_modification(
   py_convert_types_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
 
+append_test_env_modification(
+  py_equal_objects_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 append_test_env_modification(py_open_query_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 append_test_env_modification(

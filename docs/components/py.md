@@ -61,6 +61,10 @@ The `sen.ObjectList` is a regular Python sequence with the following extra membe
 The three `waitUntil` members take the same optional `timeout` as `sen.api.waitUntil()`,
 and return `False` when it elapses.
 
+Two Python objects that stand for the same Sen object are equal and have the same hash. A script can
+keep what `onAdded` gives it in a list or as the key of a dictionary, and find it again with an object
+that another callback or the list gives it.
+
 The `sen.Object` class contains all the properties and methods of the corresponding class. In
 addition, you can register callbacks to react to events and property changes:
 

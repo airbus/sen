@@ -57,6 +57,7 @@ private:
   void installEventCallback(const Event* event, const std::string& member, const pybind11::args& args);
   [[nodiscard]] std::string str() const;
   [[nodiscard]] uint32_t hash() const;
+  [[nodiscard]] bool isEqual(const ObjectWrapper& other) const;
 
 private:
   ObjectWrapper(std::shared_ptr<Object> obj, RunApi* api);

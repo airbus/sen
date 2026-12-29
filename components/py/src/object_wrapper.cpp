@@ -22,6 +22,7 @@
 #include "sen/core/obj/object.h"
 
 // pybind11
+#include <pybind11/attr.h>
 #include <pybind11/cast.h>
 #include <pybind11/detail/common.h>
 #include <pybind11/gil.h>
@@ -122,11 +123,14 @@ std::string ObjectWrapper::str() const
 
 uint32_t ObjectWrapper::hash() const { return obj_->getId().get(); }
 
+bool ObjectWrapper::isEqual(const ObjectWrapper& other) const { return obj_->getId() == other.obj_->getId(); }
+
 void ObjectWrapper::definePythonApi(pybind11::module_& args)
 {
   pybind11::class_<ObjectWrapper, std::shared_ptr<ObjectWrapper>> theClass(args, "ObjectWrapper");
   theClass.def("__str__", &ObjectWrapper::str);
-  theClass.def("__hash__", &ObjectWrapper::hash);
+  theClass.def("__hash__", &ObjectWrapper::hash);  // first: __eq__ takes the hash of a class that has none
+  theClass.def("__eq__", &ObjectWrapper::isEqual, pybind11::is_operator());
   theClass.def("__getattribute__", &ObjectWrapper::getAttribute, pybind11::return_value_policy::take_ownership);
   theClass.def("__setattr__", &ObjectWrapper::setAttribute);
 }
