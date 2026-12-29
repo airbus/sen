@@ -1,0 +1,10 @@
+# $schema: ../base/schema.json
+# Runs the replayer's example until it has played its recording to the end.
+include:
+  - ../7_replayer/1_replayer_school.yaml
+
+load:
+  - name: py
+    group: 3
+    freqHz: 30
+    module: replay_to_the_end

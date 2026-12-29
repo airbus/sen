@@ -17,7 +17,12 @@ add_sen_package(
 )
 sen_enable_static_analysis(publish_types_manually)
 
+# The component ends the run itself, once it has looked for the types. --start-stop can end it before that.
 add_sen_run_smoke_test(
-  publish_types_manually DESCRIPTION "Starts and stops a component that publishes its types by hand."
+  publish_types_manually
+  DESCRIPTION
+  "Runs a component that publishes a type by hand and finds the types it needs."
+  NO_START_STOP
   CONFIG_FILE config/component.yaml
 )
+set_tests_properties(publish_types_manually PROPERTIES TIMEOUT 20)
