@@ -79,6 +79,39 @@ constexpr std::string_view timestampSuggestionMsg =
   R"(a valid timestamp string (e.g. "1970-01-01 00:00:00") or a number.)";
 constexpr std::string_view variantSuggestionMsg = R"(a valid variant object '{}' with "type" and "value" fields.)";
 
+/// How much a map or a list holds, nothing for any other value.
+[[nodiscard]] std::optional<std::size_t> sizeOfMapOrList(const Var& var) noexcept
+{
+  if (const auto* map = var.getIf<VarMap>(); map != nullptr)
+  {
+    return map->size();
+  }
+  if (const auto* list = var.getIf<VarList>(); list != nullptr)
+  {
+    return list->size();
+  }
+  return std::nullopt;
+}
+
+/// The type behind the aliases.
+[[nodiscard]] const Type& getActualType(const Type& type)
+{
+  const Type* actual = &type;
+  while (const auto* alias = actual->asAliasType())
+  {
+    actual = alias->getAliasedType().type();
+  }
+  return *actual;
+}
+
+/// Whether a value is an optional without a value, and the type needs one. A text needs none, it is empty then.
+[[nodiscard]] bool lacksItsValue(const Var& var, const Type& originType, const Type& type)
+{
+  const auto& actual = getActualType(type);
+  return var.isEmpty() && getActualType(originType).asOptionalType() != nullptr && actual.asOptionalType() == nullptr &&
+         !actual.isStringType();
+}
+
 //--------------------------------------------------------------------------------------------------------------
 // VariantAdapter
 //--------------------------------------------------------------------------------------------------------------
@@ -96,6 +129,9 @@ public:
 
 public:
   [[nodiscard]] const Result<void, std::string>& getResult() const noexcept { return result_; }
+
+  /// Why the value, or one inside it, is not of the kind that its type needs. One that was cut to a limit is.
+  [[nodiscard]] const std::optional<std::string>& getMisfit() const noexcept { return misfit_; }
 
 public:
   void apply(const Type& type) override { std::ignore = type; }
@@ -128,7 +164,8 @@ public:
       // if the enumeratorName is empty and the originType is a string, replace it with the first enum key (0)
       if (originType_ != nullptr && originType_->isStringType() && enumeratorName.empty())
       {
-        var_ = type.getEnumFromKey(0U)->key;
+        const auto* first = type.getEnumFromKey(0U);
+        var_ = first != nullptr ? first->key : type.getEnums().begin()->key;
         return;
       }
 
@@ -142,12 +179,18 @@ public:
         err.append(type.getQualifiedName());
         getLogger()->warn(err);
 
+        if (!enumeratorName.empty())
+        {
+          markMisfit(err);
+        }
         result_ = Err(std::move(err));
         return;
       }
       var_ = enumerator->key;
       return;
     }
+
+    checkIsSingleValue(type);
 
     // var was generated from an enum (is an integer)
     const auto key = var_.getCopyAs<uint32_t>();
@@ -160,7 +203,7 @@ public:
       {
         // get the origin enumerator and take the target enumerator that has the same name
         const auto* originEnum = enumType->getEnumFromKey(key);
-        enumerator = type.getEnumFromName(originEnum->name);
+        enumerator = originEnum != nullptr ? type.getEnumFromName(originEnum->name) : nullptr;
       }
     }
 
@@ -173,6 +216,11 @@ public:
       err.append(type.getQualifiedName());
       getLogger()->warn(err);
 
+      // the number of an enumerator that only the other class has can stand for another one in this
+      if (originType_ != nullptr)
+      {
+        markMisfit(err);
+      }
       result_ = Err(std::move(err));
       return;
     }
@@ -286,8 +334,10 @@ public:
     {
       if (const auto* enumType = originType_->asEnumType(); enumType != nullptr)
       {
-        const auto* enumerator = enumType->getEnumFromKey(var_.getCopyAs<uint32_t>());
-        var_ = enumerator->name;
+        if (const auto* enumerator = enumType->getEnumFromKey(var_.getCopyAs<uint32_t>()); enumerator != nullptr)
+        {
+          var_ = enumerator->name;
+        }
       }
     }
   }
@@ -311,6 +361,7 @@ public:
       err.append("Invalid format (not a map) for structure of type ");
       err.append(type.getQualifiedName());
 
+      markMisfit(err);
       result_ = Err(std::move(err));
       return;
     }
@@ -342,6 +393,7 @@ public:
         err.append(type.getQualifiedName());
 
         getLogger()->warn(err);
+        markMisfit(err);
         result_ = Err(std::move(err));
         return;
       }
@@ -349,7 +401,7 @@ public:
       // KeyedVar's inner Var is held via shared_ptr; outer copies share the storage
       // (Var copy is shallow over KeyedVar), so we must adapt in place - moving out
       // would empty the inner for every other holder of the same outer KeyedVar.
-      result_ = adaptVariant(*variantField->type, *std::get<1>(keyedVar), std::nullopt, useStrings_);
+      result_ = adaptInner(*variantField->type, *std::get<1>(keyedVar));
       if (result_.isError())
       {
         return;
@@ -379,6 +431,7 @@ public:
       err.append(R"(. Use { "type": "<type>", "value": <value> })");
       getLogger()->warn(err);
 
+      markMisfit(err);
       result_ = Err(err);
       return;
     }
@@ -392,6 +445,7 @@ public:
       err.append("Missing 'type' field for variant of type ");
       err.append(type.getQualifiedName());
       err.append(R"(. Use { "type": "<type>", "value": <value> })");
+      markMisfit(err);
       result_ = Err(err);
       return;
     }
@@ -431,6 +485,7 @@ public:
         }
 
         getLogger()->warn(err);
+        markMisfit(err);
         result_ = Err(std::move(err));
         return;
       }
@@ -448,6 +503,7 @@ public:
         err.append(type.getQualifiedName());
         getLogger()->warn(err);
 
+        markMisfit(err);
         result_ = Err(std::move(err));
         return;
       }
@@ -470,7 +526,7 @@ public:
     }
 
     SEN_ASSERT(fieldType.has_value() && "fieldType is required to adapt the variant.");
-    result_ = adaptVariant(*fieldType.value(), map["value"], std::nullopt, useStrings_);
+    result_ = adaptInner(*fieldType.value(), map["value"]);
   }
 
   void apply(const SequenceType& type) override
@@ -489,6 +545,7 @@ public:
       err.append(type.getQualifiedName());
       getLogger()->warn(err);
 
+      markMisfit(err);
       result_ = Err(std::move(err));
       return;
     }
@@ -518,7 +575,7 @@ public:
       for (auto& elem: list)
       {
         // adapt the element variant, and hold the first error as our result
-        auto elementResult = adaptVariant(*type.getElementType(), elem, std::nullopt, useStrings_);
+        auto elementResult = adaptInner(*type.getElementType(), elem);
         if (elementResult.isError() && result_.isOk())
         {
           result_ = elementResult;
@@ -530,7 +587,7 @@ public:
       for (auto& elem: list)
       {
         // adapt the element variant, and hold the first error as our result
-        auto elementResult = adaptVariant(*type.getElementType(), elem, std::nullopt, useStrings_);
+        auto elementResult = adaptInner(*type.getElementType(), elem);
         if (elementResult.isError() && result_.isOk())
         {
           result_ = elementResult;
@@ -557,13 +614,15 @@ public:
       return;
     }
 
+    checkIsSingleValue(type);
+
     // check if the origin type is a quantity (even if it was in an optional) and convert the units
     if (originType_ != nullptr)
     {
       auto originType = originType_;
       if (const auto* optionalType = originType_->asOptionalType(); optionalType != nullptr)
       {
-        originType = optionalType->getType()->asQuantityType();
+        originType = optionalType->getType().type();
       }
 
       if (const auto* originQuantity = originType->asQuantityType(); originQuantity != nullptr)
@@ -612,10 +671,7 @@ public:
     }
   }
 
-  void apply(const AliasType& type) override
-  {
-    result_ = adaptVariant(*type.getAliasedType(), var_, std::nullopt, useStrings_);
-  }
+  void apply(const AliasType& type) override { result_ = adaptInner(*type.getAliasedType(), var_); }
 
   void apply(const OptionalType& type) override
   {
@@ -649,10 +705,43 @@ public:
       }
     }
 
-    result_ = adaptVariant(*type.getType(), var_, std::nullopt, useStrings_);
+    result_ = adaptInner(*type.getType(), var_);
   }
 
 private:
+  /// Adapts a value inside this one, or this one to the type behind an alias or an optional.
+  [[nodiscard]] Result<void, std::string> adaptInner(const Type& type, Var& var)
+  {
+    VariantAdapter inner(var, nullptr, useStrings_);
+    type.accept(inner);
+    if (inner.misfit_.has_value())
+    {
+      markMisfit(*inner.misfit_);
+    }
+    return inner.result_;
+  }
+
+  /// Keeps the first reason. An empty map or list stands for no value, which every type takes.
+  void markMisfit(const std::string& why)
+  {
+    if (!misfit_.has_value() && sizeOfMapOrList(var_) != std::size_t {0U})
+    {
+      misfit_ = why;
+    }
+  }
+
+  /// A map or a list is converted to zero where a single value is needed.
+  void checkIsSingleValue(const Type& type)
+  {
+    if (sizeOfMapOrList(var_).has_value())
+    {
+      std::string err;
+      err.append("cannot convert a map or a list to ");
+      err.append(type.getName());
+      markMisfit(err);
+    }
+  }
+
   void warnDeprecatedEmptyInit(const Type* type, const bool isObject, std::string_view suggestion)
   {
     std::string warnMsg;
@@ -716,12 +805,15 @@ private:
           err.append(type.getQualifiedName());
 
           getLogger()->warn(err);
-          result_ = Err(std::move(err));
-          return;
+          if (result_.isOk())
+          {
+            result_ = Err(std::move(err));
+          }
+          continue;
         }
       }
 
-      auto fieldResult = adaptVariant(*field.type, map[field.name], std::nullopt, useStrings_);
+      auto fieldResult = adaptInner(*field.type, map[field.name]);
       if (fieldResult.isError() && result_.isOk())
       {
         result_ = fieldResult;
@@ -733,6 +825,7 @@ private:
   void adaptNative(const Type& type, std::string_view suggestion)
   {
     checkDeprecatedInit(&type, suggestion);
+    checkIsSingleValue(type);
     try
     {
       var_ = var_.getCopyAs<T, /*checkedConversion=*/true>();
@@ -748,6 +841,11 @@ private:
       err.append(suggestion);
 
       getLogger()->warn(err);
+      // a number that the type cannot hold is cut to the nearest that it can
+      if (!var_.holdsIntegralValue() && !var_.holdsFloatingPointValue())
+      {
+        markMisfit(err);
+      }
       result_ = Err(std::move(err));
     }
   }
@@ -757,6 +855,7 @@ private:
   const Type* originType_ = nullptr;  // type from which the Var was created (optional)
   bool useStrings_ = false;
   Result<void, std::string> result_;
+  std::optional<std::string> misfit_;
 };
 
 //--------------------------------------------------------------------------------------------------------------
@@ -1589,8 +1688,20 @@ void readFromStream(Var& var, InputStream& in, const Type& type)
 
 void writeToStream(const Var& var, OutputStream& out, const Type& type, MaybeConstTypeHandle<> originType)
 {
+  if (originType.has_value() && lacksItsValue(var, *originType.value(), type))
+  {
+    throwRuntimeError("the optional has no value, and one is needed");
+  }
+
   auto varCopy = var;
-  std::ignore = adaptVariant(type, varCopy, originType);
+  VariantAdapter adapter(varCopy, originType.has_value() ? originType.value().type() : nullptr);
+  type.accept(adapter);
+
+  // a default in its place would overwrite what the other side has, and nobody would know
+  if (const auto& misfit = adapter.getMisfit(); misfit.has_value())
+  {
+    throwRuntimeError(*misfit);
+  }
 
   StreamWriter writer(varCopy, out);
   type.accept(writer);

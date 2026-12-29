@@ -34,6 +34,7 @@
 #include <spdlog/spdlog.h>
 
 // std
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -63,20 +64,29 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
 
   if (!method->getArgs().empty())
   {
-    argsBuffer->reserve(args.size() * 14U);  // reserve some space for each argument NOLINT
-    ResizableBufferWriter writer(*argsBuffer);
-    OutputStream out(writer);
-
-    if (info_.writerSchema)
+    // a value that does not fit is the answer of the call, as with an object of the same program
+    try
     {
-      for (size_t i = 0; i < numOfArgs; ++i)
+      argsBuffer->reserve(args.size() * 14U);  // reserve some space for each argument NOLINT
+      ResizableBufferWriter writer(*argsBuffer);
+      OutputStream out(writer);
+
+      if (info_.writerSchema)
       {
-        writeToStream(args[i], out, *metaArgs[i].type);
+        for (size_t i = 0; i < numOfArgs; ++i)
+        {
+          writeToStream(args[i], out, *metaArgs[i].type);
+        }
+      }
+      else
+      {
+        serializeMethodArgumentsFromVariants(methodId, args, out);
       }
     }
-    else
+    catch (const std::exception& error)
     {
-      serializeMethodArgumentsFromVariants(methodId, args, out);
+      refuseCall(*method, std::move(onDone), std::string("The arguments do not fit: ") + error.what() + ".");
+      return;
     }
   }
 
@@ -395,6 +405,20 @@ bool RemoteObject::checkMemberTypesInSyncInDetail(MemberHash id) const noexcept
   }
 
   return false;
+}
+
+void RemoteObject::warnOfUnsentCall(const Method& method, const std::string& why) const
+{
+  if (std::find(unsentMethods_.begin(), unsentMethods_.end(), method.getId()) != unsentMethods_.end())
+  {
+    return;
+  }
+  unsentMethods_.push_back(method.getId());
+
+  SPDLOG_WARN("A call of {} on object {} was not sent. {} This is said once for each method of an object.",
+              method.getName(),
+              getName(),
+              why);
 }
 
 void RemoteObject::logEventArgsWarning(const std::string& eventName,

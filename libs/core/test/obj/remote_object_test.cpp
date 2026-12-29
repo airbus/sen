@@ -19,6 +19,7 @@
 #include "sen/core/meta/method.h"
 #include "sen/core/meta/native_types.h"
 #include "sen/core/meta/property.h"
+#include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/var.h"
@@ -35,12 +36,19 @@
 // google test
 #include <gtest/gtest.h>
 
+// spdlog
+#include <spdlog/logger.h>
+#include <spdlog/sinks/ringbuffer_sink.h>
+#include <spdlog/spdlog.h>
+
 // std
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -801,6 +809,113 @@ TEST(RemoteObject, AdaptRemoteCall_FailsOnArgumentMismatch)
 
   std::ignore = queue.executeAll();
   EXPECT_TRUE(errorHit);
+}
+
+namespace
+{
+
+/// How many lines the log gets of a call that was not sent.
+[[nodiscard]] std::size_t countUnsentCallsInTheLog(const std::function<void()>& work)
+{
+  const auto lines = std::make_shared<spdlog::sinks::ringbuffer_sink_st>(64U);
+  const auto before = spdlog::default_logger();
+  spdlog::set_default_logger(std::make_shared<spdlog::logger>("unsent", lines));
+  work();
+  spdlog::set_default_logger(before);
+
+  const auto said = lines->last_formatted();
+  return static_cast<std::size_t>(std::count_if(
+    said.begin(), said.end(), [](const std::string& line) { return line.find("was not sent") != std::string::npos; }));
+}
+
+}  // namespace
+
+/// @test
+/// A call whose arguments do not fit the class of the other program is not sent and throws nothing. The callback is
+/// given the error, and without one the log tells it once.
+/// @requirements(SEN-351, SEN-573)
+TEST(RemoteObject, TellsOfACallWhoseArgumentsDoNotFit)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto* method = example_class::ExampleClassInterface::meta()->searchMethodByName("setNextProp1");
+  const auto tank = sen::StructType::make({"Tank", "pkg.Tank", "", {{"litres", "", sen::UInt32Type::get()}}});
+
+  const std::vector<sen::Arg> argumentsThere {
+    {"prop1", {}, tank},                        // a text is no structure
+    {"prop1", {}, sen::UInt32Type::get()},      // a text that is no number
+    {"otherName", {}, sen::StringType::get()},  // nothing here has this name
+  };
+  for (const auto& argument: argumentsThere)
+  {
+    std::size_t sent = 0U;
+    auto info = createTestInfo(&queue,
+                               [&sent](auto...) -> sen::Result<CallId, std::string>
+                               {
+                                 ++sent;
+                                 return sen::Ok(CallId {1U});
+                               });
+    info.writerSchema = makeOtherVersion("setNextProp1", {argument});
+    const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+    std::size_t errors = 0U;
+    auto callback =
+      MethodCallback<void>(&queue, [&errors](const auto&, const auto& res) { errors += res.isError() ? 1U : 0U; });
+    EXPECT_NO_THROW(obj->adaptAndMakeRemoteCall<void>(
+      method->getId(), method, TransportMode::confirmed, std::move(callback), std::string("no number at all")));
+    std::ignore = queue.executeAll();
+    EXPECT_EQ(errors, 1U) << argument.name;
+
+    const auto setTwice = [&obj]()
+    {
+      obj->setNextProp1("no number at all");
+      obj->setNextProp1("again none");
+    };
+    EXPECT_EQ(countUnsentCallsInTheLog([&]() { EXPECT_NO_THROW(setTwice()); }), 1U) << argument.name;
+    EXPECT_EQ(sent, 0U) << argument.name;
+  }
+}
+
+/// @test
+/// A call by name with a value that does not fit throws nothing and is not sent, whether the other program has the same
+/// class or another one. The callback is given the error, and without one the log tells it once.
+/// @requirements(SEN-351)
+TEST(RemoteObject, TellsOfACallByNameWithAValueThatDoesNotFit)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto* method = example_class::ExampleClassInterface::meta()->searchMethodByName("setNextProp2");
+
+  for (const bool hasAnotherClass: {false, true})
+  {
+    std::size_t sent = 0U;
+    auto info = createTestInfo(&queue,
+                               [&sent](auto...) -> sen::Result<CallId, std::string>
+                               {
+                                 ++sent;
+                                 return sen::Ok(CallId {1U});
+                               });
+    if (hasAnotherClass)
+    {
+      info.writerSchema = makeOtherVersion("setNextProp2", {{"prop2", {}, sen::UInt64Type::get()}});
+    }
+    const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+    std::size_t errors = 0U;
+    auto callback =
+      MethodCallback<Var>(&queue, [&errors](const auto&, const auto& res) { errors += res.isError() ? 1U : 0U; });
+    EXPECT_NO_THROW(obj->invokeUntyped(method, {Var(std::string("no number at all"))}, std::move(callback)));
+    std::ignore = queue.executeAll();
+    EXPECT_EQ(errors, 1U) << hasAnotherClass;
+
+    const auto setTwice = [&]()
+    {
+      obj->invokeUntyped(method, {Var(std::string("no number at all"))}, {});
+      obj->invokeUntyped(method, {Var(std::string("again none"))}, {});
+    };
+    EXPECT_EQ(countUnsentCallsInTheLog([&]() { EXPECT_NO_THROW(setTwice()); }), 1U) << hasAnotherClass;
+    EXPECT_EQ(sent, 0U) << hasAnotherClass;
+  }
 }
 
 /// @test

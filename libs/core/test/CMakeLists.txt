@@ -135,6 +135,7 @@ add_sen_unit_test_suite(
   PRIVATE
   cpptrace::cpptrace
   nlohmann_json::nlohmann_json
+  spdlog::spdlog
   core_test_io_generated
   core_test_meta_generated
   core_test_obj_generated

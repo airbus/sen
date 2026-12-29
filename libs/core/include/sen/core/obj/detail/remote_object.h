@@ -229,6 +229,13 @@ private:
 
   virtual void cancelPendingCalls();
 
+  /// Tells of a call that is not sent: the callback is given the error, or the log a line when there is none.
+  template <typename R>
+  void refuseCall(const Method& method, MethodCallback<R>&& callback, const std::string& why) const;
+
+  /// Says in the log that a call nobody waits for was not sent, once for each method.
+  void warnOfUnsentCall(const Method& method, const std::string& why) const;
+
 private:
   using MutexLock = std::scoped_lock<std::recursive_mutex>;
   struct EventCallbackData
@@ -255,6 +262,7 @@ private:
 
   mutable RemoteObjectInfo info_;
   mutable PendingResponseContainerType pendingResponses_;
+  mutable std::vector<MemberHash> unsentMethods_;  // those that the log has told of
   mutable std::recursive_mutex pendingResponsesMutex_;
   std::atomic_uint32_t nextConnection_ = 1;
   std::atomic<TimeStamp> lastCommitTime_;
@@ -333,6 +341,27 @@ void RemoteObject::makeRemoteCall(MemberHash id,
   }
 }
 
+template <typename R>
+inline void RemoteObject::refuseCall(const Method& method, MethodCallback<R>&& callback, const std::string& why) const
+{
+  if (auto callbackLock = callback.lock(); callbackLock.isValid())
+  {
+    std::string err = "Cannot call remote method ";
+    err.append(method.getName());
+    err.append(". ");
+    err.append(why);
+
+    auto work = [res = std::move(err), callback = std::move(callback)]() mutable
+    { callback.invoke({}, Err(std::make_exception_ptr(std::runtime_error(res)))); };
+
+    callbackLock.pushAnswer(std::move(work), cannotBeDropped(method.getTransportMode()));
+  }
+  else
+  {
+    warnOfUnsentCall(method, why);
+  }
+}
+
 template <typename R, typename... Args>
 inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
                                                  const Method* readerMethod,
@@ -389,15 +418,24 @@ inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
 
   if (!readerArgs.empty())
   {
-    ResizableBufferWriter writer(*argsBuffer);
-    OutputStream out(writer);
-    VarList argsAsVariants {toVariant(args)...};
-
-    for (const auto& arg: writerArgs)
+    // an argument can have another name there, or a type that the value cannot take
+    try
     {
-      const auto readerArgIndex = readerMethod->getArgIndexFromNameHash(arg.getNameHash());
-      auto& varArg = argsAsVariants.at(readerArgIndex);
-      writeToStream(varArg, out, *arg.type, readerMethod->getArgs()[readerArgIndex].type);
+      ResizableBufferWriter writer(*argsBuffer);
+      OutputStream out(writer);
+      VarList argsAsVariants {toVariant(args)...};
+
+      for (const auto& arg: writerArgs)
+      {
+        const auto readerArgIndex = readerMethod->getArgIndexFromNameHash(arg.getNameHash());
+        auto& varArg = argsAsVariants.at(readerArgIndex);
+        writeToStream(varArg, out, *arg.type, readerMethod->getArgs()[readerArgIndex].type);
+      }
+    }
+    catch (const std::exception& error)
+    {
+      refuseCall(*readerMethod, std::move(callback), std::string("The arguments do not fit: ") + error.what() + ".");
+      return;
     }
   }
 
