@@ -184,6 +184,27 @@ function(add_properties_to_export_set target)
   endforeach()
 endfunction()
 
+# Adds import folders, given as `-i <folder>` pairs, to a target, leaving out those it already has
+function(sen_add_import_dirs target_name)
+  get_target_property(_known_dirs ${target_name} SEN_IMPORT_DIRS)
+  set(_new_dirs ${ARGN})
+  list(
+    REMOVE_ITEM
+    _new_dirs
+    -i
+    ${_known_dirs}
+  )
+  list(REMOVE_DUPLICATES _new_dirs)
+
+  foreach(_dir IN LISTS _new_dirs)
+    set_property(
+      TARGET ${target_name}
+      APPEND
+      PROPERTY SEN_IMPORT_DIRS -i ${_dir}
+    )
+  endforeach()
+endfunction()
+
 # Links a Sen dependency to a target, exporting Sen types if needed
 function(
   sen_add_dependency
@@ -198,15 +219,12 @@ function(
   # An installed dependency's SEN_IMPORT_DIRS names the tree that built it. A missing search
   # path is skipped, so this shadows rather than fails: where that tree is present, an import
   # can resolve from it instead of the installed interfaces.
-  get_target_property(_dep_install_imports ${dep_target_name} INSTALL_SEN_IMPORT_DIRS)
-  if(_dep_install_imports)
-    set_property(
-      TARGET ${target_name}
-      APPEND
-      PROPERTY SEN_IMPORT_DIRS ${_dep_install_imports}
-    )
-  else()
-    copy_target_property(${target_name} ${dep_target_name} SEN_IMPORT_DIRS)
+  get_target_property(_dep_imports ${dep_target_name} INSTALL_SEN_IMPORT_DIRS)
+  if(NOT _dep_imports)
+    get_target_property(_dep_imports ${dep_target_name} SEN_IMPORT_DIRS)
+  endif()
+  if(_dep_imports)
+    sen_add_import_dirs(${target_name} ${_dep_imports})
   endif()
 
   if(scope STREQUAL "PUBLIC")
