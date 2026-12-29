@@ -211,16 +211,22 @@ TEST_F(EtherTransportTest, TimerOperationsRemainSafeDuringShutdown)
       }
     });
 
+  // Without a pause this loop can keep the locks from the stop for a long time.
+  constexpr unsigned int timersBetweenPauses = 64U;
   std::atomic<bool> stopCreatingTimers {false};
   std::thread creator(
     [&]()
     {
-      while (!stopCreatingTimers)
+      for (unsigned int created = 1U; !stopCreatingTimers; ++created)
       {
         const auto id = transport->startTimer(std::chrono::hours(1), []() {});
         if (id != TimerId {0ULL})
         {
           std::ignore = transport->cancelTimer(id);
+        }
+        if (created % timersBetweenPauses == 0U)
+        {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
       }
     });
