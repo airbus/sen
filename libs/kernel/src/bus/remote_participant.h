@@ -9,6 +9,7 @@
 #define SEN_LIBS_KERNEL_SRC_BUS_REMOTE_PARTICIPANT_H
 
 // implementation
+#include "announced_object_ids.h"
 #include "bus/bus.h"
 #include "bus/session.h"
 #include "bus_protocol.stl.h"
@@ -407,6 +408,10 @@ private:
 
   /// Objects that are left out because their first values could not be read
   std::unordered_set<ObjectId> unreadableObjects_;
+
+  /// The ids of the objects this participant ever announced. An object is monitored, and then tracked, only after its
+  /// announcement. Guarded by the bus, which holds its lock on the remote participants while it hands over a message.
+  AnnouncedObjectIds announcedIds_;
 
   /// The objects that each of our started interests holds. Guarded by usageMutex_.
   std::unordered_map<InterestId, std::unordered_set<ObjectId>> heldObjects_;

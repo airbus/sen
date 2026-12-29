@@ -884,6 +884,12 @@ void RemoteParticipant::rcvControlMessage(InputStream& in)
 
 void RemoteParticipant::rcvObjectUpdate(const ObjectUpdateMessage& message)
 {
+  // A broadcast reaches every remote participant of the bus, and most of them do not own the object.
+  if (!announcedIds_.mayContain(message.objectId))
+  {
+    return;
+  }
+
   Lock lock(usageMutex_);
 
   monitoredObjects_.addUpdatesIfNeeded(message);
@@ -1160,6 +1166,11 @@ void RemoteParticipant::rcvEvents(InputStream& in)
   while (!in.atEnd())
   {
     readEventFromStream(in, eventData);
+
+    if (!announcedIds_.mayContain(eventData.producerId))
+    {
+      continue;
+    }
 
     // find the associated proxies
     RemoteObjectListPtr remotes;
@@ -1604,6 +1615,7 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
       us->sendControlMessage(us->getRemoteAddress(ownerId), PublicationRejection {{{id, interestId, Timeout {}}}});
     };
 
+    announcedIds_.add(object.id);
     const bool wasAway = !isHeld(object.id);
     monitoredObjects_.startMonitoring(object, wasAway, session_->getTransport(), std::move(timeoutCallback));
 
