@@ -16,6 +16,7 @@
 #include "sen/core/obj/subscription.h"
 #include "sen/kernel/component.h"
 #include "sen/kernel/component_api.h"
+#include "sen/kernel/kernel.h"
 #include "sen/kernel/kernel_config.h"
 #include "sen/kernel/test_kernel.h"
 #include "sen/kernel/tracer.h"
@@ -29,18 +30,22 @@
 // std
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <future>
 #include <memory>
+#include <mutex>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -336,6 +341,37 @@ TEST(TestKernel, repeatedNames)
 }
 
 /// @test
+/// A component starts when the code that configures the kernel does not give it a group.
+TEST(TestKernel, startsAComponentWithoutAGroup)
+{
+  std::promise<void> started;
+  auto startedFuture = started.get_future();
+
+  sen::kernel::TestComponent component;
+  component.onRun(
+    [&](auto& api)
+    {
+      started.set_value();
+      return api.execLoop(std::chrono::milliseconds(10), []() {});
+    });
+
+  sen::kernel::KernelConfig::ComponentToLoad toLoad;
+  toLoad.component.instance = &component;
+  toLoad.component.info.name = "withoutGroup";
+
+  sen::kernel::KernelConfig config;
+  auto params = config.getParams();
+  params.crashReportDisabled = true;
+  config.setParams(std::move(params));
+  config.addToLoad(std::move(toLoad));
+
+  sen::kernel::Kernel kernel(std::move(config));
+  std::ignore = kernel.run(sen::kernel::KernelBlockMode::doNotBlock);
+  EXPECT_EQ(startedFuture.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+  kernel.requestStop();
+}
+
+/// @test
 /// A component driving its own cycle can stamp what it sends with the time its data came from
 /// instead of the kernel's, which is what a bridge to a system with its own clock needs.
 TEST(TestKernel, commitStampsTheObjectsWithTheTimeGiven)
@@ -625,6 +661,52 @@ TEST(TestKernel, SafeTeardownWithPendingWork)
   sen::kernel::impl::MessageDispatcher::WorkItem work([buf = std::move(buffer)]() mutable {}, true);
   dispatcher->enqueueMessage(std::move(work));
   dispatcher.reset();
+}
+
+/// @test
+/// Runs work in the order it arrived. The first item waits up to 200 ms for another worker to run a later one.
+/// @requirements(SEN-369)
+TEST(TestKernel, MessageDispatcherKeepsArrivalOrder)
+{
+  constexpr int itemCount = 16;
+  constexpr auto timeForAnotherWorker = std::chrono::milliseconds(200);
+
+  std::mutex mutex;
+  std::condition_variable ran;
+  std::vector<int> order;
+
+  sen::kernel::impl::MessageDispatcher dispatcher(sen::kernel::getDefaultTracerFactory());
+
+  for (int i = 0; i < itemCount; ++i)
+  {
+    sen::kernel::impl::MessageDispatcher::WorkItem work(
+      [&mutex, &ran, &order, i, timeForAnotherWorker]()
+      {
+        std::unique_lock lock(mutex);
+        if (i == 0)
+        {
+          ran.wait_for(lock, timeForAnotherWorker, [&order]() { return !order.empty(); });
+        }
+        order.push_back(i);
+        ran.notify_all();
+      },
+      true);
+    dispatcher.enqueueMessage(std::move(work));
+  }
+
+  dispatcher.start();
+
+  {
+    std::unique_lock lock(mutex);
+    ASSERT_TRUE(ran.wait_for(
+      lock, std::chrono::seconds(10), [&order]() { return order.size() == static_cast<std::size_t>(itemCount); }));
+  }
+
+  dispatcher.stop();
+
+  std::vector<int> expected(itemCount);
+  std::iota(expected.begin(), expected.end(), 0);
+  EXPECT_EQ(order, expected);
 }
 
 /// @test

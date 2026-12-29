@@ -16,6 +16,7 @@ add_sen_unit_test_suite(
   precision_sleeper_test.cpp
   runner_schedule_test.cpp
   runtime_pacing_test.cpp
+  shared_library_name_test.cpp
   step_duration_test.cpp
   type_specs_utils_test.cpp
   test_kernel/test_kernel_test.cpp
@@ -58,6 +59,9 @@ target_include_directories(
 )
 
 target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue)
+
+# test_kernel_test.cpp loads this package by its name.
+add_dependencies(kernel_test my_package)
 
 set_target_properties(
   kernel_test PROPERTIES FOLDER "test" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"

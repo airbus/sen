@@ -13,7 +13,10 @@
 #  include "sen/core/base/assert.h"
 
 // std
+#  include <algorithm>
+#  include <cctype>
 #  include <filesystem>
+#  include <string>
 
 namespace sen::kernel
 {
@@ -35,9 +38,14 @@ void Win32OS::closeSharedLibrary(SharedLibrary& library) noexcept
 SharedLibrary Win32OS::openSharedLibrary(std::string_view path)
 {
   auto libraryPath = std::filesystem::path(path);
-  if (!libraryPath.has_extension())
+
+  // any ending but a library's is part of the name
+  auto ending = libraryPath.extension().string();
+  std::transform(
+    ending.begin(), ending.end(), ending.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  if (ending != ".dll" && ending != ".so" && ending != ".dylib")
   {
-    libraryPath.replace_extension(".dll");
+    libraryPath += ".dll";
   }
 
   void* handle = api_->LoadLibraryA(libraryPath.string().c_str());

@@ -125,6 +125,31 @@ TEST(VmTest, ArithmeticOperatorsEvaluate)
 }
 
 /// @test
+/// Combines IN and NOT IN with a condition before and after them, for each position of the value in the set.
+TEST(VmTest, MembershipCombinesWithOtherConditions)
+{
+  for (const auto* value: {"1", "2", "3"})
+  {
+    const std::string in = std::string(value) + " IN (1, 2, 3)";
+    const std::string notIn = std::string(value) + " NOT IN (1, 2, 3)";
+
+    EXPECT_TRUE(evaluate(query("1 = 1 AND " + in))) << in;
+    EXPECT_FALSE(evaluate(query("1 = 2 AND " + in))) << in;
+    EXPECT_TRUE(evaluate(query(in + " AND 1 = 1"))) << in;
+    EXPECT_FALSE(evaluate(query("1 = 2 OR " + notIn))) << notIn;
+    EXPECT_FALSE(evaluate(query(notIn + " OR 1 = 2"))) << notIn;
+
+    EXPECT_TRUE(evaluate(query(std::string(in).append(" AND ").append(in)))) << in;
+    EXPECT_FALSE(evaluate(query(std::string(notIn).append(" OR ").append(notIn)))) << notIn;
+    EXPECT_FALSE(evaluate(query("1 = 1 AND NOT (" + in + ")"))) << in;
+  }
+
+  EXPECT_FALSE(evaluate(query("1 = 1 AND 4 IN (1, 2, 3)")));
+  EXPECT_TRUE(evaluate(query("1 = 2 OR 4 NOT IN (1, 2, 3)")));
+  EXPECT_TRUE(evaluate(query("1 = 1 AND 4 NOT IN (1, 2, 3)")));
+}
+
+/// @test
 /// Evaluates the inequality and less-or-equal comparisons in a WHERE clause, with a true and a
 /// false outcome for each. These are the two comparisons the compiler tests leave out.
 TEST(VmTest, InequalityAndLessOrEqualEvaluate)
