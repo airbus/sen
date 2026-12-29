@@ -23,6 +23,7 @@ add_sen_unit_test_suite(
   bus/first_values_test.cpp
   stop_from_component_thread_test.cpp
   pipeline_frequency_test.cpp
+  bus/best_effort_size_test.cpp
   precision_sleeper_test.cpp
   runner_schedule_test.cpp
   runtime_pacing_test.cpp
