@@ -62,7 +62,7 @@ namespace
 // Constants
 //--------------------------------------------------------------------------------------------------------------
 
-constexpr auto defaultPipelineFreqHz = 30.0f;
+constexpr auto defaultPipelineFreqHz = 30.0;
 constexpr auto defaultPipelinePeriod = Duration::fromHertz(defaultPipelineFreqHz);
 constexpr uint64_t defaultMaxQueueSize = 0;
 constexpr auto defaultQueueEvictionPolicy = QueueEvictionPolicy::dropNewest;
