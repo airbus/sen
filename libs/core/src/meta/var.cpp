@@ -45,7 +45,19 @@ namespace sen
 
 void Var::swap(Var& rhs) noexcept { value_.swap(rhs); }
 
-bool Var::isEqual(const Var& rhs) const noexcept { return value_ == rhs.value_; }
+bool Var::isEqual(const Var& rhs) const noexcept
+{
+  const auto* keyed = getIf<KeyedVar>();
+  const auto* rhsKeyed = rhs.getIf<KeyedVar>();
+  if (keyed == nullptr || rhsKeyed == nullptr)
+  {
+    return value_ == rhs.value_;
+  }
+
+  const auto& [key, value] = *keyed;
+  const auto& [rhsKey, rhsValue] = *rhsKeyed;
+  return key == rhsKey && (value == rhsValue || (value && rhsValue && *value == *rhsValue));
+}
 
 namespace
 {
