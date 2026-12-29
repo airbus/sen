@@ -180,6 +180,11 @@ constexpr std::size_t maxVarDepth = 64;
 
 nlohmann::json varToJson(const sen::Var& var) { return walkVarToJson(var); }
 
+std::string toText(const nlohmann::json& json)
+{
+  return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+
 nlohmann::json varToWireJson(sen::Var var, const sen::Type& type)
 {
   // adaptVariant with useStrings=true rewrites every embedded KeyedVar to a VarMap with a string

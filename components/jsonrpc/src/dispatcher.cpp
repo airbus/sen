@@ -74,7 +74,7 @@ constexpr std::size_t outboundQueueSoftCap = 8192U;
 
 [[nodiscard]] std::string serializeSuccess(const nlohmann::json& id, const nlohmann::json& result)
 {
-  return nlohmann::json {{"jsonrpc", "2.0"}, {"result", result}, {"id", id}}.dump();
+  return toText(nlohmann::json {{"jsonrpc", "2.0"}, {"result", result}, {"id", id}});
 }
 
 [[nodiscard]] std::string serializeError(const nlohmann::json& id, const JsonRpcError& err)
@@ -85,7 +85,7 @@ constexpr std::size_t outboundQueueSoftCap = 8192U;
   {
     envelope["error"]["data"] = err.data.value();
   }
-  return envelope.dump();
+  return toText(envelope);
 }
 
 /// Three-state outcome of validating the JSON-RPC `id` field.
@@ -184,7 +184,8 @@ void respondWithEncodedInvokeResult(sen::impl::WorkQueue* workQueue,
      {
        if (result.isOk())
        {
-         sharedCtx->respond(sen::Ok(nlohmann::json(varToWireJson(result.getValue(), *method->getReturnType()).dump())));
+         sharedCtx->respond(
+           sen::Ok(nlohmann::json(toText(varToWireJson(result.getValue(), *method->getReturnType())))));
          return;
        }
        respondWithCallbackError(*sharedCtx, methodName, result.getError());
@@ -336,13 +337,13 @@ bool Dispatcher::enqueueOutbound(ConnectionId connectionId, std::string envelope
 
 void Dispatcher::pushNotification(ConnectionId connectionId,
                                   std::string_view method,
-                                  nlohmann::json params,
+                                  const nlohmann::json& params,
                                   bool reliable)
 {
   // Method names are dispatcher-controlled identifiers, so the envelope is built by string
   // append and skips JSON escaping. The assert pins that contract.
   SEN_DEBUG_ASSERT(method.find_first_of("\"\\\n\r\t") == std::string_view::npos);
-  auto paramsStr = std::move(params).dump();
+  const auto paramsStr = toText(params);
   std::string envelope;
   envelope.reserve(method.size() + paramsStr.size() + 32U);
   envelope.append(R"({"jsonrpc":"2.0","method":")");
@@ -517,14 +518,14 @@ void Dispatcher::flushObjectBundle(ConnectionId connId,
   }
   // Hand-build the envelope to skip per-flush nlohmann::json allocation. Trust model:
   // property names are kernel-meta identifiers (splice raw); interest + object names come
-  // from the wire (escape via nlohmann::json(...).dump()); values are already-validated
-  // JSON blobs (splice their dump()).
+  // from the wire (escape via toText); values are already-validated
+  // JSON blobs (splice their text).
   std::string envelope;
   envelope.reserve(128U + subs.dirtyProperties.size() * 64U);
   envelope.append(R"({"jsonrpc":"2.0","method":"propertyChanged","params":{"interestName":)");
-  envelope.append(nlohmann::json(interestName).dump());
+  envelope.append(toText(interestName));
   envelope.append(R"(,"objectName":)");
-  envelope.append(nlohmann::json(objectName).dump());
+  envelope.append(toText(objectName));
   envelope.append(R"(,"values":[)");
   bool firstValue = true;
   for (const auto& [propertyName, property]: subs.dirtyProperties)
@@ -538,7 +539,7 @@ void Dispatcher::flushObjectBundle(ConnectionId connId,
     envelope.append(propertyName);
     envelope.append(R"(","value":)");
     const auto value = varToWireJson(object->getPropertyUntyped(property), *property->getType());
-    envelope.append(nlohmann::json(value.dump()).dump());
+    envelope.append(toText(toText(value)));
     envelope.push_back('}');
   }
   envelope.append(R"(],"timestamp":")");

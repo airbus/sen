@@ -205,7 +205,7 @@ template <typename Range>
                          {"added", toAddedEntries(addedObjects)},
                          {"removed", nlohmann::json::array()},
                          {"types", std::move(types)},
-                         {"typeSchemas", typeSchemas.empty() ? std::string {} : typeSchemas.dump()}};
+                         {"typeSchemas", typeSchemas.empty() ? std::string {} : toText(typeSchemas)}};
 }
 
 /// `interestUpdate` body for an `onRemoved` batch: just the removed objects' names.
@@ -304,10 +304,10 @@ void emitAddedInterestUpdate(Dispatcher& dispatcher,
       }
       currentValues.push_back(nlohmann::json {
         {"propertyName", propertyName},
-        {"value", varToWireJson(sharedObject->getPropertyUntyped(property), *property->getType()).dump()}});
+        {"value", toText(varToWireJson(sharedObject->getPropertyUntyped(property), *property->getType()))}});
     }
   }
-  dispatcher.pushNotification(connId, "interestUpdate", std::move(envelope), /*reliable=*/true);
+  dispatcher.pushNotification(connId, "interestUpdate", envelope, /*reliable=*/true);
 }
 
 void rewireAddedBatch(Dispatcher& dispatcher,
@@ -645,7 +645,7 @@ std::string Server::getPropertyImpl(const std::string& interestName,
 
   auto object = requireObjectInInterest(it->second, "getProperty", objectName);
   const sen::Property& property = requireProperty(*object, "getProperty", propertyName);
-  return varToWireJson(object->getPropertyUntyped(&property), *property.getType()).dump();
+  return toText(varToWireJson(object->getPropertyUntyped(&property), *property.getType()));
 }
 
 namespace
@@ -665,7 +665,7 @@ void readObjectIntoState(const sen::Object& object, sen::Span<const std::string>
     }
     try
     {
-      auto encoded = varToWireJson(object.getPropertyUntyped(property), *property->getType()).dump();
+      auto encoded = toText(varToWireJson(object.getPropertyUntyped(property), *property->getType()));
       out.properties.push_back(PropertyValuePair {name, std::move(encoded)});
     }
     catch (const std::exception& e)

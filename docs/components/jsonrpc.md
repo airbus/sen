@@ -118,6 +118,9 @@ Server-pushed notifications:
 The full envelope shapes are defined in `jsonrpc.stl`, apart from `notificationsDropped`
 as noted above.
 
+A text of an object that is not UTF-8 arrives with U+FFFD in place of what JSON cannot carry.
+An object whose name is not UTF-8 is shown, but cannot be addressed by that name.
+
 ## Static file server
 
 `jsonrpc` ships an optional HTTP static-file responder that runs on the same listening

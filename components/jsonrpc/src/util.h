@@ -89,6 +89,10 @@ class Server;
 /// `metaArgs[i].type` and emitted as a JSON array entry. Used for event arg payloads.
 [[nodiscard]] nlohmann::json argListToWireJson(sen::VarList args, sen::Span<const sen::Arg> metaArgs);
 
+/// The text of `json` for a client. A text can hold bytes that are not UTF-8, which JSON cannot carry: U+FFFD stands in
+/// their place.
+[[nodiscard]] std::string toText(const nlohmann::json& json);
+
 /// Wire-shaped `CustomTypeSpec` for `customType`.
 [[nodiscard]] ::sen::kernel::CustomTypeSpec makeWireCustomTypeSpec(const sen::CustomType& customType);
 
