@@ -132,6 +132,17 @@ add_sen_integration_test(
 )
 
 add_sen_integration_test(
+  py_late_answer_test
+  DESCRIPTION
+  "Ignores the answer to a synchronous call from Python that already timed out."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/late_answer.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+add_sen_integration_test(
   py_object_errors_test
   DESCRIPTION
   "Refuses an unknown member, an unwritable property, a callback registration with the wrong number of arguments, and a method given too few arguments."
@@ -274,6 +285,8 @@ append_test_env_modification(
 )
 
 append_test_env_modification(py_wait_until_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(py_late_answer_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 append_test_env_modification(py_test_event_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 

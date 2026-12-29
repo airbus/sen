@@ -29,7 +29,6 @@
 #include <pybind11/pytypes.h>
 
 // std
-#include <atomic>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -76,6 +75,15 @@ void callScript(const std::string& member, const std::string& objectName, Call&&
   str[0] = static_cast<std::string::value_type>(std::tolower(str[0]));
   return str;
 }
+
+/// The outcome of a synchronous call.
+struct SyncCallState
+{
+  bool finished = false;
+  bool success = false;
+  std::string error;
+  Var result;
+};
 
 }  // namespace
 
@@ -281,15 +289,13 @@ pybind11::object ObjectWrapper::callMethod(const Method* method, const pybind11:
 
   if (api_->getSyncCalls())
   {
-    std::atomic_bool finishedCall = false;
-    bool success = false;
-    std::string errorString;
-    pybind11::object result = pybind11::none();
+    // shared with the callback, because an answer can arrive after the wait timed out
+    auto state = std::make_shared<SyncCallState>();
 
     obj_->invokeUntyped(method,
                         varList,
                         {workQueue_,
-                         [&errorString, &success, method, &finishedCall, &result](const MethodResult<Var>& var)
+                         [state](const MethodResult<Var>& var)
                          {
                            if (var.isError())
                            {
@@ -299,37 +305,32 @@ pybind11::object ObjectWrapper::callMethod(const Method* method, const pybind11:
                              }
                              catch (const std::exception& err)
                              {
-                               errorString = err.what();
+                               state->error = err.what();
                              }
                              catch (...)
                              {
-                               errorString = "unknown exception";
+                               state->error = "unknown exception";
                              }
-                             success = false;
                            }
                            else
                            {
-                             if (!method->getReturnType()->isVoidType())
-                             {
-                               result = toPython(var.getValue());
-                             }
-
-                             success = true;
+                             state->result = var.getValue();
+                             state->success = true;
                            }
-                           finishedCall = true;
+                           state->finished = true;
                          }});
 
-    if (auto calledIt = api_->waitUntilCpp([&finishedCall]() { return finishedCall.load(); }); !calledIt)
+    if (auto calledIt = api_->waitUntilCpp([&state]() { return state->finished; }); !calledIt)
     {
       throw pybind11::attribute_error("call time out");
     }
 
-    if (!success)
+    if (!state->success)
     {
-      throw pybind11::attribute_error(errorString);
+      throw pybind11::attribute_error(state->error);
     }
 
-    return result;
+    return method->getReturnType()->isVoidType() ? pybind11::none() : toPython(state->result);
   }
 
   // check if the user provides a callback for handling the result

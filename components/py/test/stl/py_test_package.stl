@@ -32,5 +32,6 @@ class TestObject
   var rate   : MaybeRate [writable];
 
   fn divide(a: f32, b: f32) -> f32;
+  fn answerLate(value: i32) -> i32 [deferred];  // the first call is answered during the second
   event divisionByZero();
 }
