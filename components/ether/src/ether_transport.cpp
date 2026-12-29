@@ -454,30 +454,41 @@ void EtherTransport::beamLost(const kernel::ProcessInfo& processInfo)
   }
 }
 
+void EtherTransport::connectTo(const kernel::ProcessInfo& process, std::vector<asio::ip::tcp::endpoint> endpoints)
+{
+  // create the process handler and make it start the connection
+  const auto handler = ProcessHandler::make(this, listener_, *io_, *tracer_);
+  {
+    Lock procLock(procMutex_);
+    processes_.push_back(handler);
+  }
+  handler->startConnection(process, std::move(endpoints));
+}
+
 void EtherTransport::detectedNewProcess(const BeamInfo& beam)
 {
+  if (beam.endpoints.empty())
+  {
+    getLogger()->warn("EtherTransport: a beam from host {} pid {} names no address, so it is ignored",
+                      beam.process.hostId,
+                      beam.process.processId);
+    return;
+  }
+
   // NOTE: in case the process ID matches, the host ID determines who starts the connection
   if (ownInfo_.processId > beam.process.processId ||
       (ownInfo_.processId == beam.process.processId && ownInfo_.hostId > beam.process.hostId))
   {
+    // the system is asked for its cards without the lock, which the sending needs
+    auto endpoints = orderEndpoints(beam, ownInfo_.hostId, getLocalInterfaces(config_));
     Lock procLock(procMutex_);
-
-    // collect end points
-    std::vector<asio::ip::basic_endpoint<asio::ip::tcp>> otherEndpoints;
-    otherEndpoints.reserve(beam.endpoints.size());
-    for (const auto& elem: beam.endpoints)
-    {
-      otherEndpoints.push_back(getAsioTcpEndpoint(elem));
-    }
 
     getLogger()->debug("EtherTransport: detectedNewProcess in session {}  host {} pid {}. Will start connection",
                        beam.process.sessionName,
                        beam.process.hostId,
                        beam.process.processId);
 
-    // create the process handler and make it start the connection
-    processes_.push_back(ProcessHandler::make(this, listener_, *io_, *tracer_));
-    processes_.back()->startConnection(std::move(otherEndpoints));
+    connectTo(beam.process, std::move(endpoints));
   }
   else
   {

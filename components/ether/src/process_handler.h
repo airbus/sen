@@ -20,14 +20,21 @@
 #include "sen/kernel/tracer.h"
 #include "sen/kernel/transport.h"
 
+// generated code
+#include "stl/sen/kernel/basic_types.stl.h"
+
 // asio
 #include <asio/io_context.hpp>
+#include <asio/ip/tcp.hpp>
 
 // std
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace sen::components::ether
 {
@@ -62,7 +69,11 @@ public:
 public:
   void stop() noexcept;
   void startHandlingIncomingConnection();
-  void startConnection(std::vector<asio::ip::basic_endpoint<asio::ip::tcp>> endpoints);
+
+  /// Connects to the first of these endpoints that takes the connection. When another process answers there, another
+  /// handler goes on with the rest.
+  void startConnection(const kernel::ProcessInfo& process, std::vector<asio::ip::tcp::endpoint> endpoints);
+
   [[nodiscard]] const kernel::ProcessInfo& getInfo() const noexcept { return info_; }
   [[nodiscard]] const kernel::ProcessId& getId() const noexcept { return procId_; }
 
@@ -105,7 +116,11 @@ private:
   void prepareTcpSourceSocket();
   void closeTcpSocket();
   void onConnected();
+  void tryNextEndpoint(const std::string& reason);
   void onDisconnected(const asio::error_code& err);
+
+  /// The connection has failed, and goes on at the next address when nobody has said hello at this one.
+  void onFailed(const asio::error_code& err);
   void unregisterRuntimePorts();
 
 private:
@@ -156,6 +171,8 @@ private:
   kernel::TransportListener* transportListener_;
   kernel::TransportListener::ByteBufferManager* transportListenerBufferManager_;
   kernel::ProcessInfo info_;
+  std::optional<kernel::ProcessInfo> wanted_;  // whom this side connects to, until that one says hello
+  std::vector<asio::ip::tcp::endpoint> untriedEndpoints_;
   kernel::ProcessId procId_;
   asio::ip::tcp::socket tcpSocket_;
   std::array<uint8_t, headerSize> tcpHeaderBuffer_;

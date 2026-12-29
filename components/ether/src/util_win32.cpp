@@ -11,11 +11,15 @@
 
 // os
 #  undef UNICODE
+#  include <asio/ip/network_v4.hpp>
 #  include <iphlpapi.h>
 #  include <mstcpip.h>
 #  include <winsock2.h>
 #  include <ws2ipdef.h>
 #  pragma comment(lib, "IPHLPAPI.lib")
+
+// std
+#  include <algorithm>
 
 namespace sen::components::ether
 {
@@ -73,6 +77,9 @@ std::vector<NetworkInterfaceInfo> getLocalInterfaces(const Configuration& config
 
             NetworkInterfaceInfo info;
             info.address = asio::ip::make_address_v4(ntohl(pInAddr->sin_addr.s_addr));  // NOLINT NOSONAR
+            // 255 stands for a length that is not valid
+            const auto prefix = std::min<unsigned short>(uaddr->OnLinkPrefixLength, 32U);
+            info.netmask = asio::ip::network_v4(info.address.to_v4(), prefix).netmask();
             info.deviceName = utf16ToUtf8(addr->FriendlyName);
 
             // if we have to use a specific network device, ignore the others

@@ -26,6 +26,9 @@
 // generated code
 #include "stl/configuration.stl.h"
 
+// asio
+#include <asio/ip/tcp.hpp>
+
 // std
 #include <algorithm>
 #include <chrono>
@@ -90,6 +93,9 @@ private:
   void processConnected(asio::ip::tcp::socket socket);
   void processDisconnected(ProcessHandler* process);
   void detectedNewProcess(const BeamInfo& beam);
+
+  /// Tries these endpoints one after the other until that process answers at one.
+  void connectTo(const kernel::ProcessInfo& process, std::vector<asio::ip::tcp::endpoint> endpoints);
 
   /// Gives a process that has to connect to this one some time to do it, and logs a warning if it does not.
   void awaitConnection(const BeamInfo& beam);

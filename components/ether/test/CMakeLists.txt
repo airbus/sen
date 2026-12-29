@@ -10,6 +10,7 @@ add_sen_unit_test_suite(
   bus_handler_test.cpp
   beam_tracker_test.cpp
   beamer_test.cpp
+  endpoint_order_test.cpp
   ether_transport_test.cpp
   peer_loss_test.cpp
   network_exclusion_test.cpp
@@ -21,6 +22,7 @@ add_sen_unit_test_suite(
   tcp_beam_tracker_test.cpp
   tcp_discovery_hub_test.cpp
   tcp_socket_test.cpp
+  multicast_beam_tracker_test.cpp
   multicast_socket_test.cpp
   send_task_test.cpp
   LINK_DEPS

@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cstdint>
 #include <future>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -55,7 +56,7 @@ public:
 
   void start(kernel::RunApi& /*api*/) override {}
 
-  void receive(kernel::RunApi& api, SessionPresenceBeam beam) { beamReceived(api, std::move(beam)); }
+  void receive(kernel::RunApi& api, SessionPresenceBeam beam) { beamReceived(api, std::move(beam), std::nullopt); }
 
   [[nodiscard]] const std::vector<BeamInfo>& getFound() const noexcept { return found_; }
 

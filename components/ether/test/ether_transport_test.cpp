@@ -57,6 +57,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -180,8 +181,13 @@ public:
     socket_.connect({asio::ip::address_v4::loopback(), port});
   }
 
-  /// Says who it is, and returns once the transport has taken note of it.
-  void introduce(const kernel::ProcessInfo& info)
+  /// Takes a connection of the transport.
+  explicit RemoteProcess(asio::ip::tcp::socket socket): socket_(std::move(socket)) {}
+
+  [[nodiscard]] asio::ip::tcp::socket& getSocket() noexcept { return socket_; }
+
+  /// Says who it is.
+  void sayHello(const kernel::ProcessInfo& info)
   {
     Hello hello {};
     hello.info = info;
@@ -189,7 +195,12 @@ public:
     hello.version.kernel = kernel::getKernelProtocolVersion();
     hello.version.ether = etherProtocolVersion;
     send(ControlMessage {hello});
+  }
 
+  /// Says who it is, and returns once the transport has taken note of it.
+  void introduce(const kernel::ProcessInfo& info)
+  {
+    sayHello(info);
     while (!std::holds_alternative<Ready>(receive()))
     {
       // the transport says hello first
@@ -229,6 +240,39 @@ private:
 private:
   asio::ip::tcp::socket socket_;
 };
+
+/// A program that the transport has to connect to, at one of these ports of this machine.
+[[nodiscard]] BeamInfo makeBeamAt(const EtherTransport& transport, const std::vector<uint16_t>& ports)
+{
+  BeamInfo beam {};
+  beam.process = transport.getOwnInfo();
+  beam.process.processId -= 1U;
+  for (const auto port: ports)
+  {
+    beam.endpoints.push_back({asio::ip::address_v4::loopback().to_uint(), port});
+  }
+  return beam;
+}
+
+/// Waits for the transport to connect here.
+[[nodiscard]] std::optional<RemoteProcess> waitForTransport(asio::io_context& io, asio::ip::tcp::acceptor& acceptor)
+{
+  std::optional<RemoteProcess> result;
+  acceptor.async_accept(
+    [&](const asio::error_code& error, asio::ip::tcp::socket socket)
+    {
+      if (!error)
+      {
+        result.emplace(std::move(socket));
+      }
+    });
+  io.restart();
+  io.run_for(std::chrono::seconds(30));
+  acceptor.cancel();
+  io.restart();
+  io.poll();
+  return result;
+}
 
 }  // namespace
 
@@ -667,6 +711,75 @@ TEST_F(EtherTransportTest, WaitsLongerWhenItsBeamsAreRare)
   transport->beamFound(makeBeam(*transport, 1U));
   ASSERT_TRUE(log.waitFor("process1 on otherHost"));
   EXPECT_EQ(log.count("has not done so within 1 s"), 1U);
+
+  transport->stop();
+}
+
+/// @test
+/// When another program answers at an address of the one that was found, it is left alone and the next address is
+/// tried.
+TEST_F(EtherTransportTest, GoesOnWhenAnotherProgramAnswers)
+{
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::seconds(10));
+  transport->start(&listener);
+
+  asio::io_context io;
+  asio::ip::tcp::acceptor neighbour(io, {asio::ip::address_v4::loopback(), 0U});
+  asio::ip::tcp::acceptor wanted(io, {asio::ip::address_v4::loopback(), 0U});
+  const auto beam = makeBeamAt(*transport, {neighbour.local_endpoint().port(), wanted.local_endpoint().port()});
+  transport->beamFound(beam);
+
+  auto wrong = waitForTransport(io, neighbour);
+  ASSERT_TRUE(wrong.has_value());
+  auto otherProcess = beam.process;
+  otherProcess.processId -= 1U;
+  wrong->sayHello(otherProcess);
+  EXPECT_TRUE(isClosedByTheOther(io, wrong->getSocket()));
+
+  auto right = waitForTransport(io, wanted);
+  ASSERT_TRUE(right.has_value());
+  right->introduce(beam.process);
+
+  transport->stop();
+}
+
+/// @test
+/// A program that announces no address is left out.
+TEST_F(EtherTransportTest, IgnoresAProgramWithoutAnAddress)
+{
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::seconds(10));
+  transport->start(&listener);
+
+  transport->beamFound(makeBeamAt(*transport, {}));
+  EXPECT_EQ(log.count("names no address"), 1U);
+
+  transport->stop();
+}
+
+/// @test
+/// When whatever answers at an address closes the connection before a hello, the next address is tried.
+TEST_F(EtherTransportTest, GoesOnWhenAnAddressClosesWithoutAHello)
+{
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::seconds(10));
+  transport->start(&listener);
+
+  asio::io_context io;
+  asio::ip::tcp::acceptor stranger(io, {asio::ip::address_v4::loopback(), 0U});
+  asio::ip::tcp::acceptor wanted(io, {asio::ip::address_v4::loopback(), 0U});
+  const auto beam = makeBeamAt(*transport, {stranger.local_endpoint().port(), wanted.local_endpoint().port()});
+  transport->beamFound(beam);
+
+  auto closing = waitForTransport(io, stranger);
+  ASSERT_TRUE(closing.has_value());
+  closing->getSocket().close();
+
+  auto right = waitForTransport(io, wanted);
+  ASSERT_TRUE(right.has_value());
+  right->introduce(beam.process);
 
   transport->stop();
 }

@@ -22,6 +22,7 @@
 
 // asio
 #include <asio/io_context.hpp>
+#include <asio/ip/address_v4.hpp>
 #include <asio/steady_timer.hpp>
 
 // std
@@ -33,6 +34,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <utility>
 
 namespace sen::components::ether
@@ -76,9 +78,10 @@ struct Track
   EnpointList oldEndpoints;  // the ones replaced last, not taken back
 
   [[nodiscard]] inline static std::unique_ptr<Track> make(const SessionPresenceBeam& beam,
+                                                          const std::optional<asio::ip::address_v4>& sender,
                                                           asio::io_context& io) noexcept
   {
-    Track track {{beam.info, beam.endpoints}, asio::steady_timer(io), {}};
+    Track track {{beam.info, beam.endpoints, sender}, asio::steady_timer(io), {}};
     return std::make_unique<Track>(std::move(track));
   }
 };
@@ -119,11 +122,20 @@ void BeamTrackerBase::notifyLost(const kernel::ProcessInfo& processInfo)
   }
 }
 
-void BeamTrackerBase::beamReceived(kernel::RunApi& api, SessionPresenceBeam&& beam)
+void BeamTrackerBase::beamReceived(kernel::RunApi& api,
+                                   SessionPresenceBeam&& beam,
+                                   const std::optional<asio::ip::address_v4>& sender)
 {
   std::scoped_lock<std::recursive_mutex> lock(tracksMutex_);
 
   logger_->trace("received beam {}:{}", beam.info.hostName, beam.info.sessionName);
+
+  // earlier releases announce 0.0.0.0 after each address of a Windows computer, and a connection to it stays on this
+  // computer
+  auto& endpoints = beam.endpoints;
+  std::ignore =
+    endpoints.erase(std::remove_if(endpoints.begin(), endpoints.end(), [](const auto& elem) { return elem.ip == 0U; }),
+                    endpoints.end());
 
   if (auto* existingTrack = findTrack(beam.info); existingTrack)
   {
@@ -134,6 +146,7 @@ void BeamTrackerBase::beamReceived(kernel::RunApi& api, SessionPresenceBeam&& be
       logger_->debug("beam {}:{} came back with new endpoints", beam.info.hostName, beam.info.sessionName);
       existingTrack->oldEndpoints = existingTrack->info.endpoints;
       existingTrack->info.endpoints = beam.endpoints;
+      existingTrack->info.sender = sender;
       notifyFound(existingTrack->info);
     }
 
@@ -143,7 +156,7 @@ void BeamTrackerBase::beamReceived(kernel::RunApi& api, SessionPresenceBeam&& be
   {
     logger_->trace("first time we see beam {}:{}", beam.info.hostName, beam.info.sessionName);
 
-    tracks_.push_back(Track::make(beam, io_));
+    tracks_.push_back(Track::make(beam, sender, io_));
 
     const auto& track = tracks_.back();
 

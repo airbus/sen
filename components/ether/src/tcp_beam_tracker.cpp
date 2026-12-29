@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -289,7 +290,7 @@ void TcpBeamTracker::receiveBeam(std::size_t length)
     {
       const std::vector<uint8_t> beamData(us->buffer_.begin(),
                                           us->buffer_.begin() + static_cast<std::ptrdiff_t>(length));
-      us->beamReceived(*us->api_, readFromBuffer<SessionPresenceBeam>(beamData));
+      us->beamReceived(*us->api_, readFromBuffer<SessionPresenceBeam>(beamData), std::nullopt);
     }
     catch (const std::exception& error)
     {
