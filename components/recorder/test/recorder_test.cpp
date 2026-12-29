@@ -95,6 +95,58 @@ TEST(RecorderTest, AutoStartReportsASelectionTheParserRefuses)
 }
 
 /// @test
+/// A recording that starts again soon after its last keyframe has a keyframe near its start too.
+/// @requirements(SEN-364)
+TEST(RecorderTest, ASecondRecordingHasAKeyframeNearItsStart)
+{
+  RecorderSetup setup({"SELECT * FROM local.test"}, true, std::chrono::seconds(10));
+  setup.step(12);
+  ASSERT_NE(setup.recorder, nullptr);
+  setup.recorder->stop();
+  setup.step(2);
+
+  setup.recorder->start();
+  setup.step(3);
+  setup.recorder->stop();
+  setup.step(2);
+
+  const sen::db::Input first(setup.archivePath.string(), setup.kernel->getTypes());
+  const sen::db::Input second(setup.archivePath.string() + "_1", setup.kernel->getTypes());
+  EXPECT_EQ(first.getSummary().keyframeCount, 1U);
+  EXPECT_EQ(second.getSummary().keyframeCount, 1U);
+}
+
+/// @test
+/// A recording that was stopped starts again, into an archive of its own, and records the object that is there.
+/// @requirements(SEN-364)
+TEST(RecorderTest, AStoppedRecordingStartsAgain)
+{
+  RecorderSetup setup;
+  setup.step(2);
+  ASSERT_NE(setup.recorder, nullptr);
+
+  // called through the component's queue: the writer keeps the order only of what one thread gives it
+  setup.recorder->stop();
+  setup.step(2);
+  ASSERT_EQ(setup.recorder->getState(), RecorderState::stopped);
+
+  setup.recorder->start();
+  setup.step(2);
+  EXPECT_EQ(setup.recorder->getState(), RecorderState::recording);
+  setup.recorder->stop();
+  setup.step(2);
+
+  sen::db::Input second(setup.archivePath.string() + "_1", setup.kernel->getTypes());
+  bool foundCreation = false;
+  for (auto cursor = second.begin(); !cursor.atEnd(); ++cursor)
+  {
+    const auto* creation = std::get_if<sen::db::Creation>(&cursor.get().payload);
+    foundCreation = foundCreation || (creation != nullptr && creation->getSnapshot().getName() == "testObj");
+  }
+  EXPECT_TRUE(foundCreation);
+}
+
+/// @test
 /// Writes a creation entry naming the tracked object's session and bus when an object is
 /// added during an auto-started recording, and a deletion entry carrying its object id when
 /// it is removed.
