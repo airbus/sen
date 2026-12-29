@@ -49,6 +49,7 @@
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1581,6 +1582,99 @@ TEST(TestKernel, ConcurrentSubscriptionDestruction)
   destroyerThread.join();
 
   SUCCEED();
+}
+
+/// @test
+/// A subscription moved by construction and then by assignment keeps its objects: an object that another component
+/// publishes afterwards reaches the last list, once, and neither list it was moved from, and its removal follows.
+/// @requirements(SEN-362)
+TEST(TestKernel, aMovedSubscriptionKeepsItsObjects)
+{
+  constexpr int maxSteps = 20;
+  auto object = std::make_shared<MyClassImpl>("published", sen::VarMap {});
+
+  std::shared_ptr<sen::ObjectSource> publisherSource;
+  std::atomic<bool> publish {false};
+  std::atomic<bool> unpublish {false};
+  sen::kernel::TestComponent publisher;
+  publisher.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      publisherSource = api.getSource("local.test");
+      return sen::kernel::done();
+    });
+  publisher.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            if (publish.exchange(false))
+                            {
+                              publisherSource->add(object);
+                            }
+                            if (unpublish.exchange(false))
+                            {
+                              publisherSource->remove(object);
+                            }
+                          });
+    });
+  publisher.onUnload(
+    [&](auto&& /*api*/)
+    {
+      publisherSource.reset();
+      return sen::kernel::done();
+    });
+
+  sen::Subscription<test::MyClassInterface> first;
+  std::optional<sen::Subscription<test::MyClassInterface>> second;
+  sen::Subscription<test::MyClassInterface> third;
+  sen::kernel::TestComponent reader;
+  reader.onRun(
+    [&](auto& api)
+    {
+      api.getTypes().add(test::MyClassInterface::meta());
+      first.attachTo(
+        api.getSource("local.test"), sen::Interest::make("SELECT test.MyClass FROM local.test", api.getTypes()), true);
+      second.emplace(std::move(first));
+      third = std::move(*second);
+      return api.execLoop(std::chrono::seconds(1), []() {});
+    });
+  reader.onUnload(
+    [&](auto&& /*api*/)
+    {
+      third.release();
+      return sen::kernel::done();
+    });
+
+  sen::kernel::KernelConfig config;
+  for (auto [component, name]: {std::pair {&publisher, "publisher"}, std::pair {&reader, "reader"}})
+  {
+    sen::kernel::KernelConfig::ComponentToLoad toLoad;
+    toLoad.component.instance = component;
+    toLoad.component.info.name = name;
+    toLoad.config.group = 2U;
+    config.addToLoad(std::move(toLoad));
+  }
+  sen::kernel::TestKernel kernel(std::move(config));
+  kernel.step();
+
+  publish = true;
+  for (int i = 0; i < maxSteps && third.list.getObjects().empty(); ++i)
+  {
+    kernel.step();
+  }
+  kernel.step(2U);
+  EXPECT_EQ(third.list.getObjects().size(), 1U);
+  EXPECT_TRUE(first.list.getObjects().empty());
+  EXPECT_TRUE(second->list.getObjects().empty());
+
+  unpublish = true;
+  for (int i = 0; i < maxSteps && !third.list.getObjects().empty(); ++i)
+  {
+    kernel.step();
+  }
+  EXPECT_TRUE(third.list.getObjects().empty());
 }
 
 /// @test

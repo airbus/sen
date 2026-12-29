@@ -60,6 +60,7 @@ public:  // actions towards participants
 public:  // implements ObjectProvider (public methods)
   void addListener(ObjectProviderListener* listener, bool notifyAboutExistingObjects) override;
   void removeListener(ObjectProviderListener* listener, bool notifyAboutExistingObjects) override;
+  void replaceListener(ObjectProviderListener* oldListener, ObjectProviderListener* newListener) override;
   [[nodiscard]] bool hasListener(ObjectProviderListener* listener) const noexcept override;
   [[nodiscard]] bool hasListeners() const noexcept override;
 
@@ -112,6 +113,13 @@ inline void ProxyManager::removeListener(ObjectProviderListener* listener, bool 
   // protect the call with a mutex
   Lock listenersLock(listenersMutex_);
   ObjectProvider::removeListener(listener, notifyAboutExistingObjects);
+}
+
+inline void ProxyManager::replaceListener(ObjectProviderListener* oldListener, ObjectProviderListener* newListener)
+{
+  // protect the call with a mutex
+  Lock listenersLock(listenersMutex_);
+  ObjectProvider::replaceListener(oldListener, newListener);
 }
 
 inline void ProxyManager::notifyObjectsAdded(const ObjectAdditionList& additions)

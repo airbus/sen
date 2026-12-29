@@ -672,6 +672,24 @@ void LocalParticipant::localSubscriberRemoved(ObjectProviderListener* listener, 
   }
 }
 
+void LocalParticipant::replaceSubscriber(ObjectProviderListener* oldListener, ObjectProviderListener* newListener)
+{
+  ObjectFilter::replaceSubscriber(oldListener, newListener);
+
+  // The managers of the objects of other participants keep the listener as well. Their lock is taken only once the
+  // filter's own is let go, because adding a subscriber takes the filter's first.
+  std::lock_guard<std::recursive_mutex> teardownLock(teardownMutex_);
+  if (tornDown_)
+  {
+    return;
+  }
+
+  for (const auto& proxyManager: interestsOnOthers_)
+  {
+    proxyManager->replaceListener(oldListener, newListener);
+  }
+}
+
 void LocalParticipant::remoteSubscriberAdded(const std::shared_ptr<Interest>& interest,
                                              RemoteParticipant* listener,
                                              bool notifyAboutExisting)

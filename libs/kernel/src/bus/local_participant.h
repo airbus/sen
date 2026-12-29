@@ -116,6 +116,9 @@ public:  // implements Participant
   /// The local object with the input id, or nullptr
   [[nodiscard]] const Object* objectIdUsed(ObjectId id) const;
 
+public:  // implements ObjectFilter
+  void replaceSubscriber(ObjectProviderListener* oldListener, ObjectProviderListener* newListener) final;
+
 public:  // implements ObjectSource
   bool add(const Span<NativeObjectPtr>& instances) final;
   void remove(const Span<NativeObjectPtr>& instances) final;
