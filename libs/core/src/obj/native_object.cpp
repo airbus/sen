@@ -18,6 +18,7 @@
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/connection_guard.h"
+#include "sen/core/obj/detail/class_levels.h"
 #include "sen/core/obj/detail/event_buffer.h"
 #include "sen/core/obj/detail/native_object_impl.h"
 #include "sen/core/obj/detail/work_queue.h"
@@ -25,6 +26,7 @@
 
 // std
 #include <algorithm>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -325,10 +327,11 @@ void NativeObject::commit(TimeStamp time)
   lastCommitTime_ = time;
   senImplCommitImpl(time);
 
-  if (nextValueSet_)
+  if (nextChangedLevels_ != 0U)
   {
-    nextValueSet_ = false;
     ++commitsWithChanges_;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index)
+    changedLevels_[commitsWithChanges_ % changedLevels_.size()] = std::exchange(nextChangedLevels_, 0U);
   }
 
   // Only this object's thread fills the queue, so its count is exact here.
@@ -336,6 +339,23 @@ void NativeObject::commit(TimeStamp time)
   {
     std::ignore = postCommitEvents_.executeAll();
   }
+}
+
+impl::ClassLevels NativeObject::getClassLevelsChangedSince(std::uint64_t commitWithChanges) const noexcept
+{
+  // a reader that starts now, or that is further behind than what is kept, has to look at every class
+  if (commitWithChanges > commitsWithChanges_ || commitsWithChanges_ - commitWithChanges > changedLevels_.size())
+  {
+    return impl::allClassLevels;
+  }
+
+  impl::ClassLevels levels = 0U;
+  for (auto commit = commitWithChanges; commit != commitsWithChanges_; ++commit)
+  {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index)
+    levels |= changedLevels_[(commit + 1U) % changedLevels_.size()];
+  }
+  return levels;
 }
 
 ObjectId NativeObject::getId() const noexcept { return id_; }

@@ -196,6 +196,7 @@ void NativeObjectProxy::drainInputs()
     {
       return;
     }
+    changedLevels_ = owner_->getClassLevelsChangedSince(drainedCommitsWithChanges_);
     drainedCommitsWithChanges_ = owner_->commitsWithChanges_;
     drainInputsImpl(lastCommitTime_);
   }

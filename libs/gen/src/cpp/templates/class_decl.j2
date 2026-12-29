@@ -281,6 +281,9 @@ class{% if publicSymbols %} SEN_EXPORT{% endif %} {{ localProxyName }}: public {
   SEN_NOCOPY_NOMOVE({{ localProxyName }})
   SEN_IMPL_GEN_LOCAL_PROXY_CLASS({{ localProxyName }})
 
+public:
+  static constexpr std::size_t senImplClassLevel = {% if inheritsFromLocalObject %}::sen::impl::NativeObjectProxy{% else %}{{ nonInterfaceParent.qualLocalProxyName }}{% endif %}::senImplClassLevel + 1U;
+
 ## for iface in interfacesToImplement
 ## if iface.hasMembers
 ## if length(iface.methods) != 0
@@ -1118,7 +1121,7 @@ void {{localName}}<P>::{{ prop.setter.name }}({{ passedType(prop) }} val)
 
 ## endif
 ## if prop.dynamic
-  auto writeLock = this->createWriterLock();
+  auto writeLock = this->createWriterLock(::sen::impl::getClassLevelBit({{ localProxyName }}::senImplClassLevel));
   flags_[{{ propertyIndex }}U].setValue({{ prop.name }}Prop_, val);  // NOLINT
   somePropertyIsDirty_ = true;
   valueWaitsForCommit_ = true;

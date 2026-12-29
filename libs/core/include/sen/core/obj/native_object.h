@@ -24,12 +24,14 @@
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/connection_guard.h"
+#include "sen/core/obj/detail/class_levels.h"
 #include "sen/core/obj/detail/event_buffer.h"
 #include "sen/core/obj/detail/native_object_impl.h"
 #include "sen/core/obj/detail/work_queue.h"
 #include "sen/core/obj/object.h"
 
 // std
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -228,8 +230,8 @@ protected:  // called by the generated code
   /// Queues a function (no specific task) into the work queue.
   void addWorkToQueue(sen::std_util::move_only_function<void()>&& call, bool forcePush) const;
 
-  /// Notes that the next commit changes a value. Called under the writer lock.
-  void senImplNoteNextValueSet() noexcept { nextValueSet_ = true; }
+  /// Notes that the next commit changes values, of whatever classes. Called under the writer lock.
+  void senImplNoteNextValueSet() noexcept { nextChangedLevels_ = impl::allClassLevels; }
 
   [[nodiscard]] impl::SerializableEventQueue* getOutputEventQueue() noexcept;
 
@@ -239,6 +241,9 @@ private:
   /// Called by the execution environment, replaces the queues
   /// the object uses to postpone pending work.
   void setQueues(impl::WorkQueue* workQueue, impl::SerializableEventQueue* eventQueue) noexcept;
+
+  /// The classes that the commits with changes after the given one changed. Called under the reader lock.
+  [[nodiscard]] impl::ClassLevels getClassLevelsChangedSince(std::uint64_t commitWithChanges) const noexcept;
 
   /// Whether somebody runs the work of this object. Nobody does once it is taken off.
   [[nodiscard]] bool hasWorkQueue() const noexcept;
@@ -271,11 +276,12 @@ private:
   using EventCallbackMap = std::unordered_map<MemberHash, EventCallbackInfo>;
 
 protected:
-  /// Locks the object to set a value, and notes that the next commit changes one.
-  [[nodiscard]] std::lock_guard<std::shared_mutex> createWriterLock() const
+  /// Locks the object to set a value, and notes that the next commit changes one in the given classes.
+  [[nodiscard]] std::lock_guard<std::shared_mutex> createWriterLock(
+    impl::ClassLevels levels = impl::allClassLevels) const
   {
     dataAccessMutex_.lock();
-    nextValueSet_ = true;
+    nextChangedLevels_ |= levels;
     return {dataAccessMutex_, std::adopt_lock};
   }
 
@@ -302,10 +308,12 @@ private:
   TimeStamp lastCommitTime_;
   // Number of commits that changed a value. Guarded by dataAccessMutex_.
   std::uint64_t commitsWithChanges_ = 0U;
+  // For each of the last commits that changed a value, the classes it changed. Guarded by dataAccessMutex_.
+  std::array<impl::ClassLevels, 4U> changedLevels_ {};
   mutable std::shared_mutex dataAccessMutex_;
   ObjectId id_;
-  // The next commit changes a value. Guarded by dataAccessMutex_.
-  mutable bool nextValueSet_ = false;
+  // The classes with a value that the next commit changes. Guarded by dataAccessMutex_.
+  mutable impl::ClassLevels nextChangedLevels_ = 0U;
   // Set by senImplNoteOwnClass().
   std::atomic_bool keepsDefaultUpdate_ = false;
   std::string name_;

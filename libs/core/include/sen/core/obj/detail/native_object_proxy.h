@@ -16,9 +16,11 @@
 #include "sen/core/meta/type.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/connection_guard.h"
+#include "sen/core/obj/detail/class_levels.h"
 #include "sen/core/obj/detail/proxy_object.h"
 
 // std
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -64,6 +66,15 @@ public:  // implements Object
 protected:  // called by the generated code
   void sendWork(std::function<void()>&& work, bool forcePush) const;
   virtual void drainInputsImpl(TimeStamp lastCommitTime) = 0;
+
+  /// The place of a class in the inheritance. Each generated proxy class adds one, and the owner takes it from there.
+  static constexpr std::size_t senImplClassLevel = 0U;
+
+  /// True if the owner may have changed a property of the class with this level since the last drain.
+  [[nodiscard]] bool senImplClassChanged(std::size_t level) const noexcept
+  {
+    return (changedLevels_ & getClassLevelBit(level)) != 0U;
+  }
   [[nodiscard]] virtual Var senImplGetPropertyImpl(MemberHash propertyId) const = 0;
   [[nodiscard]] ConnId senImplMakeConnectionId() const noexcept;
   void senImplEventEmitted(MemberHash id, std::function<VarList()>&& argsGetter, const EventInfo& info) final;
@@ -96,6 +107,7 @@ private:
   TimeStamp lastCommitTime_;
   // The owner's commitsWithChanges_ at the last drain. The initial value makes the first drain read every property.
   std::uint64_t drainedCommitsWithChanges_ = ~std::uint64_t {0U};
+  ClassLevels changedLevels_ = allClassLevels;
   std::unique_ptr<PropertyCallbackMap> propertyCallbacks_;
   std::recursive_mutex propertyCallbacksMutex_;
 };
