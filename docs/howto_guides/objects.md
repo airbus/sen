@@ -375,3 +375,7 @@ remove its objects.
 
 `onAdded` on the list is the same idea as the callback `selectAllFrom` takes, and the query shows a
 `WHERE` clause narrowing the interest to objects whose property has a particular value.
+
+You can give one list to several queries, with one call of `addSubscriber` for each. The list holds an
+object once, for as long as any of them finds it: `onAdded` tells of it when the first one does, and
+`onRemoved` when the last one no longer does.

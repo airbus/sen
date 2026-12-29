@@ -14,6 +14,7 @@
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/connection_guard.h"
+#include "sen/core/obj/interest.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
 #include "sen/core/obj/object_provider.h"
@@ -98,19 +99,51 @@ private:
   std::string name_ = "WrongTypeObject";
 };
 
-sen::ObjectAddition makeAddition(const std::shared_ptr<sen::Object>& obj)
+constexpr sen::InterestId firstQuery {1};
+constexpr sen::InterestId secondQuery {2};
+
+sen::ObjectAddition makeAddition(const std::shared_ptr<sen::Object>& obj, sen::InterestId query = firstQuery)
 {
   sen::ObjectInstanceDiscovery disc;
   disc.instance = obj;
   disc.id = obj->getId();
-  disc.interestId = sen::InterestId {1};
+  disc.interestId = query;
   disc.ownerId = sen::ObjectOwnerId {1};
   return disc;
 }
 
-sen::ObjectRemoval makeRemoval(const std::shared_ptr<sen::Object>& obj)
+sen::ObjectRemoval makeRemoval(const std::shared_ptr<sen::Object>& obj, sen::InterestId query = firstQuery)
 {
-  return {sen::InterestId {1}, obj->getId(), sen::ObjectOwnerId {1}};
+  return {query, obj->getId(), sen::ObjectOwnerId {1}};
+}
+
+/// What a list told: the name of each object, with a plus when it was added and a minus when it was removed.
+using DeliveryLog = std::vector<std::string>;
+
+void record(sen::ObjectList<DummyOwner>& list, DeliveryLog& log)
+{
+  const auto noteWith = [&log](const std::string& sign)
+  {
+    return [&log, sign](const auto& iterators)
+    {
+      for (const auto* object: iterators)
+      {
+        log.push_back(sign + object->getName());
+      }
+    };
+  };
+  std::ignore = list.onAdded(noteWith("+"));
+  std::ignore = list.onRemoved(noteWith("-"));
+}
+
+std::vector<std::string> namesOf(const sen::ObjectList<DummyOwner>& list)
+{
+  std::vector<std::string> names;
+  for (const auto* object: list.getObjects())
+  {
+    names.push_back(object->getName());
+  }
+  return names;
 }
 
 }  // namespace
@@ -242,14 +275,17 @@ TEST(ObjectList, TracksAndInvokesOnRemoved)
 }
 
 /// @test
-/// An object added again before its removal is told stays listed until its second removal.
+/// An object that comes back before its removal is told is listed once all along, and nobody is told that it left or
+/// came until its second removal.
 /// @requirements(SEN-362)
 TEST(ObjectList, KeepsAnObjectAddedAgainBeforeItsRemoval)
 {
   DummyObjectProvider provider;
   sen::ObjectList<DummyOwner> list(provider, 10U);
 
+  int additions = 0;
   int removals = 0;
+  std::ignore = list.onAdded([&](const auto& /*iterators*/) { ++additions; });
   std::ignore = list.onRemoved([&](const auto& /*iterators*/) { ++removals; });
 
   const auto obj1 = std::make_shared<DummyOwner>("Obj1");
@@ -257,15 +293,155 @@ TEST(ObjectList, KeepsAnObjectAddedAgainBeforeItsRemoval)
   provider.notifyObjectsAdded({makeAddition(obj1)});
   provider.notifyObjectsRemoved({makeRemoval(obj1)});
 
-  EXPECT_EQ(removals, 1);
+  EXPECT_EQ(additions, 1);
+  EXPECT_EQ(removals, 0);
   EXPECT_EQ(list.getObjects().size(), 1U);
   EXPECT_EQ(list.getUntypedObjects().size(), 1U);
 
   provider.notifyObjectsRemoved({makeRemoval(obj1)});
 
-  EXPECT_EQ(removals, 2);
+  EXPECT_EQ(removals, 1);
   EXPECT_TRUE(list.getObjects().empty());
   EXPECT_TRUE(list.getUntypedObjects().empty());
+}
+
+/// @test
+/// A list of two queries that show the same object holds it once. It is told as added by the first query and as removed
+/// by the last one, whichever of them lets it go first.
+/// @requirements(SEN-362)
+TEST(ObjectList, HoldsAnObjectOfTwoQueriesOnce)
+{
+  for (const bool firstLeavesFirst: {true, false})
+  {
+    SCOPED_TRACE(firstLeavesFirst);
+    DummyObjectProvider first;
+    DummyObjectProvider second;
+    sen::ObjectList<DummyOwner> list(first, 10U);
+    second.addListener(&list, true);
+    DeliveryLog told;
+    record(list, told);
+
+    const auto obj1 = std::make_shared<DummyOwner>("Obj1");
+    first.notifyObjectsAdded({makeAddition(obj1, firstQuery)});
+    second.notifyObjectsAdded({makeAddition(obj1, secondQuery)});
+    EXPECT_EQ(told, (DeliveryLog {"+Obj1"}));
+    EXPECT_EQ(namesOf(list), (std::vector<std::string> {"Obj1"}));
+    EXPECT_EQ(list.getUntypedObjects().size(), 1U);
+
+    (firstLeavesFirst ? first : second)
+      .notifyObjectsRemoved({makeRemoval(obj1, firstLeavesFirst ? firstQuery : secondQuery)});
+    EXPECT_EQ(told, (DeliveryLog {"+Obj1"}));
+    EXPECT_EQ(namesOf(list), (std::vector<std::string> {"Obj1"}));
+
+    (firstLeavesFirst ? second : first)
+      .notifyObjectsRemoved({makeRemoval(obj1, firstLeavesFirst ? secondQuery : firstQuery)});
+    EXPECT_EQ(told, (DeliveryLog {"+Obj1", "-Obj1"}));
+    EXPECT_TRUE(list.getObjects().empty());
+    EXPECT_TRUE(list.getUntypedObjects().empty());
+
+    // nothing is left of it, so it is new when it comes back
+    first.notifyObjectsAdded({makeAddition(obj1, firstQuery)});
+    first.notifyObjectsRemoved({makeRemoval(obj1, firstQuery)});
+    EXPECT_EQ(told, (DeliveryLog {"+Obj1", "-Obj1", "+Obj1", "-Obj1"}));
+    EXPECT_TRUE(list.getObjects().empty());
+  }
+}
+
+/// @test
+/// A query that shows objects of another one and new ones tells of the new ones alone. The others keep their place in
+/// the list, also when that query lets go of all of its objects.
+/// @requirements(SEN-362)
+TEST(ObjectList, TellsOfTheNewObjectsOfASecondQueryAlone)
+{
+  DummyObjectProvider first;
+  DummyObjectProvider second;
+  sen::ObjectList<DummyOwner> list(first, 10U);
+  second.addListener(&list, true);
+  DeliveryLog told;
+  record(list, told);
+
+  const auto alpha = std::make_shared<DummyOwner>("alpha");
+  const auto bravo = std::make_shared<DummyOwner>("bravo");
+  const auto charlie = std::make_shared<DummyOwner>("charlie");
+  first.notifyObjectsAdded({makeAddition(bravo, firstQuery)});
+  second.notifyObjectsAdded(
+    {makeAddition(alpha, secondQuery), makeAddition(bravo, secondQuery), makeAddition(charlie, secondQuery)});
+  EXPECT_EQ(told, (DeliveryLog {"+bravo", "+alpha", "+charlie"}));
+  EXPECT_EQ(namesOf(list), (std::vector<std::string> {"bravo", "alpha", "charlie"}));
+
+  second.notifyObjectsRemoved(
+    {makeRemoval(alpha, secondQuery), makeRemoval(bravo, secondQuery), makeRemoval(charlie, secondQuery)});
+  EXPECT_EQ(told, (DeliveryLog {"+bravo", "+alpha", "+charlie", "-alpha", "-charlie"}));
+  EXPECT_EQ(namesOf(list), (std::vector<std::string> {"bravo"}));
+}
+
+/// @test
+/// An instance that takes the place of another one with the same id is told once, as is the end of the one it replaces,
+/// also when two queries show both of them in turn. The list ends with the new instance.
+/// @requirements(SEN-362)
+TEST(ObjectList, TakesTheNewInstanceOfAnObjectOfTwoQueries)
+{
+  DummyObjectProvider first;
+  DummyObjectProvider second;
+  sen::ObjectList<sen::Object> list(first, 10U);
+  second.addListener(&list, true);
+
+  std::vector<sen::Object*> added;
+  std::vector<sen::Object*> removed;
+  std::ignore =
+    list.onAdded([&](const auto& iterators) { added.insert(added.end(), iterators.begin(), iterators.end()); });
+  std::ignore =
+    list.onRemoved([&](const auto& iterators) { removed.insert(removed.end(), iterators.begin(), iterators.end()); });
+
+  const auto before = std::make_shared<WrongTypeObject>(sen::ObjectId {1U});
+  const auto after = std::make_shared<WrongTypeObject>(sen::ObjectId {1U});
+  first.notifyObjectsAdded({makeAddition(before, firstQuery)});
+  second.notifyObjectsAdded({makeAddition(before, secondQuery)});
+
+  first.notifyObjectsAdded({makeAddition(after, firstQuery)});
+  first.notifyObjectsRemoved({makeRemoval(before, firstQuery)});
+  EXPECT_EQ(added, (std::vector<sen::Object*> {before.get(), after.get()}));
+  EXPECT_TRUE(removed.empty());
+
+  second.notifyObjectsAdded({makeAddition(after, secondQuery)});
+  second.notifyObjectsRemoved({makeRemoval(before, secondQuery)});
+  EXPECT_EQ(added, (std::vector<sen::Object*> {before.get(), after.get()}));
+  EXPECT_EQ(removed, (std::vector<sen::Object*> {before.get()}));
+  ASSERT_EQ(list.getObjects().size(), 1U);
+  EXPECT_EQ(list.getObjects().front(), after.get());
+
+  first.notifyObjectsRemoved({makeRemoval(after, firstQuery)});
+  EXPECT_EQ(list.getObjects().size(), 1U);
+  second.notifyObjectsRemoved({makeRemoval(after, secondQuery)});
+  EXPECT_EQ(removed, (std::vector<sen::Object*> {before.get(), after.get()}));
+  EXPECT_TRUE(list.getObjects().empty());
+}
+
+/// @test
+/// A list that is moved takes along which of its objects a second query shows as well.
+/// @requirements(SEN-362)
+TEST(ObjectList, TakesTheObjectsOfTwoQueriesAlongInAMove)
+{
+  DummyObjectProvider first;
+  DummyObjectProvider second;
+  sen::ObjectList<DummyOwner> list(first, 10U);
+  second.addListener(&list, true);
+  const auto obj1 = std::make_shared<DummyOwner>("Obj1");
+  first.notifyObjectsAdded({makeAddition(obj1, firstQuery)});
+  second.notifyObjectsAdded({makeAddition(obj1, secondQuery)});
+
+  sen::ObjectList<DummyOwner> moved(std::move(list));
+  first.replaceListener(&list, &moved);
+  second.replaceListener(&list, &moved);
+  DeliveryLog told;
+  record(moved, told);
+  EXPECT_EQ(told, (DeliveryLog {"+Obj1"}));
+
+  first.notifyObjectsRemoved({makeRemoval(obj1, firstQuery)});
+  EXPECT_EQ(namesOf(moved), (std::vector<std::string> {"Obj1"}));
+  second.notifyObjectsRemoved({makeRemoval(obj1, secondQuery)});
+  EXPECT_EQ(told, (DeliveryLog {"+Obj1", "-Obj1"}));
+  EXPECT_TRUE(moved.getObjects().empty());
 }
 
 /// @test
