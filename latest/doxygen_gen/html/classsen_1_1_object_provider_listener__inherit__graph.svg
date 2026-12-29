@@ -299,7 +299,7 @@
 <!-- Node8 -->
 <g id="Node000008" class="node">
 <title>Node8</title>
-<g id="a_Node000008"><a xlink:href="classsen_1_1_object_list.html" target="_top" xlink:title="A list of objects that is managed by some source based on user&#45;expressed interests.">
+<g id="a_Node000008"><a xlink:href="classsen_1_1_object_list.html" target="_top" xlink:title="A list of objects that is managed by some source based on user&#45;expressed interests....">
 <polygon fill="white" stroke="transparent" points="1006,-270 894,-270 894,-101 1006,-101 1006,-270"/>
 <text text-anchor="start" x="905" y="-257.5" font-family="Helvetica,sans-Serif" font-size="10.00">sen::ObjectList&lt; T &gt;</text>
 <text text-anchor="start" x="898" y="-242.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>

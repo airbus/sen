@@ -22,20 +22,20 @@
 <text text-anchor="start" x="10.5" y="-328.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
 <text text-anchor="start" x="21.5" y="-328.5" font-family="Helvetica,sans-Serif" font-size="10.00">update()</text>
 <text text-anchor="start" x="10.5" y="-313.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-313.5" font-family="Helvetica,sans-Serif" font-size="10.00">unregistered()</text>
+<text text-anchor="start" x="21.5" y="-313.5" font-family="Helvetica,sans-Serif" font-size="10.00">needsUpdate()</text>
 <text text-anchor="start" x="10.5" y="-298.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-298.5" font-family="Helvetica,sans-Serif" font-size="10.00">needsPreDrainOrPreCommit()</text>
+<text text-anchor="start" x="21.5" y="-298.5" font-family="Helvetica,sans-Serif" font-size="10.00">senImplNoteOwnClass()</text>
 <text text-anchor="start" x="10.5" y="-283.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-283.5" font-family="Helvetica,sans-Serif" font-size="10.00">preDrain()</text>
+<text text-anchor="start" x="21.5" y="-283.5" font-family="Helvetica,sans-Serif" font-size="10.00">unregistered()</text>
 <text text-anchor="start" x="10.5" y="-268.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-268.5" font-family="Helvetica,sans-Serif" font-size="10.00">preCommit()</text>
+<text text-anchor="start" x="21.5" y="-268.5" font-family="Helvetica,sans-Serif" font-size="10.00">needsPreDrainOrPreCommit()</text>
 <text text-anchor="start" x="10.5" y="-253.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-253.5" font-family="Helvetica,sans-Serif" font-size="10.00">setNextPropertyUntyped()</text>
+<text text-anchor="start" x="21.5" y="-253.5" font-family="Helvetica,sans-Serif" font-size="10.00">preDrain()</text>
 <text text-anchor="start" x="10.5" y="-238.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-238.5" font-family="Helvetica,sans-Serif" font-size="10.00">getNextPropertyUntyped()</text>
+<text text-anchor="start" x="21.5" y="-238.5" font-family="Helvetica,sans-Serif" font-size="10.00">preCommit()</text>
 <text text-anchor="start" x="10.5" y="-223.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>
-<text text-anchor="start" x="21.5" y="-223.5" font-family="Helvetica,sans-Serif" font-size="10.00">getId()</text>
-<text text-anchor="start" x="21.5" y="-208.5" font-family="Helvetica,sans-Serif" font-size="10.00">and 9 more...</text>
+<text text-anchor="start" x="21.5" y="-223.5" font-family="Helvetica,sans-Serif" font-size="10.00">setNextPropertyUntyped()</text>
+<text text-anchor="start" x="21.5" y="-208.5" font-family="Helvetica,sans-Serif" font-size="10.00">and 11 more...</text>
 <text text-anchor="start" x="11" y="-193.5" font-family="Helvetica,sans-Serif" font-size="10.00">#</text>
 <text text-anchor="start" x="21.5" y="-193.5" font-family="Helvetica,sans-Serif" font-size="10.00">NativeObject()</text>
 <text text-anchor="start" x="11" y="-178.5" font-family="Helvetica,sans-Serif" font-size="10.00">#</text>

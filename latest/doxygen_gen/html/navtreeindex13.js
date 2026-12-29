@@ -1,5 +1,8 @@
 var NAVTREEINDEX13 =
 {
+"group__kernel.html#gaf1edbd1327904c8cb1ba7867180ba4b5":[0,1,30],
+"group__kernel.html#gafcf24306f222d884d6d6483f3f82bcab":[0,1,20],
+"group__kernel.html#structsen_1_1kernel_1_1_component_context":[0,1,9],
 "group__kernel.html#structsen_1_1kernel_1_1_participant_addr":[0,1,14],
 "group__kernel.html#structsen_1_1kernel_1_1_transport_stats":[0,1,17],
 "group__lang.html":[0,0,3],
@@ -246,8 +249,5 @@ var NAVTREEINDEX13 =
 "group__lang.html#structsen_1_1lang_1_1_stl_interface_statement":[0,0,3,39],
 "group__lang.html#structsen_1_1lang_1_1_stl_literal_expr":[0,0,3,5],
 "group__lang.html#structsen_1_1lang_1_1_stl_logical_expr":[0,0,3,7],
-"group__lang.html#structsen_1_1lang_1_1_stl_optional_type_statement":[0,0,3,34],
-"group__lang.html#structsen_1_1lang_1_1_stl_package_statement":[0,0,3,21],
-"group__lang.html#structsen_1_1lang_1_1_stl_quantity_statement":[0,0,3,30],
-"group__lang.html#structsen_1_1lang_1_1_stl_sequence_statement":[0,0,3,31]
+"group__lang.html#structsen_1_1lang_1_1_stl_optional_type_statement":[0,0,3,34]
 };

@@ -40,7 +40,7 @@
 <area shape="poly" id="edge94_Node000008_Node000013" title=" " alt="" coords="482,331,530,325,531,331,482,336"/>
 <area shape="rect" id="Node000014" href="$classsen_1_1_muxed_provider_listener.html" title="An extended ObjectProviderListener that works together with ObjectMux and notifies when objects provi..." alt="" coords="535,361,719,387"/>
 <area shape="poly" id="edge95_Node000008_Node000014" title=" " alt="" coords="483,355,535,361,534,366,482,360"/>
-<area shape="rect" id="Node000015" href="$classsen_1_1_object_list.html" title="A list of objects that is managed by some source based on user&#45;expressed interests." alt="" coords="556,411,697,436"/>
+<area shape="rect" id="Node000015" href="$classsen_1_1_object_list.html" title="A list of objects that is managed by some source based on user&#45;expressed interests...." alt="" coords="556,411,697,436"/>
 <area shape="poly" id="edge96_Node000008_Node000015" title=" " alt="" coords="428,361,531,395,576,408,574,413,530,401,426,366"/>
 <area shape="rect" id="Node000016" href="$classsen_1_1_object_ref.html" title="Object references may or may not hold an object instance. Their value is set by a provider based on s..." alt="" coords="556,460,697,485"/>
 <area shape="poly" id="edge98_Node000008_Node000016" title=" " alt="" coords="406,365,462,405,532,445,567,457,565,462,530,450,459,410,403,369"/>

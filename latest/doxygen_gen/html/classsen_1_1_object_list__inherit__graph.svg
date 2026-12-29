@@ -11,7 +11,7 @@
 <!-- Node1 -->
 <g id="Node000001" class="node">
 <title>Node1</title>
-<g id="a_Node000001"><a xlink:title="A list of objects that is managed by some source based on user&#45;expressed interests.">
+<g id="a_Node000001"><a xlink:title="A list of objects that is managed by some source based on user&#45;expressed interests....">
 <polygon fill="#999999" stroke="transparent" points="121.5,-169 9.5,-169 9.5,0 121.5,0 121.5,-169"/>
 <text text-anchor="start" x="20.5" y="-156.5" font-family="Helvetica,sans-Serif" font-size="10.00">sen::ObjectList&lt; T &gt;</text>
 <text text-anchor="start" x="13.5" y="-141.5" font-family="Helvetica,sans-Serif" font-size="10.00">+</text>

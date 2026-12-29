@@ -12,7 +12,7 @@
 <area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="857,265,857,416,852,416,852,265"/>
 <area shape="rect" id="Node000007" href="$classsen_1_1_muxed_provider_listener.html" title="An extended ObjectProviderListener that works together with ObjectMux and notifies when objects provi..." alt="" coords="971,483,1173,609"/>
 <area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="941,261,961,297,1009,394,1048,482,1044,484,1004,396,956,300,936,264"/>
-<area shape="rect" id="Node000008" href="$classsen_1_1_object_list.html" title="A list of objects that is managed by some source based on user&#45;expressed interests." alt="" coords="1197,433,1347,659"/>
+<area shape="rect" id="Node000008" href="$classsen_1_1_object_list.html" title="A list of objects that is managed by some source based on user&#45;expressed interests...." alt="" coords="1197,433,1347,659"/>
 <area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="956,156,1014,179,1076,210,1136,249,1187,297,1210,328,1228,362,1254,432,1249,434,1224,364,1206,331,1183,300,1132,253,1073,214,1012,184,954,161"/>
 <area shape="rect" id="Node000009" href="$classsen_1_1_object_mux.html" title="Converts multiple object providers into one. Providers might reside in different threads...." alt="" coords="1371,299,1602,793"/>
 <area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="956,138,1050,156,1156,186,1210,207,1264,232,1314,262,1360,297,1373,308,1369,312,1357,301,1311,266,1261,237,1208,212,1154,191,1048,161,955,143"/>

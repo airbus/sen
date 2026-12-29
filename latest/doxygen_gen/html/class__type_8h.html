@@ -217,7 +217,9 @@ Functions</h2></td></tr>
 <div class="line">}                                                                                                                    \</div>
 <div class="line"><span class="keywordtype">void</span> make##classname(<span class="keyword">const</span> std::string&amp; name, const ::sen::VarMap&amp; args, <a class="code hl_typedef" href="group__types.html#ga0ae0a7e64416c5ec96d99986e961584b">::sen::InstanceStorageType</a>&amp; outputStorage)  \</div>
 <div class="line">{                                                                                                                    \</div>
-<div class="line">  outputStorage = std::make_shared&lt;classname&gt;(name, args);                                                           \</div>
+<div class="line">  <span class="keyword">auto</span> instance = std::make_shared&lt;classname&gt;(name, args);                                                           \</div>
+<div class="line">  instance-&gt;senImplNoteOwnClass&lt;classname&gt;();                                                                        \</div>
+<div class="line">  outputStorage = std::move(instance);                                                                               \</div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__types_html_ga0ae0a7e64416c5ec96d99986e961584b"><div class="ttname"><a href="group__types.html#ga0ae0a7e64416c5ec96d99986e961584b">sen::InstanceStorageType</a></div><div class="ttdeci">std::shared_ptr&lt;::sen::NativeObject &gt; InstanceStorageType</div><div class="ttdoc">A function that creates a native object.</div><div class="ttdef"><b>Definition</b> class_type.h:223</div></div>
 </div><!-- fragment -->

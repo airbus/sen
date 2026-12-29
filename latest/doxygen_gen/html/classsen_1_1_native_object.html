@@ -153,6 +153,11 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:adf59285000f8dca2649fd4dd031b1549"><td class="mdescLeft">&#160;</td><td class="mdescRight">Implement this function to react to the fact that the object has been created and registered into the execution context.  <br /></td></tr>
 <tr class="memitem:a2404edf60cea51cea80a96ebba240832" id="r_a2404edf60cea51cea80a96ebba240832"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a2404edf60cea51cea80a96ebba240832">update</a> (<a class="el" href="classsen_1_1kernel_1_1_run_api.html">kernel::RunApi</a> &amp;runApi)</td></tr>
 <tr class="memdesc:a2404edf60cea51cea80a96ebba240832"><td class="mdescLeft">&#160;</td><td class="mdescRight">Implement this function to perform changes to your object state or interactions with other objects. This method is typically called in an execution loop. Does nothing by default.  <br /></td></tr>
+<tr class="memitem:ae4830dc410d4f6e9685b7774025ec076" id="r_ae4830dc410d4f6e9685b7774025ec076"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#ae4830dc410d4f6e9685b7774025ec076">needsUpdate</a> () const noexcept</td></tr>
+<tr class="memdesc:ae4830dc410d4f6e9685b7774025ec076"><td class="mdescLeft">&#160;</td><td class="mdescRight">True if <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">update()</a> needs to be called for this object. Asked once, when the object is added. Not asked when Sen knows at compile time that the class does not override <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">update()</a>. A class that declares <span class="tt">using <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">NativeObject::update</a>;</span> counts as one that does not.  <br /></td></tr>
+<tr class="memitem:a2bb9664f61ccae23f541d3c4d7f472fb" id="r_a2bb9664f61ccae23f541d3c4d7f472fb"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
+<tr class="memitem:a2bb9664f61ccae23f541d3c4d7f472fb template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2bb9664f61ccae23f541d3c4d7f472fb">senImplNoteOwnClass</a> () noexcept</td></tr>
+<tr class="memdesc:a2bb9664f61ccae23f541d3c4d7f472fb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Notes whether <span class="tt">T</span>, the object's own class, overrides <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">update()</a>. Called by Sen.  <br /></td></tr>
 <tr class="memitem:aabbf2ab2401fe6f9b8e16301e36ea71f" id="r_aabbf2ab2401fe6f9b8e16301e36ea71f"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#aabbf2ab2401fe6f9b8e16301e36ea71f">unregistered</a> (<a class="el" href="classsen_1_1kernel_1_1_registration_api.html">kernel::RegistrationApi</a> &amp;api)</td></tr>
 <tr class="memdesc:aabbf2ab2401fe6f9b8e16301e36ea71f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Implement this function to react to the fact that the object has been unregistered from the execution context.  <br /></td></tr>
 <tr class="memitem:ae82c5d87252065fed3122fe69ca08828" id="r_ae82c5d87252065fed3122fe69ca08828"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#ae82c5d87252065fed3122fe69ca08828">needsPreDrainOrPreCommit</a> () const noexcept</td></tr>
@@ -374,6 +379,62 @@ Friends</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Implement this function to perform changes to your object state or interactions with other objects. This method is typically called in an execution loop. Does nothing by default. </p>
+
+</div>
+</div>
+<a id="ae4830dc410d4f6e9685b7774025ec076" name="ae4830dc410d4f6e9685b7774025ec076"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae4830dc410d4f6e9685b7774025ec076">&#9670;&#160;</a></span>needsUpdate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool sen::NativeObject::needsUpdate </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>True if <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">update()</a> needs to be called for this object. Asked once, when the object is added. Not asked when Sen knows at compile time that the class does not override <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">update()</a>. A class that declares <span class="tt">using <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">NativeObject::update</a>;</span> counts as one that does not. </p>
+
+</div>
+</div>
+<a id="a2bb9664f61ccae23f541d3c4d7f472fb" name="a2bb9664f61ccae23f541d3c4d7f472fb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2bb9664f61ccae23f541d3c4d7f472fb">&#9670;&#160;</a></span>senImplNoteOwnClass()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename T&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::NativeObject::senImplNoteOwnClass </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Notes whether <span class="tt">T</span>, the object's own class, overrides <a class="el" href="#a2404edf60cea51cea80a96ebba240832" title="Implement this function to perform changes to your object state or interactions with other objects....">update()</a>. Called by Sen. </p>
 
 </div>
 </div>

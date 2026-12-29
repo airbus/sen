@@ -5,6 +5,7 @@ var classsen_1_1_object_source =
     [ "~ObjectSource", "classsen_1_1_object_source.html#a8d579f2c78713caa94523eacb8c81207", null ],
     [ "add", "classsen_1_1_object_source.html#ac5c6f84fc2e59cbdd7f8b815345c0c18", null ],
     [ "add", "classsen_1_1_object_source.html#a430739e5e23c017c02b86c5312425e92", null ],
+    [ "add", "classsen_1_1_object_source.html#aa6cd100d6ed969a7529a8f02f8010041", null ],
     [ "add", "classsen_1_1_object_source.html#a1417e472528bc779370bd4f2b7d4affd", null ],
     [ "remove", "classsen_1_1_object_source.html#a9cc1e09119f0ead7378a527cf63bf9a6", null ],
     [ "remove", "classsen_1_1_object_source.html#a8a523710ee8d666b3c5d45cd69359b77", null ],

@@ -4,6 +4,8 @@ var classsen_1_1_native_object =
     [ "NativeObject", "classsen_1_1_native_object.html#a304866b2e1aabc1d42cb87362dabe0ec", null ],
     [ "registered", "classsen_1_1_native_object.html#adf59285000f8dca2649fd4dd031b1549", null ],
     [ "update", "classsen_1_1_native_object.html#a2404edf60cea51cea80a96ebba240832", null ],
+    [ "needsUpdate", "classsen_1_1_native_object.html#ae4830dc410d4f6e9685b7774025ec076", null ],
+    [ "senImplNoteOwnClass", "classsen_1_1_native_object.html#a2bb9664f61ccae23f541d3c4d7f472fb", null ],
     [ "unregistered", "classsen_1_1_native_object.html#aabbf2ab2401fe6f9b8e16301e36ea71f", null ],
     [ "needsPreDrainOrPreCommit", "classsen_1_1_native_object.html#ae82c5d87252065fed3122fe69ca08828", null ],
     [ "preDrain", "classsen_1_1_native_object.html#a213fa87b1ac6fd440262c2d0c033ace0", null ],

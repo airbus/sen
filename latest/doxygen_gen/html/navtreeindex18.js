@@ -1,5 +1,8 @@
 var NAVTREEINDEX18 =
 {
+"structsen_1_1_guarded_1_1_temporary_access_token.html#a9c0e42a350082bc7b52fbb167d08e31d":[1,0,1,38,0,0],
+"structsen_1_1_guarded_1_1_temporary_access_token.html#a9c0e42a350082bc7b52fbb167d08e31d":[2,0,1,38,0,0],
+"structsen_1_1_has_operator.html":[0,0,0,2,3],
 "structsen_1_1_has_value_type.html":[0,0,0,2,1],
 "structsen_1_1_has_value_type_3_01_t_00_01std_1_1void__t_3_01typename_01_t_1_1_value_type_01_4_01_4.html":[0,0,0,2,2],
 "structsen_1_1_is_contained.html":[0,0,0,2,5],
@@ -246,8 +249,5 @@ var NAVTREEINDEX18 =
 "structsen_1_1kernel_1_1_bus_id.html#a4fe0271da9ec7296ac44e438610c4a59":[0,1,13,14],
 "structsen_1_1kernel_1_1_bus_id.html#a510ff6b0e79986426c5367730f2efb61":[0,1,13,8],
 "structsen_1_1kernel_1_1_bus_id.html#a695787c350c8d2a69c6825d8be4f5476":[0,1,13,19],
-"structsen_1_1kernel_1_1_bus_id.html#a736d6b4341d3fd7fbd0e14eba3a8d332":[0,1,13,22],
-"structsen_1_1kernel_1_1_bus_id.html#a75b490d1d7e0de26d35fad289e07e7bf":[0,1,13,11],
-"structsen_1_1kernel_1_1_bus_id.html#a9f8d78683e0de6397819f305380da90a":[0,1,13,21],
-"structsen_1_1kernel_1_1_bus_id.html#aba48aeead96659702f77dcb27f3e9945":[0,1,13,0]
+"structsen_1_1kernel_1_1_bus_id.html#a736d6b4341d3fd7fbd0e14eba3a8d332":[0,1,13,22]
 };
