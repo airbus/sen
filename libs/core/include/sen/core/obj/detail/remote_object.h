@@ -160,6 +160,10 @@ protected:
 
   [[nodiscard]] bool responseReceived(MethodResponseData& response);
   void propertyUpdatesReceived(const Span<const uint8_t>& properties, TimeStamp commitTime);
+
+  /// Drains the inputs if values arrived since the last two drains. Call with the object's lock held.
+  void drainInputsIfNeeded();
+
   virtual void eventReceived(MemberHash eventId, TimeStamp creationTime, const Span<const uint8_t>& args) = 0;
   [[nodiscard]] virtual bool readPropertyFromStream(MemberHash id, InputStream& in, bool initialState) = 0;
   [[nodiscard]] virtual Var senImplGetPropertyImpl(MemberHash propertyId) const = 0;
@@ -283,6 +287,9 @@ private:
   mutable std::vector<MemberHash> warnedMembers_;  // those that the log has told of, under the mutex below
   mutable std::recursive_mutex pendingResponsesMutex_;
   std::atomic_uint32_t nextConnection_ = 1;
+  // The first drain after new values makes them current and tells of them; the second clears their changed marks.
+  static constexpr uint8_t drainsAfterNewValues = 2U;
+  uint8_t drainsNeeded_ = drainsAfterNewValues;
   std::atomic<TimeStamp> lastCommitTime_;
   std::unique_ptr<EventCallbackMap> eventCallbacks_;
   std::recursive_mutex eventCallbacksMutex_;

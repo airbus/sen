@@ -137,7 +137,14 @@ void ProxyManager::notifyChangesToLocalListeners()
   for (const auto& [first, second]: presentProxiesList_)
   {
     const std::lock_guard lock(*second);
-    second->drainInputs();
+    if (auto* remote = second->asRemoteObject(); remote != nullptr)
+    {
+      remote->drainInputsIfNeeded();
+    }
+    else
+    {
+      second->drainInputs();
+    }
   }
 
   processPendingActions();
