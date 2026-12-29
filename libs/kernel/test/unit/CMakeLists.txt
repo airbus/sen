@@ -34,6 +34,7 @@ add_sen_unit_test_suite(
   test_kernel/component_joins_test.cpp
   test_kernel/object_reentrancy_test.cpp
   test_kernel/object_timer_test.cpp
+  test_kernel/remote_proxy_test.cpp
   test_kernel/stop_in_step_test.cpp
   LINK_DEPS
   sen::core

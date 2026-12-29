@@ -1748,3 +1748,97 @@ TEST(TestKernel, VirtualTimeMonitoringDistinguishesCpuTimeFromOverruns)
   sen::kernel::TestKernel kernel(&component);
   kernel.step(2U);
 }
+
+/// @test
+/// Objects removed and added again under their names between two cycles of a subscriber are shown to the subscriber as
+/// removed, then as added, each time all in one call. Two interests of the subscriber end with the same proxies.
+TEST(TestKernel, objectsRemovedAndAddedAgainBetweenTwoCyclesOfAReaderEndShown)
+{
+  // an object's id is drawn when it is made, so the same object is added again to keep its id
+  const std::vector<std::shared_ptr<MyClassImpl>> owned {std::make_shared<MyClassImpl>("first", sen::VarMap {}),
+                                                         std::make_shared<MyClassImpl>("second", sen::VarMap {}),
+                                                         std::make_shared<MyClassImpl>("third", sen::VarMap {})};
+
+  // the owner runs ten cycles to the reader's one, so the removal and the new addition reach the reader together
+  std::shared_ptr<sen::ObjectSource> ownerSource;
+  std::size_t ownerCycle = 0U;
+
+  sen::kernel::TestComponent owner;
+  owner.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      ownerSource = api.getSource("local.test");
+      ownerSource->add(owned);
+      return sen::kernel::done();
+    });
+  owner.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            ++ownerCycle;
+                            if (ownerCycle == 13U)
+                            {
+                              ownerSource->remove(owned);
+                            }
+                            if (ownerCycle == 14U)
+                            {
+                              ownerSource->add(owned);
+                            }
+                          });
+    });
+
+  std::vector<std::string> told;
+  auto subscription = std::make_shared<sen::Subscription<sen::Object>>();
+  auto overlapping = std::make_shared<sen::Subscription<sen::Object>>();
+
+  sen::kernel::TestComponent reader;
+  reader.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      const auto count = [](const auto& objects)
+      { return std::to_string(std::distance(objects.untypedBegin, objects.untypedEnd)); };
+      std::ignore = subscription->list.onAdded([&](const auto& added) { told.push_back("added " + count(added)); });
+      std::ignore =
+        subscription->list.onRemoved([&](const auto& removed) { told.push_back("removed " + count(removed)); });
+      subscription->attachTo(
+        api.getSource("local.test"), sen::Interest::make("SELECT * FROM local.test", api.getTypes()), false);
+      overlapping->attachTo(api.getSource("local.test"),
+                            sen::Interest::make("SELECT * FROM local.test WHERE 30 > 0", api.getTypes()),
+                            false);
+      return sen::kernel::done();
+    });
+  reader.onRun([&](auto& api) { return api.execLoop(std::chrono::seconds(10), [&]() {}); });
+
+  sen::kernel::KernelConfig config;
+  sen::kernel::KernelConfig::ComponentToLoad ownerToLoad;
+  ownerToLoad.component.instance = &owner;
+  ownerToLoad.component.info.name = "owner";
+  ownerToLoad.component.config.group = 2U;
+  ownerToLoad.config.group = 2U;
+  config.addToLoad(std::move(ownerToLoad));
+
+  sen::kernel::KernelConfig::ComponentToLoad readerToLoad;
+  readerToLoad.component.instance = &reader;
+  readerToLoad.component.info.name = "reader";
+  readerToLoad.component.config.group = 2U;
+  readerToLoad.config.group = 2U;
+  config.addToLoad(std::move(readerToLoad));
+
+  {
+    sen::kernel::TestKernel kernel(std::move(config));
+    kernel.step(35U);
+
+    const std::vector<std::string> expected {"added 3", "removed 3", "added 3"};
+    EXPECT_EQ(told, expected);
+
+    const auto& objects = subscription->list.getUntypedObjects();
+    const auto& overlappingObjects = overlapping->list.getUntypedObjects();
+    EXPECT_EQ(objects.size(), owned.size());
+    EXPECT_TRUE(
+      std::is_permutation(objects.begin(), objects.end(), overlappingObjects.begin(), overlappingObjects.end()));
+
+    ownerSource.reset();
+  }
+}

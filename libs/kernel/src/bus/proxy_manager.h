@@ -23,6 +23,8 @@
 // std
 #include <memory>
 #include <mutex>
+#include <unordered_map>
+#include <vector>
 
 namespace sen::kernel::impl
 {
@@ -78,6 +80,7 @@ private:
   [[nodiscard]] std::shared_ptr<::sen::impl::ProxyObject> getOrCreateProxy(ObjectId id,
                                                                            const ObjectAddition& discovery) const;
   void processPendingActions();
+  void notifyGathered();
 
 private:
   using Lock = std::scoped_lock<std::recursive_mutex>;
@@ -92,7 +95,7 @@ private:
   std::vector<ObjectAddition> recentlyAddedObjects_;
   std::unordered_map<ObjectId, ObjectAddition> presentObjects_;
   std::unordered_map<ObjectId, std::shared_ptr<::sen::impl::ProxyObject>> presentProxiesList_;
-  std::unordered_map<ObjectId, ObjectAddition> additionsToDelete_;
+  std::vector<ObjectAddition> additionsToDelete_;
   mutable std::recursive_mutex listenersMutex_;
   moodycamel::ConcurrentQueue<Action> pendingActions_;
 };
