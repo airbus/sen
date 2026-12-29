@@ -56,6 +56,10 @@ public:
   ~Session() override;
 
 public:
+  /// Starts the transport. Called once a shared pointer holds the session: what arrives before that is lost.
+  void start();
+
+public:
   ByteBufferManager& getBufferManager() override { return messageDispatcher_.getByteBufferManager(); }
 
 public:
@@ -135,6 +139,7 @@ private:
   KernelImpl& kernel_;
   std::vector<SessionInfoProvider*> infoProviders_;
   std::shared_ptr<spdlog::logger> logger_;
+  bool started_ = false;
 };
 
 }  // namespace sen::kernel::impl

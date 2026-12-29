@@ -195,6 +195,7 @@ std::shared_ptr<Session> SessionManager::getOrOpenSession(const std::string& nam
 
     // create the session
     sessionPtr = std::make_shared<Session>(this, name, std::move(transport), kernel_, messageDispatcher_);
+    sessionPtr->start();
     locallyOpenedSessions_.push_back(sessionPtr);
   }
 
