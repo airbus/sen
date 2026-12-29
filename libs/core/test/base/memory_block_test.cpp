@@ -17,6 +17,7 @@
 
 // std
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -332,4 +333,53 @@ TEST(MemoryBlock, FixedBufferList)
   }
 
   EXPECT_EQ(bufferList.size(), numOperations / (maxDataSize / dataSize));
+}
+
+/// @test
+/// Gives a block back to its pool without clearing it: taken again, the block still holds what was written after the
+/// pool's own link at its start.
+/// @requirements(SEN-908)
+TEST(MemoryBlock, FixedMemoryBlockPoolGivesBlocksBackUncleared)
+{
+  constexpr std::size_t blockSize = 64U;
+  constexpr uint8_t written = 0xABU;
+  const auto blockPool = sen::FixedMemoryBlockPool<blockSize>::make(2, 1);
+
+  const uint8_t* given = nullptr;
+  {
+    const auto block = blockPool->getBlockPtr();
+    block->resize(blockSize);
+    std::fill(block->getSpan().begin(), block->getSpan().end(), written);
+    given = block->data();
+  }
+
+  const auto again = blockPool->getBlockPtr();
+  ASSERT_EQ(again->data(), given);
+  again->resize(blockSize);
+  const auto behindTheLink = again->getConstSpan().subspan(sizeof(void*));
+  EXPECT_TRUE(std::all_of(behindTheLink.begin(), behindTheLink.end(), [](uint8_t byte) { return byte == written; }));
+}
+
+/// @test
+/// Hands out every block of a bucket before it makes the next: the ten blocks of a pool made ten to a bucket lie
+/// one after the other.
+/// @requirements(SEN-908)
+TEST(MemoryBlock, FixedMemoryBlockPoolUsesEveryBlockOfABucket)
+{
+  constexpr std::size_t blockSize = 64U;
+  constexpr std::size_t blocksPerBucket = 10U;
+  const auto blockPool = sen::FixedMemoryBlockPool<blockSize>::make(blocksPerBucket, 1);
+
+  std::vector<std::shared_ptr<sen::FixedMemoryBlock>> blocks;
+  blocks.reserve(blocksPerBucket);
+  for (std::size_t i = 0; i < blocksPerBucket; ++i)
+  {
+    blocks.push_back(blockPool->getBlockPtr());
+  }
+
+  for (std::size_t i = 1; i < blocksPerBucket; ++i)
+  {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    EXPECT_EQ(blocks[i]->data(), blocks[0]->data() + i * blockSize) << "block " << i << " is not in the first bucket";
+  }
 }
