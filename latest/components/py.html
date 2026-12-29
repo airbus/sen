@@ -3919,11 +3919,15 @@ following members:</p>
 </table>
 <p>The three <code>waitUntil</code> members take the same optional <code>timeout</code> as <code>sen.api.waitUntil()</code>,
 and return <code>False</code> when it elapses.</p>
+<p>Two Python objects that stand for the same Sen object are equal and have the same hash. A script can
+keep what <code>onAdded</code> gives it in a list or as the key of a dictionary, and find it again with an object
+that another callback or the list gives it.</p>
 <p>The <code>sen.Object</code> class contains all the properties and methods of the corresponding class. In
 addition, you can register callbacks to react to events and property changes:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">object</span><span class="o">.</span><span class="n">on</span><span class="o">&lt;</span><span class="n">EventName</span><span class="o">&gt;</span><span class="p">(</span><span class="n">callback</span><span class="p">)</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">object</span><span class="o">.</span><span class="n">on</span><span class="o">&lt;</span><span class="n">PropertyName</span><span class="o">&gt;</span><span class="n">Changed</span><span class="p">(</span><span class="n">callback</span><span class="p">)</span>
 </span></code></pre></div>
+<p>An error in a callback is logged, and the program goes on.</p>
 <p>Independently of their class, all <code>sen.Object</code> instances have the following members:</p>
 <table>
 <thead>
@@ -4207,6 +4211,10 @@ example, say that we have a package called <code>my_package</code> that defines 
 </span></code></pre></div>
 <p>The value is the enumerator's name, not its ordinal. Sen converts that name back when the value
 crosses into a Sen object, so passing an integer in its place fails rather than being interpreted.</p>
+<p>Reading a property gives you the enumerator's number, not its name. In an <abbr title="Sen Type Language">STL</abbr> package that is 0 for
+the first enumerator, 1 for the second, and so on. In a package made from a <abbr title="Federation Object Model">FOM</abbr> it is the value the
+<abbr title="Federation Object Model">FOM</abbr> gives. Compare what you read with that number, because
+<code>obj.myProperty == sen.my_package.MyEnum.first</code> is always false.</p>
 <h2 id="making-your-script-fully-sequential">Making your script fully sequential<a class="headerlink" href="#making-your-script-fully-sequential" title="Permanent link">¶</a></h2>
 <p>During testing, you might be in the need of performing fully sequential calls.</p>
 <p>If you need to ensure that the method call is completed. You can set the <code>syncCalls</code> flag to <code>True</code>
@@ -4220,7 +4228,8 @@ and treat it as a regular function call.</p>
 <code>sen.api.waitUntil(condition, timeout = 0)</code> function. This function will hold the script execution
 until the condition you specify (as a function) is fulfilled.</p>
 <p>The <code>timeout</code> is a duration that, when elapsed, will fail the <code>waitUntil</code> call, making it return
-<code>False</code>.</p>
+<code>False</code>. A call without a <code>timeout</code> also ends when the kernel is asked to stop, and returns <code>False</code>
+unless the condition is fulfilled at that moment. In <code>stop()</code> it waits on, so give it a <code>timeout</code> there.</p>
 <h2 id="testing-with-python">Testing with python<a class="headerlink" href="#testing-with-python" title="Permanent link">¶</a></h2>
 <p>You can use python for testing your sen objects in a flexible manner. Using pytest framework, you
 can manipulate sen objects in order to verify complex behaviors, making this a powerful tool for
@@ -4297,7 +4306,7 @@ evaluate your expressions and interpret the result.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 28, 2026 05:56:21 UTC">September 28, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 29, 2026 16:23:09 UTC">December 29, 2026</span>
   </span>
 
     
