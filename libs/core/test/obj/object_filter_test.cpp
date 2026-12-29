@@ -24,9 +24,11 @@
 #include <gtest/gtest.h>
 
 // std
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -523,6 +525,50 @@ TEST(ObjectFilter, Evaluate_QueryCondition_UpdatesOnPropertyChange)
 
   EXPECT_EQ(listener.removed.size(), 1U);
   EXPECT_EQ(listener.removed[0], obj->getId());
+}
+
+/// @test
+/// An object that stopped matching is not reported to a listener that subscribes afterwards.
+/// @requirements(SEN-363)
+TEST(ObjectFilter, Evaluate_AnObjectThatStoppedMatchingDoesNotSeedALaterListener)
+{
+  /// Counts the additions it is told about.
+  class CountingListener final: public sen::ObjectProviderListener
+  {
+  public:
+    void onObjectsAdded(const sen::ObjectAdditionList& additions) override { count += additions.size(); }
+    void onObjectsRemoved(const sen::ObjectRemovalList& removals) override { std::ignore = removals; }
+
+    std::size_t count = 0U;  // NOLINT(misc-non-private-member-variables-in-classes)
+  };
+
+  TestObjectFilter filter(getTestOwnerId());
+  auto interest = createInterestWithRegistry("SELECT * FROM session.bus WHERE prop2 > 10");
+
+  MockListener first;
+  filter.addSubscriber(interest, &first, false);
+
+  auto obj = std::make_shared<TestOwner>("TestObj1");
+  obj->setNextProp2(15U);
+  obj->commit(sen::TimeStamp {100});
+
+  TestObjectFilter::ObjectSet set;
+  set.newObjects[obj->getId()] = obj;
+  set.currentObjects[obj->getId()] = obj;
+  filter.evaluate(set);
+  ASSERT_EQ(first.added.size(), 1U);
+
+  obj->setNextProp2(5U);
+  obj->commit(sen::TimeStamp {200});
+
+  TestObjectFilter::ObjectSet evalSet;
+  evalSet.currentObjects[obj->getId()] = obj;
+  filter.evaluate(evalSet);
+  ASSERT_EQ(first.removed.size(), 1U);
+
+  CountingListener later;
+  filter.addSubscriber(interest, &later, true);
+  EXPECT_EQ(later.count, 0U);
 }
 
 /// @test
