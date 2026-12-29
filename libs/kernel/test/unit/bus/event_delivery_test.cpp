@@ -18,6 +18,7 @@
 #include "sen/kernel/test_kernel.h"
 
 // generated code
+#include "stl/sen/kernel/basic_types.stl.h"
 #include "test_kernel/stl/my_class.stl.h"
 
 // google test
@@ -48,7 +49,7 @@ public:
   using MyClassBase::somethingElseHappened;
 };
 
-/// Looks at one object by its name, from the given cycle on, and counts the events it gets from it.
+/// Looks at one object by its name, from the given cycle on, and counts and adds up the events it gets from it.
 class Reader
 {
 public:
@@ -91,6 +92,7 @@ public:
   [[nodiscard]] sen::kernel::TestComponent& getComponent() noexcept { return component_; }
   [[nodiscard]] bool hasFoundItsObject() const noexcept { return found_; }
   [[nodiscard]] int getEventCount() const noexcept { return events_; }
+  [[nodiscard]] int getEventSum() const noexcept { return sum_; }
 
 private:
   void subscribe(sen::kernel::RunApi& api)
@@ -102,10 +104,16 @@ private:
       {
         for (auto* object: added)
         {
-          object->onSomethingElseHappened({queue, [this](int /*arg*/) { ++events_; }}).keep();
+          object->onSomethingElseHappened({queue, [this](int arg) { take(arg); }}).keep();
           found_ = true;
         }
       });
+  }
+
+  void take(int arg)
+  {
+    sum_ += arg;
+    ++events_;
   }
 
 private:
@@ -117,13 +125,18 @@ private:
   std::shared_ptr<sen::Subscription<test::MyClassInterface>> subscription_;
   std::atomic<bool> found_ {false};
   std::atomic<int> events_ {0};
+  std::atomic<int> sum_ {0};
 };
 
-void addComponent(sen::kernel::KernelConfig& config, sen::kernel::Component& component, const char* name)
+void addComponent(sen::kernel::KernelConfig& config,
+                  sen::kernel::Component& component,
+                  const char* name,
+                  const sen::kernel::ComponentConfig& componentConfig = {})
 {
   sen::kernel::KernelConfig::ComponentToLoad toLoad;
   toLoad.component.instance = &component;
   toLoad.component.info.name = name;
+  toLoad.config = componentConfig;
   toLoad.config.group = 2;
   config.addToLoad(std::move(toLoad));
 }
@@ -140,6 +153,63 @@ template <typename Condition>
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   return condition();
+}
+
+/// Emits 1, 2 and 4 in one cycle with room for two of them, and returns the sum of what another kernel gets.
+[[nodiscard]] int sumOfTwoSentEvents(sen::kernel::QueueEvictionPolicy outgoing,
+                                     sen::kernel::QueueEvictionPolicy incoming)
+{
+  sen::kernel::test::MemoryNetwork network;
+  auto object = std::make_shared<Emitter>("north");
+  std::shared_ptr<sen::ObjectSource> source;
+  std::atomic<bool> emit {false};
+
+  sen::kernel::TestComponent owner;
+  owner.onRun(
+    [&](auto& api)
+    {
+      source = api.getSource("session.bus");
+      source->add(object);
+      return api.execLoop(std::chrono::milliseconds(10),
+                          [&]()
+                          {
+                            if (emit.exchange(false))
+                            {
+                              for (const int arg: {1, 2, 4})
+                              {
+                                object->somethingElseHappened(arg);
+                              }
+                            }
+                          });
+    });
+  owner.onUnload(
+    [&](auto&& /*api*/)
+    {
+      source.reset();
+      return sen::kernel::done();
+    });
+
+  sen::kernel::ComponentConfig queues;
+  queues.outQueue = {outgoing, 2U};
+  queues.inQueue = {incoming, 0U};
+  sen::kernel::test::MemoryNetwork::Connector ownerConnector(network, 1U);
+  sen::kernel::KernelConfig ownerConfig;
+  addComponent(ownerConfig, ownerConnector, "network");
+  addComponent(ownerConfig, owner, "owner", queues);
+
+  Reader reader("north", 50);
+  sen::kernel::test::MemoryNetwork::Connector readerConnector(network, 2U);
+  sen::kernel::KernelConfig readerConfig;
+  addComponent(readerConfig, readerConnector, "network");
+  addComponent(readerConfig, reader.getComponent(), "reader");
+
+  sen::kernel::TestKernel ownerKernel(std::move(ownerConfig));
+  sen::kernel::TestKernel readerKernel(std::move(readerConfig));
+  EXPECT_TRUE(stepUntil(ownerKernel, readerKernel, [&]() { return reader.hasFoundItsObject(); }));
+
+  emit = true;
+  EXPECT_TRUE(stepUntil(ownerKernel, readerKernel, [&]() { return reader.getEventCount() == 2; }));
+  return reader.getEventSum();
 }
 
 }  // namespace
@@ -270,4 +340,14 @@ TEST(EventDelivery, eachComponentOfAProcessGetsTheEventsItLooksAt)
               [&]() { return northReader.getEventCount() == emissions && southReader.getEventCount() == emissions; });
   EXPECT_EQ(northReader.getEventCount(), emissions);
   EXPECT_EQ(southReader.getEventCount(), emissions);
+}
+
+/// @test
+/// A full queue of outgoing events drops by its own policy, whatever the policy of the incoming queue is.
+/// @requirements(SEN-369)
+TEST(EventDelivery, aFullOutgoingQueueDropsByItsOwnPolicy)
+{
+  using sen::kernel::QueueEvictionPolicy;
+  EXPECT_EQ(sumOfTwoSentEvents(QueueEvictionPolicy::dropOldest, QueueEvictionPolicy::dropNewest), 6);
+  EXPECT_EQ(sumOfTwoSentEvents(QueueEvictionPolicy::dropNewest, QueueEvictionPolicy::dropOldest), 3);
 }

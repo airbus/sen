@@ -222,7 +222,7 @@ Runner::Runner(KernelImpl& kernel,
   , workQueue_(component_.config.inQueue.maxSize,
                component_.config.inQueue.evictionPolicy == QueueEvictionPolicy::dropOldest)
   , serializableEvents_(component_.config.outQueue.maxSize,
-                        component_.config.inQueue.evictionPolicy == QueueEvictionPolicy::dropOldest)
+                        component_.config.outQueue.evictionPolicy == QueueEvictionPolicy::dropOldest)
   , runApi_(kernel.getSubject(), kernel, this, stopFlag_, config_, time_)
   , registrationApi_(kernel.getSubject(), this, config_)
   , sessionsDiscoverer_(this)
