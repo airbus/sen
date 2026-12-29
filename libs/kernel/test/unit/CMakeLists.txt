@@ -15,6 +15,7 @@ add_sen_unit_test_suite(
   bus/remote_call_test.cpp
   bus/remote_interest_handler_test.cpp
   bus/session_start_test.cpp
+  bus/value_set_while_flushing_test.cpp
   build_provenance_test.cpp
   configuration_numbers_test.cpp
   env_substitution_test.cpp

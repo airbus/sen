@@ -72,6 +72,7 @@ protected:                                                                      
                                                                                                                        \
 private:                                                                                                               \
   bool somePropertyIsDirty_ = false;                                                                                   \
+  bool valueWaitsForCommit_ = false;                                                                                   \
                                                                                                                        \
 public:                                                                                                                \
   inline classname(std::string name, const ::sen::VarMap& args);                                                       \
