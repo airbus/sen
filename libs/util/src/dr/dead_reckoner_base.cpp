@@ -63,9 +63,15 @@ Situation DeadReckonerBase::situation(sen::TimeStamp timeStamp)
 {
   if (!isSituationCached(timeStamp))
   {
-    const auto update = applyAlgorithm(config_.algorithm, lastSituation_, timeStamp);
+    if (situationState_ == SituationState::untimed)
+    {
+      lastSituation_.timeStamp = timeStamp;
+      situationState_ = SituationState::timed;
+    }
+    const auto algorithm = initialSpatialAlgorithm_.value_or(config_.algorithm);
+    const auto update = applyAlgorithm(algorithm, lastSituation_, timeStamp);
     // Smoothing is only available for world centered algorithms, as in DeadReckoner.
-    setCachedSituation(isBodyReferenced(config_.algorithm) ? update : smoothIfEnabled(update));
+    setCachedSituation(isBodyReferenced(algorithm) ? unsmoothed(update) : smoothIfEnabled(update));
   }
 
   return cachedSituation_;
@@ -75,7 +81,14 @@ GeodeticSituation DeadReckonerBase::geodeticSituation(sen::TimeStamp timeStamp)
 {
   if (!isGeodeticSituationCached(timeStamp))
   {
-    setCachedGeodeticSituation(impl::toGeodeticSituation(situation(timeStamp)));
+    const auto current = situation(timeStamp);
+    auto geodetic = impl::toGeodeticSituation(current);
+    if (initialSpatialAlgorithm_ && isBodyReferenced(*initialSpatialAlgorithm_))
+    {
+      geodetic.velocityVector = impl::bodyToNed(current.velocityVector, geodetic.orientation);
+      geodetic.accelerationVector = impl::bodyToNed(current.accelerationVector, geodetic.orientation);
+    }
+    setCachedGeodeticSituation(geodetic);
   }
 
   return cachedGeodeticSituation_;
@@ -83,14 +96,20 @@ GeodeticSituation DeadReckonerBase::geodeticSituation(sen::TimeStamp timeStamp)
 
 void DeadReckonerBase::updateSituation(const Situation& value)
 {
+  initialSpatialAlgorithm_.reset();
+  if (situationState_ != SituationState::timed)
+  {
+    smoothSituation_ = value;
+    smoothSituationInitialized_ = true;
+    situationState_ = SituationState::timed;
+  }
   lastSituation_ = value;
   invalidateCache();
 }
 
 void DeadReckonerBase::updateGeodeticSituation(const GeodeticSituation& value)
 {
-  lastSituation_ = impl::toSituation(value);
-  invalidateCache();
+  updateSituation(impl::toSituation(value));
 }
 
 const DrConfig& DeadReckonerBase::getConfig() const noexcept { return config_; }
@@ -99,12 +118,28 @@ void DeadReckonerBase::setConfig(const DrConfig& config) { config_ = config; }
 
 const Situation& DeadReckonerBase::getSmoothSituation() const noexcept { return smoothSituation_; }
 
+void DeadReckonerBase::initializeSituation(const Situation& value, SpatialAlgorithm algorithm)
+{
+  lastSituation_ = value;
+  smoothSituation_ = value;
+  situationState_ = SituationState::untimed;
+  smoothSituationInitialized_ = false;
+  initialSpatialAlgorithm_ = algorithm;
+  invalidateCache();
+}
+
+const Situation& DeadReckonerBase::unsmoothed(const Situation& update) noexcept
+{
+  smoothSituationInitialized_ = false;
+  return update;
+}
+
 const Situation& DeadReckonerBase::smoothIfEnabled(const Situation& update)
 {
   // The walk costs around 250 ns per fresh query; see dead_reckoner_benchmark.
   if (!config_.smoothing)
   {
-    return update;
+    return unsmoothed(update);
   }
 
   smooth(update);
@@ -113,11 +148,13 @@ const Situation& DeadReckonerBase::smoothIfEnabled(const Situation& update)
 
 void DeadReckonerBase::smooth(const Situation& update)
 {
-  // do not smooth when frozen and for long differences in time or distance
-  if (update.isFrozen || update.timeStamp - smoothSituation_.timeStamp > config_.maxDeltaTime ||
+  // Snap on the first timed solution, freeze transitions, or large time or distance differences.
+  if (!smoothSituationInitialized_ || update.isFrozen || smoothSituation_.isFrozen ||
+      update.timeStamp - smoothSituation_.timeStamp > config_.maxDeltaTime ||
       impl::computeDistance(smoothSituation_.worldLocation, update.worldLocation) > config_.maxDistance)
   {
     smoothSituation_ = update;
+    smoothSituationInitialized_ = true;
     return;
   }
 

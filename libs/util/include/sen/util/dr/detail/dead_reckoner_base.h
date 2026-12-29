@@ -13,6 +13,9 @@
 // sen
 #include "sen/util/dr/algorithms.h"
 
+// std
+#include <optional>
+
 namespace sen::util
 {
 
@@ -73,12 +76,17 @@ public:  // config
   void setConfig(const DrConfig& config);
 
 protected:
+  /// Seeds an object snapshot whose time is not yet known.
+  void initializeSituation(const Situation& value, SpatialAlgorithm algorithm);
   [[nodiscard]] const Situation& getSmoothSituation() const noexcept;
   void smooth(const Situation& update);
 
   /// Smooths the update when configured to and returns what to publish. With smoothing off the walk
   /// is skipped and the returned reference is the argument itself.
   [[nodiscard]] const Situation& smoothIfEnabled(const Situation& update);
+
+  /// Publishes an unsmoothed solution and discards the previous smoothing time reference.
+  [[nodiscard]] const Situation& unsmoothed(const Situation& update) noexcept;
 
   void invalidateCache();
 
@@ -91,13 +99,26 @@ protected:
   [[nodiscard]] const GeodeticSituation& getCachedGeodeticSituation() const noexcept;
 
 private:
+  enum class SituationState
+  {
+    empty,
+    untimed,
+    timed
+  };
+
   DrConfig config_;
   Situation lastSituation_;
   Situation smoothSituation_;
+  SituationState situationState_ = SituationState::empty;
+  bool smoothSituationInitialized_ = false;
+  // The construction snapshot carries its own algorithm until an explicit Situation is supplied.
+  std::optional<SpatialAlgorithm> initialSpatialAlgorithm_;
 
   // cache
   Situation cachedSituation_;
   GeodeticSituation cachedGeodeticSituation_;
+  bool situationCached_ = false;
+  bool geodeticSituationCached_ = false;
 };
 // --8<-- [end:dead_reckoner_base]
 
@@ -257,23 +278,30 @@ inline void DeadReckonerBase::invalidateCache()
 {
   cachedSituation_ = {};
   cachedGeodeticSituation_ = {};
+  situationCached_ = false;
+  geodeticSituationCached_ = false;
 }
 
 inline bool DeadReckonerBase::isSituationCached(sen::TimeStamp timeStamp) const noexcept
 {
-  return timeStamp == cachedSituation_.timeStamp;
+  return situationCached_ && timeStamp == cachedSituation_.timeStamp;
 }
 
-inline void DeadReckonerBase::setCachedSituation(const Situation& situation) { cachedSituation_ = situation; }
+inline void DeadReckonerBase::setCachedSituation(const Situation& situation)
+{
+  cachedSituation_ = situation;
+  situationCached_ = true;
+}
 
 inline bool DeadReckonerBase::isGeodeticSituationCached(sen::TimeStamp timeStamp) const noexcept
 {
-  return timeStamp == cachedGeodeticSituation_.timeStamp;
+  return geodeticSituationCached_ && timeStamp == cachedGeodeticSituation_.timeStamp;
 }
 
 inline void DeadReckonerBase::setCachedGeodeticSituation(const GeodeticSituation& situation)
 {
   cachedGeodeticSituation_ = situation;
+  geodeticSituationCached_ = true;
 }
 
 inline const Situation& DeadReckonerBase::getCachedSituation() const noexcept { return cachedSituation_; }
