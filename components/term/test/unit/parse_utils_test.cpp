@@ -13,6 +13,7 @@
 // std
 #include <cstddef>
 #include <string>
+#include <string_view>
 
 namespace sen::components::term
 {
@@ -367,6 +368,16 @@ TEST(TruncateUtf8, NeverSplitsAMultiByteSequence)
     EXPECT_EQ(truncateUtf8(emoji, bound), "") << "bound " << bound << " kept part of the sequence";
   }
   EXPECT_EQ(truncateUtf8(emoji, 4U), emoji);
+}
+
+/// @test
+/// Text that fits is returned whole when it is a part of a longer text, whatever byte comes after it.
+TEST(TruncateUtf8, TextThatFitsIsUnchangedInsideALongerText)
+{
+  const std::string longer = "a\xa9";
+  const auto text = std::string_view(longer).substr(0U, 1U);
+  EXPECT_EQ(truncateUtf8(text, 1U), "a");
+  EXPECT_EQ(truncateUtf8(text, 4U), "a");
 }
 
 /// @test

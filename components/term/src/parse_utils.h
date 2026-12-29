@@ -41,7 +41,8 @@ namespace sen::components::term
   constexpr unsigned int continuationMark = 0x80U;
 
   std::size_t cut = std::min(maxBytes, text.size());
-  while (cut > 0U && (static_cast<unsigned char>(text[cut]) & continuationMask) == continuationMark)
+  while (cut > 0U && cut < text.size() &&
+         (static_cast<unsigned char>(text[cut]) & continuationMask) == continuationMark)
   {
     --cut;
   }
