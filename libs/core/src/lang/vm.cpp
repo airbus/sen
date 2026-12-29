@@ -219,6 +219,15 @@ public:
     std::vector<int> offsets;
     offsets.reserve(expr.set.size());
 
+    // The whole test leaves one value, which an operator around it takes.
+    const auto joinWithPrevious = [&](uint8_t op)
+    {
+      if (!offsets.empty())
+      {
+        emitByte(op);
+      }
+    };
+
     for (const auto& elem: expr.set)
     {
       std::visit(*this, expr.lhs->value);
@@ -227,11 +236,13 @@ public:
       if (expr.notIn)
       {
         emitByte(OpCode::opNotEqual);
+        joinWithPrevious(OpCode::opAnd);
         offsets.push_back(emitJump(OpCode::opJumpIfFalse));
       }
       else
       {
         emitByte(OpCode::opEqual);
+        joinWithPrevious(OpCode::opOr);
         offsets.push_back(emitJump(OpCode::opJumpIfTrue));
       }
     }
