@@ -20,10 +20,12 @@
 #include "stl/sen/kernel/network_footprint.stl.h"
 
 // sen
+#include "sen/core/base/memory_block.h"
 #include "sen/core/base/span.h"
 #include "sen/core/io/buffer_writer.h"
 #include "sen/core/io/input_stream.h"
 #include "sen/core/io/output_stream.h"
+#include "sen/core/meta/type.h"
 #include "sen/core/obj/object_provider.h"
 #include "sen/kernel/tracer.h"
 #include "sen/kernel/transport.h"
@@ -38,6 +40,7 @@
 #include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/tcp.hpp>
+#include <asio/ip/udp.hpp>
 #include <asio/read.hpp>  // NOLINT(misc-include-cleaner): declares asio::read, used below
 #include <asio/socket_base.hpp>
 #include <asio/write.hpp>  // NOLINT(misc-include-cleaner): declares asio::write, used below
@@ -143,6 +146,23 @@ private:
   std::function<void()> onJoined_;
   std::function<void()> onLost_;
 };
+
+/// True if a datagram arrives within 200 ms. It is read.
+[[nodiscard]] bool isHeard(asio::ip::udp::socket& receiver)
+{
+  std::array<uint8_t, 2048> bytes {};
+  for (int i = 0; i < 200; ++i)
+  {
+    asio::error_code error;
+    std::ignore = receiver.receive(asio::buffer(bytes), 0, error);
+    if (!error)
+    {
+      return true;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return false;
+}
 
 /// A transport, and connections to it on plain sockets that act as its peers.
 class PeerLoss: public testing::Test
@@ -285,6 +305,15 @@ protected:
 
   /// Makes every connection fail, as no UDP port can be bound for it. To be called before the transport starts.
   void excludeUdpPort() { config_.portConfig->udpUnicast = PinnedPort {excludedPort}; }
+
+  /// Sends a few bytes by unicast, as a remote participant sends each of its buffers.
+  void sendUnicast(kernel::ParticipantAddr& to)
+  {
+    kernel::BusId bus {7U};
+    auto data = std::make_shared<ResizableHeapBlock>();
+    data->resize(8U);
+    transport_.sendTo(to, bus, TransportMode::unicast, std::move(data));
+  }
 
 private:
   [[nodiscard]] static Configuration makeConfiguration()
@@ -439,6 +468,41 @@ TEST_F(PeerLossWithoutUdpPort, APeerIsReportedLostWithoutTheLockOfTheTransport)
   EXPECT_TRUE(isClosedByTheTransport(peer));
   EXPECT_TRUE(usable.get_future().get());
   EXPECT_EQ(waitForLosses().size(), 1U);
+}
+
+/// @test
+/// An address that was used before sends nothing once its peer is lost.
+TEST_F(PeerLoss, AnAddressSendsNothingOnceItsPeerIsLost)
+{
+  asio::io_context io;
+  asio::ip::udp::socket receiver(io, asio::ip::udp::endpoint(asio::ip::address_v4::loopback(), 0U));
+  receiver.non_blocking(true);
+
+  auto peer = open();
+  auto hello = makeHello(1U);
+  hello.udpPort = receiver.local_endpoint().port();
+  sendControlMessage(peer, ControlMessage(std::move(hello)));
+  ASSERT_TRUE(std::holds_alternative<Ready>(readControlMessage(peer)));
+  sendControlMessage(peer, ControlMessage(Ready {}));
+
+  // the transport takes the peer as ready once it has read our answer
+  kernel::ParticipantAddr to {};
+  to.proc = kernel::ProcessId {1U};
+  to.id = ObjectOwnerId {2U};
+  bool heard = false;
+  for (int i = 0; i < 25 && !heard; ++i)
+  {
+    sendUnicast(to);
+    heard = isHeard(receiver);
+  }
+  ASSERT_TRUE(heard);
+
+  peer.close();
+  ASSERT_EQ(waitForLosses().size(), 1U);
+  std::ignore = isHeard(receiver);  // a late copy of a send above, if any
+
+  sendUnicast(to);
+  EXPECT_FALSE(isHeard(receiver));
 }
 
 }  // namespace sen::components::ether

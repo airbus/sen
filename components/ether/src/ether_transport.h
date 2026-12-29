@@ -215,21 +215,9 @@ inline BusHandler* EtherTransport::getHandler(kernel::BusId& busId)
 
 inline ProcessHandler* EtherTransport::getHandler(kernel::ParticipantAddr& participantAddr)
 {
-  ProcessHandler* handler = nullptr;
-  if (SEN_UNLIKELY(participantAddr.userData == nullptr))
-  {
-    if (auto itr = readyProcesses_.find(participantAddr.proc); itr != readyProcesses_.end())
-    {
-      handler = itr->second;
-      participantAddr.userData = handler;
-    }
-  }
-  else
-  {
-    handler = static_cast<ProcessHandler*>(participantAddr.userData);
-  }
-
-  return handler;
+  // looked up each time: the peer may have been lost since this address was last used
+  const auto itr = readyProcesses_.find(participantAddr.proc);
+  return itr != readyProcesses_.end() ? itr->second : nullptr;
 }
 
 inline void EtherTransport::sendTo(kernel::ParticipantAddr& to,
