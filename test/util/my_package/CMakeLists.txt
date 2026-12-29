@@ -72,7 +72,15 @@ set_tests_properties(my_package_monitoring PROPERTIES TIMEOUT 20)
 # TODO: SEN-1298 investigate and fix the crash on Windows
 if(NOT WIN32)
   add_sen_run_smoke_test(
-    my_package_exception DESCRIPTION "Fails the run when a component throws."
+    my_package_exception
+    DESCRIPTION
+    "Fails the run when a component throws."
+    NO_START_STOP
     CONFIG_FILE config/my_package_exception.yaml WILL_FAIL
   )
+
+  # Only the throw ends this run: on a busy machine, a stop right after the start can come before the
+  # component's first cycle. ctest counts a run cut by the time limit as a failure, also under
+  # WILL_FAIL.
+  set_tests_properties(my_package_exception PROPERTIES TIMEOUT 20)
 endif()
