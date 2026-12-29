@@ -355,6 +355,7 @@ TEST(Parser, queryWithTextAfterItsCondition)
 {
   const std::vector<std::tuple<std::string, std::string>> refused = {
     {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE lat = 8 lon = 4)", "lon"},
+    {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE lat = 8 4)", "4"},
     {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE elapsed > 500 ms)", "ms"},
     {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE lat = 8, lon = 4)", ","}};
 

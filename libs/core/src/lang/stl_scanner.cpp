@@ -388,12 +388,6 @@ void StlScanner::ruler()
 
 void StlScanner::number(Sign sign)
 {
-  // ignore all possible whitespaces before number
-  while (peek() == ' ')
-  {
-    std::ignore = advance();
-  }
-
   // move past all digits
   while (isDigit(peek()))
   {
