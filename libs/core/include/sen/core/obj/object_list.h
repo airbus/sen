@@ -15,6 +15,7 @@
 #include "sen/core/obj/object_provider.h"
 
 // std
+#include <algorithm>
 #include <list>
 #include <map>
 
@@ -26,6 +27,9 @@ namespace sen
 
 /// A list of objects that is managed by some
 /// source based on user-expressed interests.
+/// It may serve several interests. It then holds an object once, for as long as any of them matches it: the first one
+/// to match it adds it and the last one to let it go removes it. An interest that is ended without notice of its
+/// objects lets go of none of them.
 template <typename T>
 class ObjectList final: public ObjectProviderListener
 {
@@ -117,10 +121,15 @@ private:
   };
 
 private:
+  /// The entry of this very object among the additions of its id, or nullptr. Another instance with the same id is
+  /// another object to the list.
+  [[nodiscard]] const IteratorPair* findEntry(const IteratorPair& first, const Object& object) const;
+
+private:
   TypedObjectList typedObjects_;
   UntypedObjectList untypedObjects_;
   std::unordered_map<ObjectId, IteratorPair> iteratorMap_;
-  std::multimap<ObjectId, IteratorPair> repeatedMap_;  // later additions of an object in iteratorMap_, the oldest first
+  std::multimap<ObjectId, IteratorPair> repeatedMap_;  // later additions of an id in iteratorMap_, the oldest first
   Callback onAdded_ = nullptr;
   Callback onRemoved_ = nullptr;
 };
@@ -172,6 +181,20 @@ inline T* ObjectList<T>::getCastedObject(Object* object)
 }
 
 template <typename T>
+inline const typename ObjectList<T>::IteratorPair* ObjectList<T>::findEntry(const IteratorPair& first,
+                                                                            const Object& object) const
+{
+  if (first.untyped->get() == &object)
+  {
+    return &first;
+  }
+  const auto [begin, end] = repeatedMap_.equal_range(object.getId());
+  const auto found =
+    std::find_if(begin, end, [&object](const auto& later) { return later.second.untyped->get() == &object; });
+  return found == end ? nullptr : &found->second;
+}
+
+template <typename T>
 inline void ObjectList<T>::onObjectsAdded(const ObjectAdditionList& additions)
 {
   Iterators iterators;
@@ -190,18 +213,26 @@ inline void ObjectList<T>::onObjectsAdded(const ObjectAdditionList& additions)
     auto lastTyped = typedObjects_.insert(typedObjects_.end(), castedObject);
     auto lastUntyped = untypedObjects_.insert(untypedObjects_.end(), instance->shared_from_this());
 
+    // store the object
+    const IteratorPair stored {lastTyped, lastUntyped};
+    if (const auto [first, isNew] = iteratorMap_.insert({instance->getId(), stored}); !isNew)
+    {
+      if (const auto* entry = findEntry(first->second, *instance); entry != nullptr)
+      {
+        // another query shows it already
+        repeatedMap_.insert({instance->getId(), *entry});
+        typedObjects_.pop_back();
+        untypedObjects_.pop_back();
+        continue;
+      }
+      repeatedMap_.insert({instance->getId(), stored});
+    }
+
     if (!added)
     {
       iterators.untypedBegin = lastUntyped;
       iterators.typedBegin = lastTyped;
       added = true;
-    }
-
-    // store the object
-    const IteratorPair stored {lastTyped, lastUntyped};
-    if (!iteratorMap_.insert({instance->getId(), stored}).second)
-    {
-      repeatedMap_.insert({instance->getId(), stored});
     }
   }
 
@@ -229,23 +260,29 @@ inline void ObjectList<T>::onObjectsRemoved(const ObjectRemovalList& removals)
     auto itr = iteratorMap_.find(removal.objectid);
     if (itr != iteratorMap_.end())
     {
-      auto castedObject = *(itr->second.typed);
-      auto nonCastedObject = *(itr->second.untyped);
+      const IteratorPair oldest = itr->second;
+      auto castedObject = *(oldest.typed);
+      auto nonCastedObject = *(oldest.untyped);
 
-      untypedObjects_.erase(itr->second.untyped);
-      typedObjects_.erase(itr->second.typed);
-
-      // the next addition of the same object, if any, takes the place of the one removed
+      // the next addition of the same id, if any, takes the place of the oldest one
       if (const auto next = repeatedMap_.lower_bound(removal.objectid);
           next != repeatedMap_.end() && next->first == removal.objectid)
       {
         itr->second = next->second;
         repeatedMap_.erase(next);
+        if (findEntry(itr->second, *nonCastedObject) != nullptr)
+        {
+          // another query shows it still
+          continue;
+        }
       }
       else
       {
         iteratorMap_.erase(itr);
       }
+
+      untypedObjects_.erase(oldest.untyped);
+      typedObjects_.erase(oldest.typed);
 
       if (onRemoved_)
       {

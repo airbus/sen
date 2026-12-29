@@ -43,6 +43,7 @@
 #include <exception>
 #include <functional>
 #include <future>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <numeric>
@@ -1068,6 +1069,105 @@ TEST(TestKernel, sameNameDifferentBuses)
 
   source1.reset();
   source2.reset();
+}
+
+/// @test
+/// One list is given to two queries that find the same object. It holds the object once and tells of it once, also
+/// when one of the queries ends, and lets it go when the object is gone.
+/// @requirements(SEN-362)
+TEST(TestKernel, aListOfTwoQueriesHoldsAnObjectOnce)
+{
+  auto object = std::make_shared<MyClassImpl>("myObject", sen::VarMap {});
+  std::shared_ptr<sen::ObjectSource> ownerSource;
+  std::shared_ptr<sen::ObjectSource> readerSource;
+  std::shared_ptr<sen::Interest> everything;
+  bool removeNow = false;
+  bool endOneQuery = false;
+  std::ptrdiff_t added = 0;
+  std::ptrdiff_t removed = 0;
+  sen::ObjectList<test::MyClassInterface> list;
+  std::ignore = list.onAdded([&](const auto& objects) { added += std::distance(objects.begin(), objects.end()); });
+  std::ignore = list.onRemoved([&](const auto& objects) { removed += std::distance(objects.begin(), objects.end()); });
+
+  sen::kernel::TestComponent owner;
+  owner.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      ownerSource = api.getSource("local.test");
+      ownerSource->add(object);
+      return sen::kernel::done();
+    });
+  owner.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            if (std::exchange(removeNow, false))
+                            {
+                              ownerSource->remove(object);
+                            }
+                          });
+    });
+
+  sen::kernel::TestComponent reader;
+  reader.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      api.getTypes().add(test::MyClassInterface::meta());
+      readerSource = api.getSource("local.test");
+      everything = sen::Interest::make("SELECT * FROM local.test", api.getTypes());
+      readerSource->addSubscriber(everything, &list, true);
+      readerSource->addSubscriber(
+        sen::Interest::make("SELECT * FROM local.test WHERE name = \"myObject\"", api.getTypes()), &list, true);
+      return sen::kernel::done();
+    });
+  reader.onRun(
+    [&](auto& api)
+    {
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            if (std::exchange(endOneQuery, false))
+                            {
+                              readerSource->removeSubscriber(everything, &list, true);
+                            }
+                          });
+    });
+
+  sen::kernel::KernelConfig config;
+  sen::kernel::KernelConfig::ComponentToLoad ownerToLoad;
+  ownerToLoad.component.instance = &owner;
+  ownerToLoad.component.info.name = "owner";
+  ownerToLoad.config.group = 2U;
+  config.addToLoad(std::move(ownerToLoad));
+
+  sen::kernel::KernelConfig::ComponentToLoad readerToLoad;
+  readerToLoad.component.instance = &reader;
+  readerToLoad.component.info.name = "reader";
+  readerToLoad.config.group = 2U;
+  config.addToLoad(std::move(readerToLoad));
+
+  sen::kernel::TestKernel kernel(std::move(config));
+  kernel.step(5);
+  EXPECT_EQ(list.getObjects().size(), 1U);
+  EXPECT_EQ(list.getUntypedObjects().size(), 1U);
+  EXPECT_EQ(added, 1);
+
+  endOneQuery = true;
+  kernel.step(3);
+  EXPECT_EQ(list.getObjects().size(), 1U);
+  EXPECT_EQ(removed, 0);
+
+  removeNow = true;
+  kernel.step(3);
+  EXPECT_TRUE(list.getObjects().empty());
+  EXPECT_EQ(added, 1);
+  EXPECT_EQ(removed, 1);
+
+  readerSource->removeSubscriber(&list, false);
+  ownerSource.reset();
+  readerSource.reset();
 }
 
 /// @test
