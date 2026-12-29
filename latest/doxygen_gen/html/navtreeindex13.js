@@ -1,5 +1,13 @@
 var NAVTREEINDEX13 =
 {
+"group__kernel.html#ga9a413f3cc7d9d1aa6e5a1aba7904714a":[0,1,24],
+"group__kernel.html#gab5109d317d6d65ebeca686abb03bcc42":[0,1,25],
+"group__kernel.html#gac1bdcfded30e1ea7e064c37ee8d78d68":[0,1,31],
+"group__kernel.html#gacb17001785ec80fc9560c8c30677b317":[0,1,34],
+"group__kernel.html#gad2da18fb7424f055b8bf4b0ecc16041a":[0,1,33],
+"group__kernel.html#gade5cf20c3ac6a646bc00ab8d851645be":[0,1,36],
+"group__kernel.html#gae082bd722bc959deae8a81d91ef54e5e":[0,1,29],
+"group__kernel.html#gae3d2f88877b2b1283d538e4ccc06bbd2":[0,1,22],
 "group__kernel.html#gaf1edbd1327904c8cb1ba7867180ba4b5":[0,1,30],
 "group__kernel.html#gafcf24306f222d884d6d6483f3f82bcab":[0,1,20],
 "group__kernel.html#structsen_1_1kernel_1_1_component_context":[0,1,9],
@@ -241,13 +249,5 @@ var NAVTREEINDEX13 =
 "group__lang.html#structsen_1_1lang_1_1_stl_enum_statement":[0,0,3,27],
 "group__lang.html#structsen_1_1lang_1_1_stl_enumerator_statement":[0,0,3,26],
 "group__lang.html#structsen_1_1lang_1_1_stl_event_statement":[0,0,3,38],
-"group__lang.html#structsen_1_1lang_1_1_stl_expr":[0,0,3,11],
-"group__lang.html#structsen_1_1lang_1_1_stl_function_statement":[0,0,3,37],
-"group__lang.html#structsen_1_1lang_1_1_stl_grouping_expr":[0,0,3,6],
-"group__lang.html#structsen_1_1lang_1_1_stl_import_statement":[0,0,3,20],
-"group__lang.html#structsen_1_1lang_1_1_stl_in_expr":[0,0,3,10],
-"group__lang.html#structsen_1_1lang_1_1_stl_interface_statement":[0,0,3,39],
-"group__lang.html#structsen_1_1lang_1_1_stl_literal_expr":[0,0,3,5],
-"group__lang.html#structsen_1_1lang_1_1_stl_logical_expr":[0,0,3,7],
-"group__lang.html#structsen_1_1lang_1_1_stl_optional_type_statement":[0,0,3,34]
+"group__lang.html#structsen_1_1lang_1_1_stl_expr":[0,0,3,11]
 };

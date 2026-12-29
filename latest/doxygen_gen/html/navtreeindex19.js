@@ -1,5 +1,13 @@
 var NAVTREEINDEX19 =
 {
+"structsen_1_1kernel_1_1_bus_id.html#a0f6dbc2bf0819729dd671f0c4c7c3330":[0,1,13,13],
+"structsen_1_1kernel_1_1_bus_id.html#a1792da0d6f58a160424d91af08773c30":[0,1,13,17],
+"structsen_1_1kernel_1_1_bus_id.html#a2ccb4520257da2059091db416f64570f":[0,1,13,16],
+"structsen_1_1kernel_1_1_bus_id.html#a4765c628eb86251695e0a5d6d985179b":[0,1,13,10],
+"structsen_1_1kernel_1_1_bus_id.html#a4fe0271da9ec7296ac44e438610c4a59":[0,1,13,14],
+"structsen_1_1kernel_1_1_bus_id.html#a510ff6b0e79986426c5367730f2efb61":[0,1,13,8],
+"structsen_1_1kernel_1_1_bus_id.html#a695787c350c8d2a69c6825d8be4f5476":[0,1,13,19],
+"structsen_1_1kernel_1_1_bus_id.html#a736d6b4341d3fd7fbd0e14eba3a8d332":[0,1,13,22],
 "structsen_1_1kernel_1_1_bus_id.html#a75b490d1d7e0de26d35fad289e07e7bf":[0,1,13,11],
 "structsen_1_1kernel_1_1_bus_id.html#a9f8d78683e0de6397819f305380da90a":[0,1,13,21],
 "structsen_1_1kernel_1_1_bus_id.html#aba48aeead96659702f77dcb27f3e9945":[0,1,13,0],

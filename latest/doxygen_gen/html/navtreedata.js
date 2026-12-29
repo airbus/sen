@@ -74,16 +74,16 @@ var NAVTREEINDEX =
 "classsen_1_1kernel_1_1_session_info_provider.html#a279f30e33d3f51094e911962793be9db",
 "classsen_1_1lang_1_1_type_set_context.html#ac5fbbd8099bf2b2d5e695cbfb18dd5ea",
 "classsen_1_1test_1_1crash__report_1_1_crash_maker_impl.html#a07c577ad516af3f4d0f1b19277ff1f55",
-"classsen_1_1util_1_1_mat3.html#a3e74fd8c8a892fabb27faa87dca74fb7",
-"crash__report_8h_source.html",
-"globals_type.html",
-"group__kernel.html#gaf1edbd1327904c8cb1ba7867180ba4b5",
-"group__lang.html#structsen_1_1lang_1_1_stl_package_statement",
-"group__util.html#gaa4be30d67a751121185e3cdd62a94065",
-"namespacesen_1_1gen_1_1detail.html#a3eb80a01a7df7a6beb75dcb68b2bbc1a",
-"namespacesen_1_1util.html#a9e4cb73d7406c316a969802aebd106f3",
-"structsen_1_1_guarded_1_1_temporary_access_token.html#a9c0e42a350082bc7b52fbb167d08e31d",
-"structsen_1_1kernel_1_1_bus_id.html#a75b490d1d7e0de26d35fad289e07e7bf"
+"classsen_1_1util_1_1_locked_range_adapter.html#af16226ee6b29a96790a63abeb38f8a06",
+"core_2include_2sen_2core_2meta_2event_8h_source.html",
+"gen_8h.html#aa20a3fb21ed03f0dc210554a041c538a",
+"group__kernel.html#ga9a413f3cc7d9d1aa6e5a1aba7904714a",
+"group__lang.html#structsen_1_1lang_1_1_stl_function_statement",
+"group__util.html#ga8ba20ba977383f7041aa5aa453c2e749",
+"namespacesen_1_1gen_1_1detail.html#a14c4778997a36848d936b4085dd3c86d",
+"namespacesen_1_1util.html#a67629569ac3c83c4c985436eac8c2c27",
+"structsen_1_1_guarded.html#abd81ffc4274ba7ae6df73c6ca9f194de",
+"structsen_1_1kernel_1_1_bus_id.html#a0f6dbc2bf0819729dd671f0c4c7c3330"
 ];
 
 const SYNCONMSG = 'click to disable panel synchronization';

@@ -1,5 +1,13 @@
 var NAVTREEINDEX18 =
 {
+"structsen_1_1_guarded.html#abd81ffc4274ba7ae6df73c6ca9f194de":[1,0,1,38,9],
+"structsen_1_1_guarded.html#abd81ffc4274ba7ae6df73c6ca9f194de":[2,0,1,38,9],
+"structsen_1_1_guarded.html#adb72cc63310f5e1f5427803919a390ff":[1,0,1,38,11],
+"structsen_1_1_guarded.html#adb72cc63310f5e1f5427803919a390ff":[2,0,1,38,11],
+"structsen_1_1_guarded_1_1_temporary_access_token.html":[1,0,1,38,0],
+"structsen_1_1_guarded_1_1_temporary_access_token.html":[2,0,1,38,0],
+"structsen_1_1_guarded_1_1_temporary_access_token.html#a0f6a1f1547e252dc747f78fdb478ade8":[1,0,1,38,0,1],
+"structsen_1_1_guarded_1_1_temporary_access_token.html#a0f6a1f1547e252dc747f78fdb478ade8":[2,0,1,38,0,1],
 "structsen_1_1_guarded_1_1_temporary_access_token.html#a9c0e42a350082bc7b52fbb167d08e31d":[1,0,1,38,0,0],
 "structsen_1_1_guarded_1_1_temporary_access_token.html#a9c0e42a350082bc7b52fbb167d08e31d":[2,0,1,38,0,0],
 "structsen_1_1_has_operator.html":[0,0,0,2,3],
@@ -241,13 +249,5 @@ var NAVTREEINDEX18 =
 "structsen_1_1db_1_1test_1_1_single_class_setup.html#ae87a72e2d1ba17d824982fd1f8632318":[2,0,1,0,0,1,0],
 "structsen_1_1kernel_1_1_bus_id.html":[0,1,13],
 "structsen_1_1kernel_1_1_bus_id.html#a07599774cd9baa3fadf887dc80c59bad":[0,1,13,15],
-"structsen_1_1kernel_1_1_bus_id.html#a0be129ccdd8de295c795979bc4829fb3":[0,1,13,2],
-"structsen_1_1kernel_1_1_bus_id.html#a0f6dbc2bf0819729dd671f0c4c7c3330":[0,1,13,13],
-"structsen_1_1kernel_1_1_bus_id.html#a1792da0d6f58a160424d91af08773c30":[0,1,13,17],
-"structsen_1_1kernel_1_1_bus_id.html#a2ccb4520257da2059091db416f64570f":[0,1,13,16],
-"structsen_1_1kernel_1_1_bus_id.html#a4765c628eb86251695e0a5d6d985179b":[0,1,13,10],
-"structsen_1_1kernel_1_1_bus_id.html#a4fe0271da9ec7296ac44e438610c4a59":[0,1,13,14],
-"structsen_1_1kernel_1_1_bus_id.html#a510ff6b0e79986426c5367730f2efb61":[0,1,13,8],
-"structsen_1_1kernel_1_1_bus_id.html#a695787c350c8d2a69c6825d8be4f5476":[0,1,13,19],
-"structsen_1_1kernel_1_1_bus_id.html#a736d6b4341d3fd7fbd0e14eba3a8d332":[0,1,13,22]
+"structsen_1_1kernel_1_1_bus_id.html#a0be129ccdd8de295c795979bc4829fb3":[0,1,13,2]
 };
