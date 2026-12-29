@@ -66,7 +66,7 @@ namespace impl
 NativeObject::NativeObject(const std::string& name)
   : workQueue_(&impl::getDefaultWorkQueue())
   , outputEventQueue_(&impl::getDefaultSerializableEventQueue())
-  , postCommitEvents_(0, true)
+  , postCommitEvents_(0, true, false)
   , id_(senImplMakeId(name))
   , name_(name)
   , localName_(name)
@@ -329,7 +329,11 @@ void NativeObject::commit(TimeStamp time)
     ++commitsWithChanges_;
   }
 
-  std::ignore = postCommitEvents_.executeAll();
+  // Only this object's thread fills the queue, so its count is exact here.
+  if (postCommitEvents_.getCurrentSize() != 0U)
+  {
+    std::ignore = postCommitEvents_.executeAll();
+  }
 }
 
 ObjectId NativeObject::getId() const noexcept { return id_; }
