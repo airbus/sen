@@ -11,6 +11,7 @@
 // component
 #include "object_list_wrapper.h"
 #include "object_source_wrapper.h"
+#include "script_functions.h"
 #include "variant_conversion.h"
 
 // sen
@@ -27,6 +28,7 @@
 
 // std
 #include <chrono>
+#include <memory>
 
 namespace sen::components::py
 {
@@ -39,11 +41,18 @@ class RunApi
   SEN_COPY_MOVE(RunApi)
 
 public:
-  RunApi(kernel::RunApi* runApi, Duration updatePeriod, kernel::PackageManager* packageManager);
+  RunApi(kernel::RunApi* runApi,
+         Duration updatePeriod,
+         kernel::PackageManager* packageManager,
+         std::shared_ptr<ScriptFunctions> functions);
   ~RunApi() = default;
 
 public:
   void requestKernelStop(int exitCode);
+
+  /// From here on the script runs its stop(), where it can still wait for what it does there.
+  void enterStopFunction() noexcept;
+
   [[nodiscard]] PythonDuration getTime() const noexcept;
   [[nodiscard]] std::string getAppName() const noexcept;
   [[nodiscard]] pybind11::dict getConfig() const;
@@ -60,6 +69,9 @@ public:
   void setDefaultTimeout(std::chrono::nanoseconds timeout) noexcept;
   void commit();
 
+  /// Where the functions are kept that the script gives to Sen.
+  [[nodiscard]] const std::shared_ptr<ScriptFunctions>& getFunctions() const noexcept;
+
 public:
   static void definePythonApi(pybind11::module_& pythonModule);
 
@@ -67,7 +79,9 @@ private:
   kernel::RunApi* runApi_;
   Duration updatePeriod_;
   kernel::PackageManager* packageManager_;
+  std::shared_ptr<ScriptFunctions> functions_;
   bool syncCalls_ = false;
+  bool isInStopFunction_ = false;
   // Zero means wait forever, which is what waitUntilCpp does with it. Without
   // this the constructor left it indeterminate.
   std::chrono::nanoseconds defaultTimeout_ {};

@@ -1,0 +1,5 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 100
+    module: wait_at_stop
