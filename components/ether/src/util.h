@@ -111,6 +111,10 @@ constexpr int askedSendRoom = 64 * 1024;
 /// socket has less, and logs what was given. A refusal leaves the socket's room as it was.
 void askForSocketRoom(asio::ip::udp::socket& socket, spdlog::logger* logger);
 
+/// Makes the system drop datagrams that start with this process id (our own, looped back) and those too short for one.
+/// Linux only; returns false where it cannot.
+[[nodiscard]] bool dropOwnDatagrams(asio::ip::udp::socket& socket, uint32_t processId, spdlog::logger* logger);
+
 void configureTcpSocket(asio::ip::tcp::socket& socket, const Configuration& config);
 
 /// Windows reports a datagram that nobody took as an error of a later read of the socket it was sent from. This ends

@@ -359,3 +359,6 @@ the following commands as root:
 sysctl -w net.core.rmem_max=8388608
 sysctl -w net.core.rmem_default=8388608
 ```
+
+The system drops a program's own bus messages before the program reads them. It counts them as
+receive errors (`InErrors`) and as drops of the socket, so both go up although nothing is lost.
