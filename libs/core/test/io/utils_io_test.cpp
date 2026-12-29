@@ -12,6 +12,7 @@
 #include "sen/core/base/numbers.h"
 #include "sen/core/base/quantity.h"
 #include "sen/core/base/span.h"
+#include "sen/core/base/static_vector.h"
 #include "sen/core/io/input_stream.h"
 #include "sen/core/io/output_stream.h"
 #include "sen/core/io/util.h"
@@ -37,6 +38,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -313,6 +315,86 @@ TEST(IOUtils, MultipleSequences)
     sen::impl::readSequence(in, expectedVec);
     EXPECT_EQ(vec, expectedVec);
   }
+}
+
+/// @test
+/// A bounded sequence refuses more elements than it can hold.
+TEST(IOUtils, BoundedSequenceRefusesMoreThanItsLimit)
+{
+  sen::test::TestWriter writer;
+  sen::OutputStream out(writer);
+  sen::impl::writeSequence(out, std::vector<uint32_t> {1, 2, 3, 4});
+  sen::impl::writeSequence(out, std::vector<std::string> {"one", "two"});
+
+  sen::test::TestReader reader(writer.getBuffer());
+  sen::InputStream numbers(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+  sen::StaticVector<uint32_t, 3> threeNumbers;
+  EXPECT_THROW(sen::impl::readSequence(numbers, threeNumbers), std::runtime_error);
+
+  sen::InputStream strings(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+  std::vector<uint32_t> skipped;
+  sen::impl::readSequence(strings, skipped);
+  sen::StaticVector<std::string, 1> oneString;
+  EXPECT_THROW(sen::impl::readSequence(strings, oneString), std::runtime_error);
+}
+
+/// @test
+/// A sequence whose data is missing is refused.
+TEST(IOUtils, SequenceWithMissingDataIsRefused)
+{
+  constexpr uint32_t announced = 1000000;
+  sen::test::TestWriter writer;
+  sen::OutputStream out(writer);
+  out.writeUInt32(announced);
+
+  sen::test::TestReader reader(writer.getBuffer());
+  sen::InputStream numbers(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+  std::vector<uint32_t> readNumbers;
+  EXPECT_THROW(sen::impl::readSequence(numbers, readNumbers), std::runtime_error);
+  EXPECT_EQ(readNumbers.capacity(), 0U);
+
+  sen::InputStream strings(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+  std::vector<std::string> readStrings;
+  EXPECT_THROW(sen::impl::readSequence(strings, readStrings), std::runtime_error);
+  EXPECT_LE(readStrings.capacity(), 1U);
+}
+
+/// @test
+/// A sequence read by its type alone refuses more elements than its limit, and one whose data is missing.
+TEST(IOUtils, SequenceReadByItsTypeIsChecked)
+{
+  constexpr std::size_t limit = 3U;
+  constexpr uint32_t announced = 1000000U;
+  constexpr std::size_t muchLess = 10000U;
+  const auto boundedType =
+    sen::SequenceType::make(sen::SequenceSpec("Bounded", "Bounded", "", sen::UInt32Type::get(), limit));
+  const auto freeType = sen::SequenceType::make(sen::SequenceSpec("Free", "Free", "", sen::UInt32Type::get()));
+  const auto fixedType =
+    sen::SequenceType::make(sen::SequenceSpec("Fixed", "Fixed", "", sen::UInt32Type::get(), announced, true));
+
+  sen::test::TestWriter writer;
+  sen::OutputStream out(writer);
+  sen::impl::writeSequence(out, std::vector<uint32_t> {1, 2, 3});
+  sen::impl::writeSequence(out, std::vector<uint32_t> {1, 2, 3, 4});
+
+  sen::test::TestReader reader(writer.getBuffer());
+  sen::InputStream in(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+  sen::Var var;
+  sen::impl::readFromStream(var, in, *boundedType);
+  EXPECT_EQ(var.get<sen::VarList>().size(), limit);
+  EXPECT_THROW(sen::impl::readFromStream(var, in, *boundedType), std::runtime_error);
+
+  sen::test::TestWriter sizeWriter;
+  sen::OutputStream sizeOut(sizeWriter);
+  sizeOut.writeUInt32(announced);
+  sen::test::TestReader sizeReader(sizeWriter.getBuffer());
+  sen::InputStream sizeOnly(sen::makeConstSpan<uint8_t>(sizeReader.getBuffer()));
+  EXPECT_THROW(sen::impl::readFromStream(var, sizeOnly, *freeType), std::runtime_error);
+  EXPECT_LT(var.get<sen::VarList>().capacity(), muchLess);
+
+  sen::InputStream nothing(sen::makeConstSpan<uint8_t>(sizeReader.getBuffer()));
+  EXPECT_THROW(sen::impl::readFromStream(var, nothing, *fixedType), std::runtime_error);
+  EXPECT_LT(var.get<sen::VarList>().capacity(), muchLess);
 }
 
 /// @test
