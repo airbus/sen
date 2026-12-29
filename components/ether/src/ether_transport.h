@@ -19,6 +19,7 @@
 #include "util.h"
 
 // sen
+#include "sen/core/base/memory_block.h"
 #include "sen/kernel/tracer.h"
 #include "sen/kernel/transport.h"
 
@@ -26,6 +27,7 @@
 #include "stl/configuration.stl.h"
 
 // std
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -255,6 +257,19 @@ inline void EtherTransport::sendTo(kernel::ParticipantAddr& to,
                                    MemBlockPtr data1,
                                    MemBlockPtr data2)
 {
+  // A best-effort message comes in a pooled block as large as the largest datagram, and it may wait in a queue for
+  // long. The queue keeps a copy of its own bytes, so that a waiting message holds no more than it sends.
+  if (mode != TransportMode::confirmed)
+  {
+    auto message = std::make_shared<ResizableHeapBlock>();
+    message->resize(data1->size() + data2->size());
+    const auto bytes = message->getSpan();
+    std::copy(data1->getConstSpan().begin(), data1->getConstSpan().end(), bytes.begin());
+    std::copy(data2->getConstSpan().begin(), data2->getConstSpan().end(), bytes.subspan(data1->size()).begin());
+    sendTo(to, busId, mode, std::move(message));
+    return;
+  }
+
   Lock procLock(procMutex_);
 
   switch (mode)
