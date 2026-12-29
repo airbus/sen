@@ -1983,6 +1983,8 @@ TEST(InfluxIoThreadTest, DestructionWaitsForTheHandlerInFlightAndReturns)
   std::optional<IoThread> sending;
   sending.emplace(io);
 
+  // Taken before the handler begins, so that the measured time holds all of its wait.
+  const auto before = std::chrono::steady_clock::now();
   asio::post(io,
              [&entered, ranToTheEnd, heldFor]()
              {
@@ -1996,7 +1998,6 @@ TEST(InfluxIoThreadTest, DestructionWaitsForTheHandlerInFlightAndReturns)
   // Destroyed on another thread so that a destructor which never returns is named in the log
   // before the test stalls, rather than only stalling. It does still stall: the future blocks in
   // its own destructor, and that is what keeps the captured reference below valid meanwhile.
-  const auto before = std::chrono::steady_clock::now();
   auto shutdown = std::async(std::launch::async, [&sending]() { sending.reset(); });
   ASSERT_EQ(shutdown.wait_for(ioThreadWait), std::future_status::ready) << "the destructor did not return";
   const auto elapsed = std::chrono::steady_clock::now() - before;
