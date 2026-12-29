@@ -227,6 +227,14 @@ private:
                                   size_t numOfWriterEventArgs,
                                   size_t numOfReaderEventArgs);
 
+  /// Converts a received value to the type that it has here. What cannot be converted, such as a text that is no
+  /// number, becomes the default of that type.
+  template <typename T>
+  void convertReceived(MemberHash id, const Type& type, const ConstTypeHandle<>& writerType, Var& var, T& val) const;
+
+  /// Says in the log that a received value does not fit here, once for each property or event.
+  void warnOfReceivedValue(MemberHash id, const Type& type, const std::string& why) const;
+
   virtual void cancelPendingCalls();
 
   /// Tells of a call that is not sent: the callback is given the error, or the log a line when there is none.
@@ -235,6 +243,9 @@ private:
 
   /// Says in the log that a call nobody waits for was not sent, once for each method.
   void warnOfUnsentCall(const Method& method, const std::string& why) const;
+
+  /// Whether the log has not told of this member yet.
+  [[nodiscard]] bool isFirstWarningOf(MemberHash id) const;
 
   /// The place that an argument of the other program's method has here. Throws when there is none of that name.
   [[nodiscard]] static std::size_t getLocalArgIndex(const Method& method, const Arg& writerArg);
@@ -265,7 +276,7 @@ private:
 
   mutable RemoteObjectInfo info_;
   mutable PendingResponseContainerType pendingResponses_;
-  mutable std::vector<MemberHash> unsentMethods_;  // those that the log has told of
+  mutable std::vector<MemberHash> warnedMembers_;  // those that the log has told of, under the mutex below
   mutable std::recursive_mutex pendingResponsesMutex_;
   std::atomic_uint32_t nextConnection_ = 1;
   std::atomic<TimeStamp> lastCommitTime_;
@@ -468,9 +479,18 @@ inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
                                                 InputStream in(buffer);
                                                 Var var {};
                                                 readFromStream(var, in, *writerReturnType);
-                                                std::ignore =
-                                                  adaptVariant(*MetaTypeTrait<R>::meta(), var, writerReturnType);
-                                                return Ok(toValue<R>(var));
+                                                try
+                                                {
+                                                  std::ignore =
+                                                    adaptVariant(*MetaTypeTrait<R>::meta(), var, writerReturnType);
+                                                  return MethodResult<R>(::sen::Ok(toValue<R>(var)));
+                                                }
+                                                catch (const std::exception& err)
+                                                {
+                                                  const std::string reason = err.what();
+                                                  std::runtime_error error("The answer cannot be converted: " + reason);
+                                                  return MethodResult<R>(::sen::Err(std::make_exception_ptr(error)));
+                                                }
                                               }
                                             });
 
@@ -518,8 +538,30 @@ inline void RemoteObject::readOrAdapt(InputStream& in, T& val, MemberHash id, co
 
   Var var {};
   readFromStream(var, in, *writerProp->getType());
-  std::ignore = adaptVariant(readerType, var, writerProp->getType());
-  VariantTraits<T>::variantToValue(var, val);
+  convertReceived(id, readerType, writerProp->getType(), var, val);
+}
+
+template <typename T>
+inline void RemoteObject::convertReceived(MemberHash id,
+                                          const Type& type,
+                                          const ConstTypeHandle<>& writerType,
+                                          Var& var,
+                                          T& val) const
+{
+  std::string misfit;
+  try
+  {
+    if (const auto result = adaptVariant(type, var, writerType); result.isError())
+    {
+      misfit = result.getError();
+    }
+    VariantTraits<T>::variantToValue(var, val);
+  }
+  catch (const std::exception& err)
+  {
+    warnOfReceivedValue(id, type, misfit.empty() ? std::string(err.what()) : misfit);
+    val = T {};
+  }
 }
 
 inline bool RemoteObject::memberTypesInSync(MemberHash id) const noexcept
@@ -641,9 +683,11 @@ inline void RemoteObject::adaptEventArgs(std::tuple<T...>& argsNative,
   {
     const auto writerArgIndex = writerEvent->getArgIndexFromNameHash(readerArgs[i].getNameHash());
     auto& varArg = argsAsVariants.at(writerArgIndex);
-    std::ignore = adaptVariant(*readerArgs[i].type, varArg, writerEvent->getArgs()[writerArgIndex].type);
-    VariantTraits<std::remove_reference_t<decltype(std::get<i>(argsNative))>>::variantToValue(varArg,
-                                                                                              std::get<i>(argsNative));
+    convertReceived(writerEvent->getId(),
+                    *readerArgs[i].type,
+                    writerEvent->getArgs()[writerArgIndex].type,
+                    varArg,
+                    std::get<i>(argsNative));
 
     // next element of the tuple
     adaptEventArgs<i + 1>(argsNative, argsAsVariants, readerArgs, writerEvent);

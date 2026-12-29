@@ -444,11 +444,10 @@ bool RemoteObject::checkMemberTypesInSyncInDetail(MemberHash id) const noexcept
 
 void RemoteObject::warnOfUnsentCall(const Method& method, const std::string& why) const
 {
-  if (std::find(unsentMethods_.begin(), unsentMethods_.end(), method.getId()) != unsentMethods_.end())
+  if (!isFirstWarningOf(method.getId()))
   {
     return;
   }
-  unsentMethods_.push_back(method.getId());
 
   SPDLOG_WARN("A call of {} on object {} was not sent. {} This is said once for each method of an object.",
               method.getName(),
@@ -466,6 +465,32 @@ void RemoteObject::logEventArgsWarning(const std::string& eventName,
     eventName,
     numOfWriterEventArgs,
     numOfReaderEventArgs);
+}
+
+void RemoteObject::warnOfReceivedValue(MemberHash id, const Type& type, const std::string& why) const
+{
+  if (!isFirstWarningOf(id))
+  {
+    return;
+  }
+
+  SPDLOG_WARN(
+    "A value received from object {} cannot be converted to {}, its default is shown. Reason: {}. This is said once for "
+    "each property or event of an object.",
+    getName(),
+    type.getName(),
+    why);
+}
+
+bool RemoteObject::isFirstWarningOf(MemberHash id) const
+{
+  MutexLock lock(pendingResponsesMutex_);
+  if (std::find(warnedMembers_.begin(), warnedMembers_.end(), id) != warnedMembers_.end())
+  {
+    return false;
+  }
+  warnedMembers_.push_back(id);
+  return true;
 }
 
 std::size_t RemoteObject::getLocalArgIndex(const Method& method, const Arg& writerArg)

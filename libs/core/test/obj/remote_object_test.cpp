@@ -973,8 +973,8 @@ TEST(RemoteObject, AdaptRemoteCall_FailsOnArgumentMismatch)
 namespace
 {
 
-/// How many lines the log gets of a call that was not sent.
-[[nodiscard]] std::size_t countUnsentCallsInTheLog(const std::function<void()>& work)
+/// How many lines with this text the log gets.
+[[nodiscard]] std::size_t countInTheLog(const std::string& text, const std::function<void()>& work)
 {
   const auto lines = std::make_shared<spdlog::sinks::ringbuffer_sink_st>(64U);
   const auto before = spdlog::default_logger();
@@ -984,7 +984,13 @@ namespace
 
   const auto said = lines->last_formatted();
   return static_cast<std::size_t>(std::count_if(
-    said.begin(), said.end(), [](const std::string& line) { return line.find("was not sent") != std::string::npos; }));
+    said.begin(), said.end(), [&text](const std::string& line) { return line.find(text) != std::string::npos; }));
+}
+
+/// How many lines the log gets of a call that was not sent.
+[[nodiscard]] std::size_t countUnsentCallsInTheLog(const std::function<void()>& work)
+{
+  return countInTheLog("was not sent", work);
 }
 
 }  // namespace
@@ -1326,6 +1332,132 @@ TEST(RemoteObject, ReadOrAdapt_MissingPropertyInWriterSchema_Throws)
   uint32_t val;
 
   EXPECT_ANY_THROW({ obj->readOrAdapt(in, val, MemberHash {123U}, *sen::UInt32Type::get(), false); });
+}
+
+/// @test
+/// A received text that is no number is shown as the default where a number is here, in a property and in an event. As
+/// an answer it is an error for the caller. The log tells it once for each property and event.
+/// @requirements(SEN-351, SEN-573)
+TEST(RemoteObject, AReceivedTextThatIsNoNumberIsTheDefault)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+
+  sen::ClassSpec spec;
+  spec.name = "WithTexts";
+  spec.qualifiedName = "pkg.WithTexts";
+  spec.properties.emplace_back(
+    "prop2", "", sen::StringType::get(), sen::PropertyCategory::dynamicRW, TransportMode::confirmed);
+
+  sen::CallableSpec eventSpec;
+  eventSpec.name = "counted";
+  eventSpec.args.emplace_back("count", std::string(), sen::StringType::get());
+  eventSpec.args.emplace_back("litres", std::string(), sen::StringType::get());
+  eventSpec.transportMode = TransportMode::confirmed;
+  spec.events.push_back(sen::EventSpec {eventSpec});
+
+  sen::CallableSpec methodSpec;
+  methodSpec.name = "setNextProp1";
+  methodSpec.args.emplace_back("prop1", std::string(), sen::StringType::get());
+  methodSpec.transportMode = TransportMode::confirmed;
+  spec.methods.emplace_back(
+    methodSpec, sen::StringType::get(), sen::Constness::nonConstant, sen::NonPropertyRelated {});
+  const auto writerSchema = sen::ClassType::make(spec);
+
+  auto info = createTestInfo(&queue, [](auto...) -> sen::Result<CallId, std::string> { return sen::Ok(CallId {42U}); });
+  info.writerSchema = writerSchema;
+  const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+  const auto write = [](const std::string& text)
+  {
+    std::vector<uint8_t> buffer;
+    sen::ResizableBufferWriter writer(buffer);
+    sen::OutputStream out(writer);
+    sen::SerializationTraits<std::string>::write(out, text);
+    return buffer;
+  };
+
+  const auto receiveProperty = [&](const std::string& text)
+  {
+    const auto value = write(text);
+    std::vector<uint8_t> state;
+    sen::ResizableBufferWriter writer(state);
+    sen::OutputStream out(writer);
+    out.writeUInt32(writerSchema->searchPropertyByName("prop2")->getId().get());
+    out.writeUInt32(static_cast<uint32_t>(value.size()));
+    state.insert(state.end(), value.begin(), value.end());
+    obj->initializeState(sen::makeConstSpan(state), sen::TimeStamp {100});
+    return obj->getProp2();
+  };
+  EXPECT_EQ(receiveProperty("7"), 7U);
+  const auto receiveTwo = [&]()
+  {
+    EXPECT_EQ(receiveProperty("seven"), 0U);
+    EXPECT_EQ(receiveProperty("eight"), 0U);
+  };
+  EXPECT_EQ(countInTheLog("its default is shown", receiveTwo), 1U);
+
+  // a quantity takes another way than a number
+  std::vector<float64_t> received;
+  sen::impl::EventBuffer<uint32_t, float64_t> buffer;
+  auto guard =
+    buffer.addConnection(obj.get(),
+                         EventCallback<uint32_t, float64_t>(&queue,
+                                                            [&](const sen::EventInfo&, uint32_t a, float64_t b)
+                                                            {
+                                                              received.push_back(a);
+                                                              received.push_back(b);
+                                                            }),
+                         sen::ConnId {1});
+  const auto litres = sen::QuantityType::make({"Litres", "pkg.Litres", "", sen::Float64Type::get()});
+  const std::vector readerArgs = {sen::Arg {"count", {}, sen::UInt32Type::get()}, sen::Arg {"litres", {}, litres}};
+  const auto receiveEvent = [&](const std::string& text)
+  {
+    received.clear();
+    const auto argument = write(text);
+    auto arguments = argument;
+    arguments.insert(arguments.end(), argument.begin(), argument.end());
+    obj->dispatchEventFromStream(buffer,
+                                 false,
+                                 readerArgs,
+                                 writerSchema->searchEventByName("counted")->getId(),
+                                 sen::TimeStamp {0},
+                                 sen::ObjectId {1},
+                                 TransportMode::confirmed,
+                                 sen::makeConstSpan(arguments),
+                                 obj.get());
+    std::ignore = queue.executeAll();
+    return received;
+  };
+  EXPECT_EQ(receiveEvent("7"), (std::vector<float64_t> {7.0, 7.0}));
+  EXPECT_EQ(receiveEvent("seven"), (std::vector<float64_t> {0.0, 0.0}));
+
+  const auto* readerMethod = example_class::ExampleClassInterface::meta().type()->searchMethodByName("setNextProp1");
+  const auto answer = [&](const std::string& text)
+  {
+    std::optional<uint32_t> value;
+    obj->adaptAndMakeRemoteCall<uint32_t>(readerMethod->getId(),
+                                          readerMethod,
+                                          TransportMode::confirmed,
+                                          MethodCallback<uint32_t>(&queue,
+                                                                   [&](const auto&, const auto& result)
+                                                                   {
+                                                                     if (result.isOk())
+                                                                     {
+                                                                       value = result.getValue();
+                                                                     }
+                                                                   }),
+                                          std::string("text"));
+    MethodResponseData response;
+    response.callId = 42U;
+    response.result = RemoteCallResult::success;
+    response.returnValBuffer = std::make_shared<std::vector<uint8_t>>(write(text));
+    std::ignore = obj->responseReceived(response);
+    std::ignore = queue.executeAll();
+    return value;
+  };
+  EXPECT_EQ(answer("7"), std::optional<uint32_t> {7U});
+  EXPECT_EQ(answer("seven"), std::nullopt);
 }
 
 /// @test
