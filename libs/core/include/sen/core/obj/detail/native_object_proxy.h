@@ -19,6 +19,7 @@
 #include "sen/core/obj/detail/proxy_object.h"
 
 // std
+#include <cstdint>
 #include <memory>
 #include <mutex>
 
@@ -93,6 +94,8 @@ private:
   std::shared_ptr<Object> guard_;
   std::string localName_;
   TimeStamp lastCommitTime_;
+  // The owner's commitsWithChanges_ at the last drain. The initial value makes the first drain read every property.
+  std::uint64_t drainedCommitsWithChanges_ = ~std::uint64_t {0U};
   std::unique_ptr<PropertyCallbackMap> propertyCallbacks_;
   std::recursive_mutex propertyCallbacksMutex_;
 };

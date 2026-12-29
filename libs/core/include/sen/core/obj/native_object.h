@@ -182,6 +182,9 @@ protected:  // called by the generated code
   /// Queues a function (no specific task) into the work queue.
   void addWorkToQueue(sen::std_util::move_only_function<void()>&& call, bool forcePush) const;
 
+  /// Notes that the next commit changes a value. Called under the writer lock.
+  void senImplNoteNextValueSet() noexcept { nextValueSet_ = true; }
+
   [[nodiscard]] impl::SerializableEventQueue* getOutputEventQueue() noexcept;
 
 private:
@@ -219,9 +222,12 @@ private:
   using EventCallbackMap = std::unordered_map<MemberHash, EventCallbackInfo>;
 
 protected:
+  /// Locks the object to set a value, and notes that the next commit changes one.
   [[nodiscard]] std::lock_guard<std::shared_mutex> createWriterLock() const
   {
-    return std::lock_guard(dataAccessMutex_);
+    dataAccessMutex_.lock();
+    nextValueSet_ = true;
+    return {dataAccessMutex_, std::adopt_lock};
   }
 
   [[nodiscard]] std::shared_lock<std::shared_mutex> createReaderLock() const
@@ -245,8 +251,12 @@ private:
   mutable std::atomic<impl::SerializableEventQueue*> outputEventQueue_;
   mutable impl::WorkQueue postCommitEvents_;
   TimeStamp lastCommitTime_;
+  // Number of commits that changed a value. Guarded by dataAccessMutex_.
+  std::uint64_t commitsWithChanges_ = 0U;
   mutable std::shared_mutex dataAccessMutex_;
   ObjectId id_;
+  // The next commit changes a value. Guarded by dataAccessMutex_.
+  mutable bool nextValueSet_ = false;
   std::string name_;
   std::string localName_;
   std::atomic_uint32_t nextConnection_ = 1U;
