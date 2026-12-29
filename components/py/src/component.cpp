@@ -211,6 +211,7 @@ public:
       {
         try
         {
+          senModule.pyModule.attr("api").cast<RunApi&>().enterStopFunction();
           stopFunction();
         }
         catch (pybind11::error_already_set& err)

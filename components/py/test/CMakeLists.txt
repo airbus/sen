@@ -143,6 +143,17 @@ add_sen_integration_test(
 )
 
 add_sen_integration_test(
+  py_wait_at_stop_test
+  DESCRIPTION
+  "Stops the kernel while a script waits without a limit, and lets the script wait in its stop()."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/wait_at_stop.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run
+)
+
+add_sen_integration_test(
   py_object_errors_test
   DESCRIPTION
   "Refuses an unknown member, an unwritable property, a callback registration with the wrong number of arguments, and a method given too few arguments."
@@ -250,6 +261,14 @@ set_tests_properties(
              "Wrong functions are kept;\\[error\\];ERROR: [A-Za-z]*Sanitizer"
 )
 
+set_tests_properties(
+  py_wait_at_stop_test
+  PROPERTIES PASS_REGULAR_EXPRESSION
+             "Waits in stop\\(\\): True True"
+             FAIL_REGULAR_EXPRESSION
+             "ERROR: [A-Za-z]*Sanitizer"
+)
+
 set_tests_properties(py_missing_module_test PROPERTIES WILL_FAIL TRUE)
 set_tests_properties(py_run_raises_test PROPERTIES WILL_FAIL TRUE)
 
@@ -285,6 +304,9 @@ append_test_env_modification(
 )
 
 append_test_env_modification(py_wait_until_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+append_test_env_modification(
+  py_wait_at_stop_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 
 append_test_env_modification(py_late_answer_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 

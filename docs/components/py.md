@@ -214,7 +214,8 @@ If you need to wait until a certain condition is achieved, use the
 until the condition you specify (as a function) is fulfilled.
 
 The `timeout` is a duration that, when elapsed, will fail the `waitUntil` call, making it return
-`False`.
+`False`. A call without a `timeout` also ends when the kernel is asked to stop, and returns `False`
+unless the condition is fulfilled at that moment. In `stop()` it waits on, so give it a `timeout` there.
 
 ## Testing with python
 

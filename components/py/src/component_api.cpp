@@ -184,29 +184,24 @@ void RunApi::setDefaultTimeout(std::chrono::nanoseconds timeout) noexcept { defa
 
 bool RunApi::waitUntilCpp(std::function<bool()>&& condition, std::chrono::nanoseconds timeout)
 {
+  using Clock = std::chrono::high_resolution_clock;
+
   if (timeout.count() == 0)
   {
     timeout = defaultTimeout_;
   }
 
-  if (timeout.count() == 0)
-  {
-    while (!condition())
-    {
-      runApi_->drainInputs();
-      runApi_->update();
-      sleepReleasingTheGil(updatePeriod_);
-      runApi_->commit();
-    }
-    return true;
-  }
-
-  using Clock = std::chrono::high_resolution_clock;
-
-  auto start = Clock::now();
+  const bool endsAtStop = timeout.count() == 0 && !isInStopFunction_;
+  const auto start = Clock::now();
   while (!condition())
   {
-    if (Clock::now() - start > timeout)
+    if (endsAtStop && runApi_->stopRequested())
+    {
+      // only what is already here can still meet the condition
+      runApi_->drainInputs();
+      return condition();
+    }
+    if (timeout.count() != 0 && Clock::now() - start > timeout)
     {
       return false;
     }
@@ -221,6 +216,8 @@ bool RunApi::waitUntilCpp(std::function<bool()>&& condition, std::chrono::nanose
 }
 
 void RunApi::commit() { runApi_->commit(); }
+
+void RunApi::enterStopFunction() noexcept { isInStopFunction_ = true; }
 
 ObjectWrapper RunApi::make(const std::string& className, const std::string& instanceName, pybind11::kwargs args)
 {
