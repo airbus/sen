@@ -1461,25 +1461,11 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
 {
   bool repeated = false;
 
-  // see if we know any object with the same name
-  for (const auto& [id, obj]: knownLocalObjects_)
+  // the bus knows the names of all our objects, those that this participant knows among them
+  if (const auto registrationTime = bus_->isObjectNameUsedLocally(object.name); registrationTime.has_value())
   {
-    if (obj->getName() == object.name)
-    {
-      repeated = true;
-      rejectionResponse.rejections.push_back({object.id, interestId, RepeatedName {obj->getRegistrationTime()}});
-      break;
-    }
-  }
-
-  if (!repeated)
-  {
-    // we also ask the bus, in case there's any object with the same name
-    if (const auto registrationTime = bus_->isObjectNameUsedLocally(object.name); registrationTime.has_value())
-    {
-      repeated = true;
-      rejectionResponse.rejections.push_back({object.id, interestId, RepeatedName {registrationTime.value()}});
-    }
+    repeated = true;
+    rejectionResponse.rejections.push_back({object.id, interestId, RepeatedName {registrationTime.value()}});
   }
 
   // we reject the object if the types are incompatible.

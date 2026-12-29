@@ -9,6 +9,7 @@ add_sen_unit_test_suite(
   kernel_test
   bus/early_answer_test.cpp
   bus/event_delivery_test.cpp
+  bus/object_name_test.cpp
   bus/pending_object_test.cpp
   bus/remote_call_test.cpp
   bus/remote_interest_handler_test.cpp
