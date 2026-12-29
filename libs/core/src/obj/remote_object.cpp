@@ -52,12 +52,23 @@ namespace sen::impl
 // NOLINTNEXTLINE(google-default-arguments, readability-function-size)
 void RemoteObject::invokeUntyped(const Method* method, const VarList& args, MethodCallback<Var>&& onDone)
 {
-  const auto metaArgs = method->getArgs();
   const auto methodId = method->getId();
-  const auto numOfArgs = metaArgs.size();
   const auto mode = method->getTransportMode();
 
-  SEN_ASSERT(args.size() == numOfArgs);
+  SEN_ASSERT(args.size() == method->getArgs().size());
+
+  // the arguments travel in the types of the other program, and the answer comes in them
+  const auto* writerMethod = info_.writerSchema ? info_.writerSchema.value()->searchMethodById(methodId) : nullptr;
+  if (info_.writerSchema && writerMethod == nullptr)
+  {
+    refuseCall(*method, std::move(onDone), "It is not defined in the remote object.");
+    return;
+  }
+  MaybeConstTypeHandle<> writerReturnType;
+  if (writerMethod != nullptr)
+  {
+    writerReturnType = writerMethod->getReturnType();
+  }
 
   // create a buffer containing the arguments
   auto argsBuffer = std::make_shared<ResizableHeapBlock>();
@@ -71,11 +82,17 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
       ResizableBufferWriter writer(*argsBuffer);
       OutputStream out(writer);
 
-      if (info_.writerSchema)
+      if (writerMethod != nullptr)
       {
-        for (size_t i = 0; i < numOfArgs; ++i)
+        const auto& readerArgs = method->getArgs();
+        const auto& writerArgs = writerMethod->getArgs();
+        for (std::size_t i = 0U; i < writerArgs.size(); ++i)
         {
-          writeToStream(args[i], out, *metaArgs[i].type);
+          // an argument that has another name there is taken by its place
+          const bool isRenamed = i < readerArgs.size() && method->getArgFromName(writerArgs[i].name) == nullptr &&
+                                 writerMethod->getArgFromName(readerArgs[i].name) == nullptr;
+          const auto index = isRenamed ? i : getLocalArgIndex(*method, writerArgs[i]);
+          writeToStream(args.at(index), out, *writerArgs[i].type, readerArgs[index].type);
         }
       }
       else
@@ -95,6 +112,7 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
     // when receiving the response, add the callback to the work queue
     auto responseHandler = [cb = std::move(onDone),
                             returnType = method->getReturnType(),
+                            writerReturnType = std::move(writerReturnType),
                             id = method->getId(),
                             us = weak_from_this(),
                             this,
@@ -106,17 +124,34 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
         // if there's a callback, notify the user about the result
         if (auto lock = cb.lock(); lock.isValid())
         {
-          auto result = makeMethodResult<Var>(response,
-                                              [returnType, id, this](const auto& buffer)
-                                              {
-                                                if (returnType->isVoidType())
-                                                {
-                                                  return Ok(Var {});
-                                                }
+          auto result =
+            makeMethodResult<Var>(response,
+                                  [returnType, writerReturnType, id, this](const auto& buffer) -> MethodResult<Var>
+                                  {
+                                    if (returnType->isVoidType())
+                                    {
+                                      return Ok(Var {});
+                                    }
 
-                                                InputStream in(buffer);
-                                                return Ok(deserializeMethodReturnValueAsVariant(id, in));
-                                              });
+                                    InputStream in(buffer);
+                                    if (!writerReturnType)
+                                    {
+                                      return Ok(deserializeMethodReturnValueAsVariant(id, in));
+                                    }
+
+                                    // an answer that does not fit here is an error of the call
+                                    try
+                                    {
+                                      Var var {};
+                                      readFromStream(var, in, *writerReturnType.value());
+                                      std::ignore = adaptVariant(*returnType, var, writerReturnType);
+                                      return Ok(std::move(var));
+                                    }
+                                    catch (const std::exception&)
+                                    {
+                                      return Err(std::current_exception());
+                                    }
+                                  });
 
           lock.pushAnswer([res = std::move(result), callback = std::move(cb)]() mutable { callback.invoke({}, res); },
                           impl::cannotBeDropped(mode));
@@ -431,6 +466,20 @@ void RemoteObject::logEventArgsWarning(const std::string& eventName,
     eventName,
     numOfWriterEventArgs,
     numOfReaderEventArgs);
+}
+
+std::size_t RemoteObject::getLocalArgIndex(const Method& method, const Arg& writerArg)
+{
+  const auto& args = method.getArgs();
+  for (std::size_t i = 0U; i < args.size(); ++i)
+  {
+    if (args[i].getNameHash() == writerArg.getNameHash())
+    {
+      return i;
+    }
+  }
+
+  throwRuntimeError("the other program has an argument '" + writerArg.name + "' that is not known here");
 }
 
 std::weak_ptr<kernel::impl::RemoteParticipant> RemoteObject::getParticipant() const { return info_.remoteParticipant; }

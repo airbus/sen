@@ -39,6 +39,7 @@
 
 // std
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -329,8 +330,8 @@ public:
   {
     checkDeprecatedInit(&type, stringSuggestionMsg);
 
-    // check if the origin type is an enum, in that case adapt to the name of the enumerator
-    if (originType_ != nullptr)
+    // check if the origin type is an enum, in that case adapt to the name of the enumerator, unless it is that already
+    if (originType_ != nullptr && !var_.holds<std::string>())
     {
       if (const auto* enumType = originType_->asEnumType(); enumType != nullptr)
       {
@@ -625,10 +626,16 @@ public:
         originType = optionalType->getType().type();
       }
 
-      if (const auto* originQuantity = originType->asQuantityType(); originQuantity != nullptr)
+      // going to the SI unit and back can change a value, so the same unit is left alone. With a unit on one side only
+      // they do not fit
+      if (const auto* originQuantity = originType->asQuantityType();
+          originQuantity != nullptr && !haveSameUnit(*originQuantity, type))
       {
-        var_ = Unit::convert(
+        const auto converted = Unit::convert(
           originQuantity->getUnit(Unit::ensurePresent), type.getUnit(Unit::ensurePresent), var_.getCopyAs<f64>());
+
+        // a whole number is rounded, because the conversion can end just below it: 401 cm are 4009.9999 mm there
+        var_ = type.getElementType()->isIntegralType() ? std::round(converted) : converted;
       }
     }
 
@@ -819,6 +826,14 @@ private:
         result_ = fieldResult;
       }
     }
+  }
+
+  /// Whether two quantities have the same unit, or both have none.
+  [[nodiscard]] static bool haveSameUnit(const QuantityType& lhs, const QuantityType& rhs)
+  {
+    const auto left = lhs.getUnit();
+    const auto right = rhs.getUnit();
+    return left.has_value() == right.has_value() && (!left.has_value() || *left.value() == *right.value());
   }
 
   template <typename T>

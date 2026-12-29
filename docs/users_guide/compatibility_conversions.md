@@ -76,6 +76,10 @@ The transformation only applies within a unit category. Quantities whose units m
 things, or where one side carries a unit and the other does not, are reported as incompatible
 instead of being converted, so a length never arrives as a duration.
 
+The transformation applies to a value that is a quantity itself. Inside a structure, a sequence, an
+optional, a variant or an alias of the receiver, a quantity keeps its number and an enumerator its
+key.
+
 ### Enums
 
 Enums can be converted to/from in the following ways:
@@ -149,7 +153,9 @@ present in the sender class are ignored by the receiver class.
 
 Methods are adapted to methods with matching names under the following conditions
 
-- Arguments are matched using their names and their types are adapted.
+- Arguments are matched using their names and their types are adapted. In a call from Python, the
+  terminal, an explorer or a JSON-RPC client, a renamed argument is matched by its position. Do not
+  rename and reorder arguments in the same change.
 - The receiver method will only be called if it has equal or fewer arguments, discarding excess
   arguments. Otherwise, Sen will trigger an error.
 - Return types must be compatible.

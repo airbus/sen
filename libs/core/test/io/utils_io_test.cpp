@@ -27,6 +27,7 @@
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
+#include "sen/core/meta/unit_registry.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/meta/variant_type.h"
 
@@ -1261,6 +1262,72 @@ TEST(IOUtils, SequenceFixedSizePadding)
 }
 
 /// @test
+/// A value of an earlier version of a type is written in the later one. A quantity that has no unit in both is written
+/// as it is, and so is a plain number that is optional in one of them. An enumerator goes by its name.
+/// @requirements(SEN-1053)
+TEST(IOUtils, AValueOfAnotherVersionOfItsTypeIsAdapted)
+{
+  const auto writeAndRead = [](const sen::Var& value, const sen::Type& type, sen::MaybeConstTypeHandle<> originType)
+  {
+    sen::test::TestWriter writer;
+    sen::OutputStream out(writer);
+    sen::impl::writeToStream(value, out, type, std::move(originType));
+
+    sen::test::TestReader reader(writer.getBuffer());
+    sen::InputStream in(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+    sen::Var read;
+    sen::impl::readFromStream(read, in, type);
+    return read;
+  };
+  const auto before = sen::QuantityType::make({"Litres", "pkg.Litres", "", sen::Float64Type::get()});
+  const auto after =
+    sen::QuantityType::make({"Litres", "pkg.Litres", "", sen::Float64Type::get(), std::nullopt, 10.0, 50.0});
+  const auto maybeNumber = sen::OptionalType::make({"MaybeNumber", "pkg.MaybeNumber", "", sen::Float64Type::get()});
+  EXPECT_EQ(writeAndRead(sen::Var(20.0), *after, before).getCopyAs<float64_t>(), 20.0);
+  EXPECT_EQ(writeAndRead(sen::Var(20.0), *after, maybeNumber).getCopyAs<float64_t>(), 20.0);
+
+  const auto metre = sen::UnitRegistry::get().searchUnitByAbbreviation("m");
+  ASSERT_TRUE(metre.has_value());
+  const auto metres = sen::QuantityType::make({"Metres", "pkg.Metres", "", sen::Float64Type::get(), metre});
+  EXPECT_ANY_THROW(std::ignore = writeAndRead(sen::Var(20.0), *after, metres));
+
+  // on the way to the SI unit and back, 7 feet would become 6
+  for (const auto* abbreviation: {"ft", "deg", "kn"})
+  {
+    const auto unit = sen::UnitRegistry::get().searchUnitByAbbreviation(abbreviation);
+    ASSERT_TRUE(unit.has_value());
+    const auto wholeBefore = sen::QuantityType::make({"Whole", "pkg.Whole", "", sen::UInt16Type::get(), unit});
+    const auto wholeAfter =
+      sen::QuantityType::make({"Whole", "pkg.Whole", "", sen::UInt16Type::get(), unit, 0.0, 1000.0});
+    for (uint32_t number = 0U; number <= 1000U; ++number)
+    {
+      EXPECT_EQ(writeAndRead(sen::Var(number), *wholeAfter, wholeBefore).getCopyAs<uint32_t>(), number) << abbreviation;
+    }
+  }
+
+  // a whole number is rounded after a conversion, not cut
+  const auto makeWhole = [](const char* abbreviation)
+  {
+    const auto unit = sen::UnitRegistry::get().searchUnitByAbbreviation(abbreviation);
+    return sen::QuantityType::make({"Whole", "pkg.Whole", "", sen::Int32Type::get(), unit});
+  };
+  EXPECT_EQ(writeAndRead(sen::Var(401), *makeWhole("mm"), makeWhole("cm")).getCopyAs<int32_t>(), 4010);
+  EXPECT_EQ(writeAndRead(sen::Var(290), *makeWhole("cm"), makeWhole("mm")).getCopyAs<int32_t>(), 29);
+  EXPECT_EQ(writeAndRead(sen::Var(6), *makeWhole("m"), makeWhole("ft")).getCopyAs<int32_t>(), 2);
+  EXPECT_EQ(writeAndRead(sen::Var(-6), *makeWhole("m"), makeWhole("ft")).getCopyAs<int32_t>(), -2);
+
+  const auto gradeBefore = sen::EnumType::make(
+    {"Grade", "pkg.Grade", "", {{"diesel", 3U, ""}, {"plain", 4U, ""}, {"super", 5U, ""}}, sen::UInt8Type::get()});
+  const auto gradeAfter =
+    sen::EnumType::make({"Grade", "pkg.Grade", "", {{"plain", 3U, ""}, {"super", 4U, ""}}, sen::UInt8Type::get()});
+  EXPECT_EQ(writeAndRead(sen::Var(4U), *gradeAfter, gradeBefore).getCopyAs<uint32_t>(), 3U);
+  EXPECT_EQ(writeAndRead(sen::Var(3U), *sen::StringType::get(), gradeBefore).get<std::string>(), "diesel");
+  EXPECT_EQ(writeAndRead(sen::Var(9U), *sen::StringType::get(), gradeBefore).get<std::string>(), "9");
+  const sen::Var name = std::string("diesel");
+  EXPECT_EQ(writeAndRead(name, *sen::StringType::get(), gradeBefore).get<std::string>(), "diesel");
+}
+
+/// @test
 /// Writes default values through writeToStream when given an empty Var for inherited structs, enums, ranged quantities,
 /// fixed-size sequences, and variants.
 /// @requirements(SEN-1053)
@@ -1316,7 +1383,7 @@ TEST(IOUtils, StreamWriterCustomDefaults)
 /// @test
 /// A value of another kind than its type needs is refused, and nothing of it is written. A default in its place would
 /// overwrite what the reader has.
-/// @requirements(TODO)
+/// @requirements(SEN-1053)
 TEST(IOUtils, aValueOfAnotherKindIsNotWritten)
 {
   const KindsOfTypes types;
@@ -1365,7 +1432,7 @@ TEST(IOUtils, aValueOfAnotherKindIsNotWritten)
 /// @test
 /// A value that is only cut is still written: a quantity to its limit, and a number to what the type can hold. A field
 /// that the value lacks is written as its default.
-/// @requirements(TODO)
+/// @requirements(SEN-1053)
 TEST(IOUtils, aValueThatIsCutIsStillWritten)
 {
   const KindsOfTypes types;
@@ -1380,7 +1447,7 @@ TEST(IOUtils, aValueThatIsCutIsStillWritten)
 
 /// @test
 /// An empty map or list stands for no value, and the default of any type is written.
-/// @requirements(TODO)
+/// @requirements(SEN-1053)
 TEST(IOUtils, anEmptyMapOrListIsWrittenAsTheDefault)
 {
   const KindsOfTypes types;
@@ -1397,7 +1464,7 @@ TEST(IOUtils, anEmptyMapOrListIsWrittenAsTheDefault)
 /// @test
 /// Between two versions of an enumeration the name counts and not the number. An enumerator that the reader does not
 /// have is refused, as its number can stand for another one there. So is a number that no enumerator here has.
-/// @requirements(TODO)
+/// @requirements(SEN-1053)
 TEST(IOUtils, anEnumeratorThatTheReaderDoesNotHaveIsNotWritten)
 {
   const KindsOfTypes types;
@@ -1417,7 +1484,7 @@ TEST(IOUtils, anEnumeratorThatTheReaderDoesNotHaveIsNotWritten)
 
 /// @test
 /// An empty optional is refused where the reader needs a value. It stays empty where it does not, and is an empty text.
-/// @requirements(TODO)
+/// @requirements(SEN-1053)
 TEST(IOUtils, anEmptyOptionalIsNotWrittenAsADefault)
 {
   const KindsOfTypes types;
@@ -1447,7 +1514,7 @@ TEST(IOUtils, anEmptyOptionalIsNotWrittenAsADefault)
 
 /// @test
 /// A number that is optional here is written as the quantity that the reader has.
-/// @requirements(TODO)
+/// @requirements(SEN-1053)
 TEST(IOUtils, anOptionalNumberIsWrittenAsAQuantity)
 {
   const KindsOfTypes types;

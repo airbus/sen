@@ -236,6 +236,9 @@ private:
   /// Says in the log that a call nobody waits for was not sent, once for each method.
   void warnOfUnsentCall(const Method& method, const std::string& why) const;
 
+  /// The place that an argument of the other program's method has here. Throws when there is none of that name.
+  [[nodiscard]] static std::size_t getLocalArgIndex(const Method& method, const Arg& writerArg);
+
 private:
   using MutexLock = std::scoped_lock<std::recursive_mutex>;
   struct EventCallbackData
@@ -427,7 +430,7 @@ inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
 
       for (const auto& arg: writerArgs)
       {
-        const auto readerArgIndex = readerMethod->getArgIndexFromNameHash(arg.getNameHash());
+        const auto readerArgIndex = getLocalArgIndex(*readerMethod, arg);
         auto& varArg = argsAsVariants.at(readerArgIndex);
         writeToStream(varArg, out, *arg.type, readerMethod->getArgs()[readerArgIndex].type);
       }

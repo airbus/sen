@@ -7,6 +7,7 @@
 
 // sen
 #include "sen/core/base/memory_block.h"
+#include "sen/core/base/numbers.h"
 #include "sen/core/base/result.h"
 #include "sen/core/base/span.h"
 #include "sen/core/base/timestamp.h"
@@ -19,9 +20,11 @@
 #include "sen/core/meta/method.h"
 #include "sen/core/meta/native_types.h"
 #include "sen/core/meta/property.h"
+#include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
+#include "sen/core/meta/unit_registry.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/detail/event_buffer.h"
@@ -730,6 +733,162 @@ TEST(RemoteObject, InvokeUntyped_FailsGracefullyOnInvalidTransport)
 
   std::ignore = queue.executeAll();
   EXPECT_TRUE(errorHit);
+}
+
+/// @test
+/// A call by name is written in the types that the other program has for the arguments, and its answer is read in the
+/// type of that program and given in the one here. The bytes of a number of another type would mean another number.
+/// @requirements(SEN-351, SEN-573)
+TEST(RemoteObject, ACallByNameIsAdaptedToTheClassOfTheOtherProgram)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto meta = example_class::ExampleClassInterface::meta();
+
+  float32_t sent = 0.0F;
+  auto setterInfo =
+    createTestInfo(&queue,
+                   [&sent](TransportMode, sen::ObjectOwnerId, sen::ObjectId, MemberHash, sen::MemBlockPtr&& args)
+                     -> sen::Result<CallId, std::string>
+                   {
+                     sen::InputStream in(sen::makeConstSpan(args->data(), args->size()));
+                     in.readFloat32(sent);
+                     return sen::Ok(CallId {1U});
+                   });
+  setterInfo.writerSchema = makeOtherVersion("setNextProp2", {{"prop2", {}, sen::Float32Type::get()}});
+  const auto setter = std::make_shared<TestRemoteObject>(std::move(setterInfo));
+  setter->invokeUntyped(meta->searchMethodByName("setNextProp2"), {Var(5U)}, {});
+  EXPECT_EQ(sent, 5.0F);
+
+  auto getterInfo = createTestInfo(&queue);
+  getterInfo.writerSchema = makeOtherVersion("getProp2", {}, sen::Float32Type::get());
+  const auto getter = std::make_shared<TestRemoteObject>(std::move(getterInfo));
+  std::optional<uint32_t> answer;
+  getter->invokeUntyped(meta->searchMethodByName("getProp2"),
+                        {},
+                        MethodCallback<Var>(&queue,
+                                            [&answer](const auto&, const auto& res)
+                                            {
+                                              if (res.isOk())
+                                              {
+                                                answer = res.getValue().template getCopyAs<uint32_t>();
+                                              }
+                                            }));
+
+  MethodResponseData response;
+  response.callId = 1U;
+  response.result = RemoteCallResult::success;
+  response.returnValBuffer = std::make_shared<std::vector<uint8_t>>();
+  sen::ResizableBufferWriter writer(*response.returnValBuffer);
+  sen::OutputStream out(writer);
+  out.writeFloat32(7.0F);
+  EXPECT_TRUE(getter->responseReceived(response));
+  std::ignore = queue.executeAll();
+  EXPECT_EQ(answer, 7U);
+}
+
+/// @test
+/// A call by name is an error when its answer cannot be converted: it has a unit here and none in the other program.
+/// @requirements(SEN-351)
+TEST(RemoteObject, ACallByNameWhoseAnswerDoesNotFitIsAnError)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto metre = sen::UnitRegistry::get().searchUnitByAbbreviation("m");
+  ASSERT_TRUE(metre.has_value());
+  const auto distanceHere = sen::QuantityType::make({"Distance", "pkg.Distance", "", sen::Float64Type::get(), metre});
+  const auto distanceThere = sen::QuantityType::make({"Distance", "pkg.Distance", "", sen::Float64Type::get()});
+
+  const auto here = makeOtherVersion("getProp2", {}, distanceHere);
+  auto info = createTestInfo(&queue);
+  info.writerSchema = makeOtherVersion("getProp2", {}, distanceThere);
+  const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+  bool isError = false;
+  obj->invokeUntyped(
+    here->searchMethodByName("getProp2"),
+    {},
+    MethodCallback<Var>(&queue, [&isError](const auto&, const auto& res) { isError = res.isError(); }));
+
+  MethodResponseData response;
+  response.callId = 1U;
+  response.result = RemoteCallResult::success;
+  response.returnValBuffer = std::make_shared<std::vector<uint8_t>>();
+  sen::ResizableBufferWriter writer(*response.returnValBuffer);
+  sen::OutputStream out(writer);
+  out.writeFloat64(7.0);
+  EXPECT_NO_THROW(std::ignore = obj->responseReceived(response));
+  std::ignore = queue.executeAll();
+  EXPECT_TRUE(isError);
+}
+
+/// @test
+/// A call by name is an error when the other program does not have the method, or needs an argument that is not given
+/// here.
+/// @requirements(SEN-351)
+TEST(RemoteObject, ACallByNameThatTheOtherProgramCannotTakeIsAnError)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto* method = example_class::ExampleClassInterface::meta()->searchMethodByName("setNextProp2");
+
+  const std::vector<sen::ConstTypeHandle<sen::ClassType>> otherVersions {
+    makeOtherVersion("anotherMethod", {}),
+    makeOtherVersion("setNextProp2", {{"prop2", {}, sen::UInt32Type::get()}, {"more", {}, sen::UInt32Type::get()}}),
+  };
+  for (const auto& otherVersion: otherVersions)
+  {
+    auto info = createTestInfo(&queue);
+    info.writerSchema = otherVersion;
+    const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+    bool isError = false;
+    EXPECT_NO_THROW(obj->invokeUntyped(
+      method,
+      {Var(5U)},
+      MethodCallback<Var>(&queue, [&isError](const auto&, const auto& res) { isError = res.isError(); })));
+    std::ignore = queue.executeAll();
+    EXPECT_TRUE(isError);
+
+    EXPECT_NO_THROW(obj->invokeUntyped(method, {Var(5U)}, {}));
+  }
+}
+
+/// @test
+/// An argument that has another name in the other program is found by its place in a call by name, and one with the
+/// same name wherever it is.
+/// @requirements(SEN-351)
+TEST(RemoteObject, ACallByNameFindsARenamedArgumentByItsPlace)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto number = sen::UInt32Type::get();
+  const auto here = makeOtherVersion("mix", {{"red", {}, number}, {"green", {}, number}, {"blue", {}, number}});
+
+  std::vector<uint32_t> sent;
+  const auto call = [&](const std::vector<sen::Arg>& argumentsThere)
+  {
+    sent.clear();
+    auto info =
+      createTestInfo(&queue,
+                     [&](TransportMode, sen::ObjectOwnerId, sen::ObjectId, MemberHash, sen::MemBlockPtr&& args)
+                       -> sen::Result<CallId, std::string>
+                     {
+                       sen::InputStream in(sen::makeConstSpan(args->data(), args->size()));
+                       while (!in.atEnd())
+                       {
+                         in.readUInt32(sent.emplace_back());
+                       }
+                       return sen::Ok(CallId {1U});
+                     });
+    info.writerSchema = makeOtherVersion("mix", argumentsThere);
+    std::make_shared<TestRemoteObject>(std::move(info))
+      ->invokeUntyped(here->searchMethodByName("mix"), {Var(1U), Var(2U), Var(3U)}, {});
+    return sent;
+  };
+
+  EXPECT_EQ(call({{"red", {}, number}, {"lime", {}, number}, {"blue", {}, number}}), (std::vector<uint32_t> {1, 2, 3}));
+  EXPECT_EQ(call({{"blue", {}, number}, {"red", {}, number}}), (std::vector<uint32_t> {3, 1}));
+  EXPECT_TRUE(call({{"green", {}, number}, {"lime", {}, number}}).empty());
 }
 
 /// @test
