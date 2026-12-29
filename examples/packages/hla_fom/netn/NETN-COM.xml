@@ -214,7 +214,7 @@ If the referenced entity does not exist in the federation, the location of the n
                 <objectClass>
                     <name>PhysicalNetwork</name>
                     <sharing>PublishSubscribe</sharing>
-                    <semantics>This object class represents type-specific parameters/bounds for a physical network. Physical networks are simulated by LinkState objects and do not require that an instance of PhysicalNetwork exist in the federation.</semantics>
+                    <semantics>This object class represents type-specific parameters/constraints for a physical network. Physical networks are simulated by LinkState objects and do not require that an instance of PhysicalNetwork exist in the federation.</semantics>
                     <attribute>
                         <name>UniqueName</name>
                         <dataType>Text64</dataType>
