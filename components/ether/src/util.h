@@ -96,6 +96,10 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
 
 void configureTcpSocket(asio::ip::tcp::socket& socket, const Configuration& config);
 
+/// Windows reports a datagram that nobody took as an error of a later read of the socket it was sent from. This ends
+/// that. On other systems there is nothing to do.
+void ignoreRefusedDatagrams(asio::ip::udp::socket& socket);
+
 [[nodiscard]] std::shared_ptr<spdlog::logger> getLogger();
 
 struct BeamInfo

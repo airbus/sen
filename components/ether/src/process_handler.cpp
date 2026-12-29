@@ -426,6 +426,7 @@ void ProcessHandler::onConnected()
   try
   {
     udpSocket_.open(asio::ip::udp::v4());
+    ignoreRefusedDatagrams(udpSocket_);
     bindConfiguredPort(transport_->getConfig(),
                        transport_->getPortExclusions(),
                        PortKind::udpUnicast,

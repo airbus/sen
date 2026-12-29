@@ -12,6 +12,7 @@
 // os
 #  undef UNICODE
 #  include <iphlpapi.h>
+#  include <mstcpip.h>
 #  include <winsock2.h>
 #  include <ws2ipdef.h>
 #  pragma comment(lib, "IPHLPAPI.lib")
@@ -88,6 +89,24 @@ std::vector<NetworkInterfaceInfo> getLocalInterfaces(const Configuration& config
 
   delete[] ((char*)ifaddrs);  // NOLINT
   return res;
+}
+
+void ignoreRefusedDatagrams(asio::ip::udp::socket& socket)
+{
+  BOOL isReported = FALSE;
+  DWORD size = 0;
+  if (::WSAIoctl(socket.native_handle(),
+                 SIO_UDP_CONNRESET,
+                 &isReported,
+                 sizeof(isReported),
+                 nullptr,
+                 0,
+                 &size,
+                 nullptr,
+                 nullptr) != 0)
+  {
+    getLogger()->debug("refused datagrams are still reported as errors: {}", ::WSAGetLastError());
+  }
 }
 
 }  // namespace sen::components::ether

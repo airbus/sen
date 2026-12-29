@@ -17,6 +17,7 @@ add_sen_unit_test_suite(
   beam_framing_test.cpp
   local_interfaces_test.cpp
   port_binding_test.cpp
+  refused_datagram_test.cpp
   tcp_beam_tracker_test.cpp
   tcp_discovery_hub_test.cpp
   tcp_socket_test.cpp

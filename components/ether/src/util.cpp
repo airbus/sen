@@ -70,6 +70,7 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
       throw std::runtime_error(error.message());
     }
   }
+  ignoreRefusedDatagrams(socket);
 
   // we use any interface by default
   asio::ip::address_v4 interfaceAddress = asio::ip::address_v4::any();

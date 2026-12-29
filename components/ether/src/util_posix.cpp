@@ -103,6 +103,8 @@ std::vector<NetworkInterfaceInfo> getLocalInterfaces(const Configuration& config
   return res;
 }
 
+void ignoreRefusedDatagrams(asio::ip::udp::socket& /*socket*/) {}
+
 }  // namespace sen::components::ether
 
 #endif  // defined(__APPLE__) || defined(__linux__)
