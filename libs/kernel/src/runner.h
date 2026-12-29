@@ -414,6 +414,8 @@ private:
   {
     NativeObjectPtrList::iterator node;
     std::uint64_t serial;
+    /// Its node in objectsThatNeedUpdate_, if any.
+    std::optional<NativeObjectPtrList::iterator> updateNode;
   };
 
   KernelImpl& kernel_;
@@ -432,6 +434,8 @@ private:
   std::unordered_map<std::shared_ptr<NativeObject>, ObjectRegistration> objectsMap_;
   NativeObjectPtrList objectsList_;
   NativeObjectPtrList objectsThatNeedPreAndPostUpdateCalls_;
+  /// In the order of objectsList_.
+  NativeObjectPtrList objectsThatNeedUpdate_;
 
   /// Outermost first. One entry rather than a stack would lose a cancellation aimed at an outer
   /// batch while a nested add was open.
@@ -589,10 +593,10 @@ inline void Runner::update()
   SEN_TRACE_ZONE(*tracer_);
 
   // Registered and repaired as in drainInputs().
-  auto itr = objectsList_.begin();
+  auto itr = objectsThatNeedUpdate_.begin();
   bool stepped = false;
-  const ScopedWalkCursor cursor(activeCursors_, objectsList_, itr, stepped);
-  while (itr != objectsList_.end())
+  const ScopedWalkCursor cursor(activeCursors_, objectsThatNeedUpdate_, itr, stepped);
+  while (itr != objectsThatNeedUpdate_.end())
   {
     auto* const obj = *itr;
     stepped = false;

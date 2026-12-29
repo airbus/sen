@@ -16,7 +16,10 @@
 #include "sen/core/obj/object_provider.h"
 
 // std
+#include <memory>
 #include <mutex>
+#include <type_traits>
+#include <typeinfo>
 #include <vector>
 
 namespace sen::kernel::impl
@@ -56,10 +59,23 @@ public:
   /// This method is thread-safe.
   bool add(NativeObjectPtr instance) { return add(makeSpan<NativeObjectPtr>(instance)); }
 
+  /// Same as above. If `T` is the object's own class and does not override update(), the object is never updated.
+  /// This method is thread-safe.
+  template <typename T, typename = std::enable_if_t<std::is_convertible_v<T*, NativeObject*>>>
+  bool add(const std::shared_ptr<T>& instance)
+  {
+    noteOwnClass(instance);
+    return add(NativeObjectPtr(instance));
+  }
+
   /// Convenience helper.
   template <typename T>
   bool add(const std::vector<std::shared_ptr<T>>& instances)
   {
+    for (const auto& instance: instances)
+    {
+      noteOwnClass(instance);
+    }
     std::vector<NativeObjectPtr> vec(instances.begin(), instances.end());
     return add(makeSpan(vec));
   }
@@ -86,6 +102,17 @@ protected:
   friend class kernel::impl::Runner;
   virtual void flushOutputs() = 0;
   virtual void drainInputs() = 0;
+
+private:
+  /// Notes whether `T` overrides update(), if `T` is the object's own class.
+  template <typename T>
+  static void noteOwnClass(const std::shared_ptr<T>& instance) noexcept
+  {
+    if (instance != nullptr && typeid(*instance) == typeid(T))
+    {
+      instance->template senImplNoteOwnClass<T>();
+    }
+  }
 };
 
 /// @}

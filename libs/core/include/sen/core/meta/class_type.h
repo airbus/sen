@@ -291,7 +291,9 @@ struct impl::hash<ClassSpec>
   }                                                                                                                    \
   void make##classname(const std::string& name, const ::sen::VarMap& args, ::sen::InstanceStorageType& outputStorage)  \
   {                                                                                                                    \
-    outputStorage = std::make_shared<classname>(name, args);                                                           \
+    auto instance = std::make_shared<classname>(name, args);                                                           \
+    instance->senImplNoteOwnClass<classname>();                                                                        \
+    outputStorage = std::move(instance);                                                                               \
   }
 
 #endif  // SEN_CORE_META_CLASS_TYPE_H
