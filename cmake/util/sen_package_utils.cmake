@@ -430,6 +430,10 @@ function(add_sen_package)
     endif()
   endif()
 
+  # the name a package that depends on this one finds its types under
+  set_property(TARGET ${_arg_TARGET} PROPERTY SEN_PACKAGE_NAME ${_arg_EXPORT_NAME})
+  add_properties_to_export_set(${_arg_TARGET} SEN_PACKAGE_NAME)
+
   # create final test target (static) if specified
   if(_arg_TEST_TARGET)
     add_library(${_arg_TEST_TARGET} STATIC)

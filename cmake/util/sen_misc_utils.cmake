@@ -236,10 +236,15 @@ function(
       # only add to EXPORT_DEPS if the dependency is a SHARED or INTERFACE library
       get_target_property(_dep_type ${dep_target_name} TYPE)
       if(_dep_type STREQUAL "SHARED_LIBRARY" OR _dep_type STREQUAL "INTERFACE_LIBRARY")
+        # a package exports its types under this name; any other library, under its target's
+        get_target_property(_dep_package_name ${dep_target_name} SEN_PACKAGE_NAME)
+        if(NOT _dep_package_name)
+          set(_dep_package_name ${dep_target_name})
+        endif()
         set_property(
           TARGET ${target_name}
           APPEND
-          PROPERTY EXPORT_DEPS ${dep_target_name}
+          PROPERTY EXPORT_DEPS ${_dep_package_name}
         )
       endif()
     endif()

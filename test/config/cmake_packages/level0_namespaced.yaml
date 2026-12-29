@@ -1,0 +1,10 @@
+build:
+  - name: myComponent
+    group: 3
+    freqHz: 10
+    imports: [level0_namespaced]
+    objects:
+      - name: myLevel0ObjectAddition
+        class: level0_addition.Level0ClassAdditionImpl
+        data0: this is level0
+        bus: my.tutorial
