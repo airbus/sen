@@ -9,6 +9,7 @@
 
 // component
 #include "component_api.h"
+#include "script_functions.h"
 #include "variant_conversion.h"
 
 // sen
@@ -26,9 +27,6 @@
 #include <pybind11/gil.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
-
-// python
-#include <object.h>
 
 // std
 #include <atomic>
@@ -50,6 +48,28 @@ namespace
 // -------------------------------------------------------------------------------------------------------------
 // Helpers
 // -------------------------------------------------------------------------------------------------------------
+
+/// Calls a function that the script gave to a member of an object. An error in it is logged, and the program goes on.
+template <typename Call>
+void callScript(const std::string& member, const std::string& objectName, Call&& call)
+{
+  pybind11::gil_scoped_acquire acquire;
+  try
+  {
+    call();
+  }
+  catch (pybind11::error_already_set& err)
+  {
+    getLogger()->error(
+      "error detected in the Python function given to {} of object {}: {}", member, objectName, err.what());
+    err.discard_as_unraisable(__func__);
+  }
+  catch (const std::exception& err)
+  {
+    getLogger()->error(
+      "unknown error detected in the Python function given to {} of object {}: {}", member, objectName, err.what());
+  }
+}
 
 [[nodiscard]] std::string& unCapitalize(std::string& str) noexcept
 {
@@ -96,7 +116,7 @@ uint32_t ObjectWrapper::hash() const { return obj_->getId().get(); }
 
 void ObjectWrapper::definePythonApi(pybind11::module_& args)
 {
-  pybind11::class_<ObjectWrapper> theClass(args, "ObjectWrapper");
+  pybind11::class_<ObjectWrapper, std::shared_ptr<ObjectWrapper>> theClass(args, "ObjectWrapper");
   theClass.def("__str__", &ObjectWrapper::str);
   theClass.def("__hash__", &ObjectWrapper::hash);
   theClass.def("__getattribute__", &ObjectWrapper::getAttribute, pybind11::return_value_policy::take_ownership);
@@ -134,22 +154,27 @@ pybind11::object ObjectWrapper::getAttribute(const std::string& name)
     return toPython(obj_->getPropertyUntyped(prop));
   }
 
+  // the functions below carry a copy: a script may use them after the object has left its query
+
   // check if we are calling a method, and return a function that can be called by the python code
   if (const auto* method = meta->searchMethodByName(name))
   {
-    return pybind11::cpp_function([this, method](const pybind11::args& args) { return callMethod(method, args); });
+    return pybind11::cpp_function([self = *this, method](const pybind11::args& args) mutable
+                                  { return self.callMethod(method, args); });
   }
 
   // check if we are installing a property change callback
   if (const auto* prop = searchPropertyChange(name))
   {
-    return pybind11::cpp_function([this, prop](const pybind11::args& args) { installChangeCallback(prop, args); });
+    return pybind11::cpp_function([self = *this, prop, name](const pybind11::args& args) mutable
+                                  { self.installChangeCallback(prop, name, args); });
   }
 
   // check if we are installing an event callback
   if (const auto* ev = searchEvent(name))
   {
-    return pybind11::cpp_function([this, ev](const pybind11::args& args) { installEventCallback(ev, args); });
+    return pybind11::cpp_function([self = *this, ev, name](const pybind11::args& args) mutable
+                                  { self.installEventCallback(ev, name, args); });
   }
 
   std::string err;
@@ -163,7 +188,7 @@ pybind11::object ObjectWrapper::getAttribute(const std::string& name)
   throw pybind11::attribute_error(err);
 }
 
-void ObjectWrapper::installChangeCallback(const Property* prop, const pybind11::args& args)
+void ObjectWrapper::installChangeCallback(const Property* prop, const std::string& member, const pybind11::args& args)
 {
   if (args.size() != 1)
   {
@@ -176,21 +201,26 @@ void ObjectWrapper::installChangeCallback(const Property* prop, const pybind11::
     throw pybind11::value_error(err);
   }
 
-  const auto* holderPtr = new pybind11::args(args);  // NOLINT
-  holderPtr->inc_ref();
-
   obj_
-    ->onPropertyChangedUntyped(prop,
-                               {workQueue_,
-                                [holderPtr](const auto& /*result*/)
-                                {
-                                  pybind11::gil_scoped_acquire acquire;
-                                  ((*holderPtr)[0])();
-                                }})
+    ->onPropertyChangedUntyped(
+      prop,
+      {workQueue_,
+       [callback = api_->getFunctions()->keep(args[0]), member, objectName = obj_->getName()](const auto& /*result*/)
+       {
+         callScript(member,
+                    objectName,
+                    [&]
+                    {
+                      if (const auto function = ScriptFunctions::get(callback))
+                      {
+                        function();
+                      }
+                    });
+       }})
     .keep();
 }
 
-void ObjectWrapper::installEventCallback(const Event* event, const pybind11::args& args)
+void ObjectWrapper::installEventCallback(const Event* event, const std::string& member, const pybind11::args& args)
 {
   if (args.size() != 1)
   {
@@ -203,17 +233,22 @@ void ObjectWrapper::installEventCallback(const Event* event, const pybind11::arg
     throw pybind11::value_error(err);
   }
 
-  const auto* holderPtr = new pybind11::args(args);  // NOLINT
-  holderPtr->inc_ref();
-
   obj_
-    ->onEventUntyped(event,
-                     {workQueue_,
-                      [holderPtr](const auto& result) mutable
+    ->onEventUntyped(
+      event,
+      {workQueue_,
+       [callback = api_->getFunctions()->keep(args[0]), member, objectName = obj_->getName()](const auto& result)
+       {
+         callScript(member,
+                    objectName,
+                    [&]
+                    {
+                      if (const auto function = ScriptFunctions::get(callback))
                       {
-                        pybind11::gil_scoped_acquire acquire;
-                        ((*holderPtr)[0])(toPython(result));
-                      }})
+                        function(toPython(result));
+                      }
+                    });
+       }})
     .keep();
 }
 
@@ -300,38 +335,41 @@ pybind11::object ObjectWrapper::callMethod(const Method* method, const pybind11:
   // check if the user provides a callback for handling the result
   if (args.size() == metaArgs.size() + 1 && pybind11::isinstance<pybind11::function>(args[args.size() - 1]))
   {
-    const auto* holderPtr = new pybind11::args(args);  // NOLINT
-    holderPtr->inc_ref();
+    const auto& functions = api_->getFunctions();
 
+    // the class owns the method, and the object may be gone when the answer comes
     obj_->invokeUntyped(method,
                         varList,
                         {workQueue_,
-                         [this, method, holderPtr](const auto& result)
+                         [type = obj_->getClass(),
+                          name = obj_->getName(),
+                          method,
+                          functions,
+                          callback = functions->keep(args[args.size() - 1])](const auto& result)
                          {
+                           pybind11::gil_scoped_acquire acquire;
+                           const auto function = ScriptFunctions::get(callback);
+                           functions->release(callback);  // a call has one answer
+                           if (!function)
+                           {
+                             return;
+                           }
+
                            if (result.isOk())
                            {
-                             try
-                             {
-                               pybind11::gil_scoped_acquire acquire;
-                               if (method->getReturnType()->isVoidType())
-                               {
-                                 ((*holderPtr)[holderPtr->size() - 1])();
-                               }
-                               else
-                               {
-                                 ((*holderPtr)[holderPtr->size() - 1])(toPython(result.getValue()));
-                               }
-                             }
-                             catch (pybind11::error_already_set& err)
-                             {
-                               getLogger()->error("error detected in Python callback: {}", err.what());
-                               err.discard_as_unraisable(__func__);  // NOLINT
-                               ((*holderPtr)[holderPtr->size() - 1])(pybind11::cast<pybind11::none>(Py_None));
-                             }
-                             catch (const std::exception& err)
-                             {
-                               getLogger()->error("unknown error detected in Python callback: {}", err.what());
-                             }
+                             callScript(std::string(method->getName()),
+                                        name,
+                                        [&]
+                                        {
+                                          if (method->getReturnType()->isVoidType())
+                                          {
+                                            function();
+                                          }
+                                          else
+                                          {
+                                            function(toPython(result.getValue()));
+                                          }
+                                        });
                            }
                            else
                            {
@@ -344,7 +382,7 @@ pybind11::object ObjectWrapper::callMethod(const Method* method, const pybind11:
                                getLogger()->error(
                                  "Exception raised while calling the method {} on object {} from Python: {}",
                                  method->getName(),
-                                 obj_->getName(),
+                                 name,
                                  err.what());
                              }
                            }
@@ -389,10 +427,11 @@ void ObjectWrapper::setAttribute(const std::string& name, pybind11::object value
   varList.reserve(1U);
   varList.push_back(fromPython(value, *prop->getType()));
 
+  // the class owns the property, and the object may be gone when the answer comes
   obj_->invokeUntyped(&prop->getSetterMethod(),
                       varList,
                       {workQueue_,
-                       [prop](const auto& result)
+                       [type = obj_->getClass(), prop](const auto& result)
                        {
                          if (!result.isOk())
                          {

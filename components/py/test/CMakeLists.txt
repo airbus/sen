@@ -18,6 +18,9 @@ add_sen_package(
   NO_SCHEMA
 )
 
+# Makes glibc write over the memory it takes back, so that a test that reads freed memory fails every time
+set(_overwrite_freed_memory "glibc.malloc.tcache_count=0:glibc.malloc.perturb=165")
+
 add_sen_integration_test(
   py_convert_types_test
   DESCRIPTION
@@ -49,6 +52,72 @@ add_sen_integration_test(
   ${CMAKE_CURRENT_SOURCE_DIR}/config/open_query.yaml
   WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
   REQ_DEPS cli_run
+)
+
+add_sen_integration_test(
+  py_removed_object_test
+  DESCRIPTION
+  "Tells a script which object left its query."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/removed_object.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_open_query
+)
+
+add_sen_integration_test(
+  py_kept_object_test
+  DESCRIPTION
+  "Checks that objects taken out of a query stay the same objects while others leave the query."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/kept_object.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_open_query
+)
+
+add_sen_integration_test(
+  py_kept_function_test
+  DESCRIPTION
+  "Uses a function of an object after the object has left its query."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/kept_function.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+add_sen_integration_test(
+  py_dropped_query_test
+  DESCRIPTION
+  "Lets go of a query, opens another one and replaces a function inside the functions that a query calls."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/dropped_query.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_open_query
+)
+
+add_sen_integration_test(
+  py_kept_query_test
+  DESCRIPTION
+  "Gets the new values of an object taken out of a query that the script no longer holds."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/kept_query.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+add_sen_integration_test(
+  py_ended_script_test
+  DESCRIPTION
+  "Lets go of every function that a script gave away, so that its variables end with the script."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/ended_script.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
 )
 
 add_sen_integration_test(
@@ -85,6 +154,17 @@ add_sen_integration_test(
 )
 
 add_sen_integration_test(
+  py_callback_error_test
+  DESCRIPTION
+  "Goes on after an error in a function that is called for a change, for an event and for an answer."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/callback_error.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+add_sen_integration_test(
   py_stop_raises_test
   DESCRIPTION
   "Reports an exception raised by a module's stop() and exits normally, rather than crashing."
@@ -117,6 +197,48 @@ add_sen_integration_test(
   REQ_DEPS cli_run py_test_package
 )
 
+# these scripts start the other program by a path that Windows does not have
+if(NOT WIN32)
+  add_sen_integration_test(
+    py_lost_class_test
+    DESCRIPTION
+    "Reads the answers of two calls when the object, its class and the program that owned them are gone."
+    COMMAND
+    ./cli_run
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/lost_class.yaml
+    WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+    REQ_DEPS cli_run ether py_test_package
+  )
+
+  append_test_env_modification(
+    py_lost_class_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "GLIBC_TUNABLES=set:${_overwrite_freed_memory}"
+  )
+
+  add_sen_integration_test(
+    py_waiting_callback_test
+    DESCRIPTION
+    "Lets two objects leave a query before the script is told of them, while the function called for a third waits."
+    COMMAND
+    ./cli_run
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/waiting_callback.yaml
+    WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+    REQ_DEPS cli_run ether py_test_package
+  )
+  append_test_env_modification(
+    py_waiting_callback_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+  )
+endif()
+
+# the last variable ends after the script, so only what it prints can tell
+set_tests_properties(
+  py_ended_script_test
+  PROPERTIES PASS_REGULAR_EXPRESSION
+             "has ended, still in use: nothing"
+             FAIL_REGULAR_EXPRESSION
+             "Wrong functions are kept;\\[error\\];ERROR: [A-Za-z]*Sanitizer"
+)
+
 set_tests_properties(py_missing_module_test PROPERTIES WILL_FAIL TRUE)
 set_tests_properties(py_run_raises_test PROPERTIES WILL_FAIL TRUE)
 
@@ -130,9 +252,34 @@ append_test_env_modification(
 
 append_test_env_modification(py_open_query_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 
+append_test_env_modification(
+  py_removed_object_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+
+append_test_env_modification(py_kept_object_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(
+  py_kept_function_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+
+append_test_env_modification(
+  py_dropped_query_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+  "GLIBC_TUNABLES=set:${_overwrite_freed_memory}"
+)
+
+append_test_env_modification(py_kept_query_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(
+  py_ended_script_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+
 append_test_env_modification(py_wait_until_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 append_test_env_modification(py_test_event_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(
+  py_callback_error_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 
 append_test_env_modification(
   py_object_errors_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"

@@ -69,6 +69,8 @@ object.on<EventName>(callback)
 object.on<PropertyName>Changed(callback)
 ```
 
+An error in a callback is logged, and the program goes on.
+
 Independently of their class, all `sen.Object` instances have the following members:
 
 | Name           | Type      | Description                                           |

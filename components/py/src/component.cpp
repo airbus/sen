@@ -8,6 +8,7 @@
 // component
 #include "component_api.h"
 #include "interpreter_obj.h"
+#include "script_functions.h"
 
 // sen
 #include "sen/core/base/duration.h"
@@ -101,6 +102,10 @@ public:
     ModuleNode senModule;
     pybind11::module userModule;
 
+    // lets go of them on every way out, before the module and the interpreter end
+    const auto functions = std::make_shared<ScriptFunctions>();
+    const auto functionsGuard = makeScopeGuard([&functions]() { functions->releaseAll(); });
+
     // load our module to register our functions
     senModule.pyModule = pybind11::module_::import("sen");
 
@@ -119,7 +124,7 @@ public:
         return Err(kernel::ExecError {kernel::ErrorCategory::expectationsNotMet, err.what()});
       }
 
-      RunApi apiWrapper(&api, config_.freqHz, packageManager_.get());
+      RunApi apiWrapper(&api, config_.freqHz, packageManager_.get(), functions);
       senModule.pyModule.attr("api") = apiWrapper;
 
       auto runFunction = getFunctionIfExists(userModule, "run");

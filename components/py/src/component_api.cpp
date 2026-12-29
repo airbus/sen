@@ -11,6 +11,7 @@
 #include "object_list_wrapper.h"
 #include "object_source_wrapper.h"
 #include "object_wrapper.h"
+#include "script_functions.h"
 #include "variant_conversion.h"
 
 // sen
@@ -70,8 +71,11 @@ std::shared_ptr<spdlog::logger> getLogger()
 // RunApi
 // -------------------------------------------------------------------------------------------------------------
 
-RunApi::RunApi(kernel::RunApi* runApi, Duration updatePeriod, kernel::PackageManager* packageManager)
-  : runApi_(runApi), updatePeriod_(updatePeriod), packageManager_(packageManager)
+RunApi::RunApi(kernel::RunApi* runApi,
+               Duration updatePeriod,
+               kernel::PackageManager* packageManager,
+               std::shared_ptr<ScriptFunctions> functions)
+  : runApi_(runApi), updatePeriod_(updatePeriod), packageManager_(packageManager), functions_(std::move(functions))
 {
 }
 
@@ -157,6 +161,8 @@ void RunApi::definePythonApi(pybind11::module_& pythonModule)
 }
 
 bool RunApi::getSyncCalls() const noexcept { return syncCalls_; }
+
+const std::shared_ptr<ScriptFunctions>& RunApi::getFunctions() const noexcept { return functions_; }
 
 ::sen::impl::WorkQueue* RunApi::getWorkQueue() noexcept { return runApi_->getWorkQueue(); }
 

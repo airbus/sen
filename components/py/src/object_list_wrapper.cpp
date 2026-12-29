@@ -10,6 +10,7 @@
 // component
 #include "component_api.h"
 #include "object_wrapper.h"
+#include "script_functions.h"
 
 // sen
 #include "sen/core/obj/object_provider.h"
@@ -17,11 +18,13 @@
 
 // pybind11
 #include <pybind11/attr.h>
+#include <pybind11/cast.h>
 #include <pybind11/detail/common.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
 
 // std
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -31,6 +34,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace sen::components::py
 {
@@ -39,34 +43,47 @@ ObjectListWrapper::ObjectListWrapper(std::shared_ptr<ObjectSource> source,
                                      std::shared_ptr<ObjectProvider> provider,
                                      std::string providerName,
                                      RunApi* api)
-  : source_(std::move(source)), provider_(std::move(provider)), providerName_(std::move(providerName)), api_(api)
+  : source_(std::move(source))
+  , provider_(std::move(provider))
+  , providerName_(std::move(providerName))
+  , api_(api)
+  , functions_(api->getFunctions())
 {
+  // Once they have called the script, both use only what they copied before: it may let go of the query there, which
+  // ends this wrapper, the list and the function that is running.
   std::ignore = list_.onAdded(
     [this](const auto& addedObjects)
     {
-      for (auto obj: addedObjects)
+      auto* api = api_;
+      const auto contents = contents_;
+      contents->coming.insert(contents->coming.end(), addedObjects.untypedBegin, addedObjects.untypedEnd);
+      while (!contents->coming.empty())
       {
-        wrappers_.push_back(ObjectWrapper::makeGeneric(obj->shared_from_this(), api_));
-        callBack(wrappers_.back(), onAddedCallback_);
+        const auto wrapper =
+          std::make_shared<ObjectWrapper>(ObjectWrapper::makeGeneric(std::move(contents->coming.front()), api));
+        contents->coming.pop_front();
+        contents->wrappers.push_back(wrapper);
+        callBack(wrapper, ScriptFunctions::get(contents->onAddedCallback));
       }
     });
 
   std::ignore = list_.onRemoved(
     [this](const auto& removedObjects)
     {
-      for (auto obj: removedObjects)
+      const auto contents = contents_;
+      auto& coming = contents->coming;
+      for (auto itr = removedObjects.untypedBegin; itr != removedObjects.untypedEnd; ++itr)
       {
-        for (auto wrapperItr = wrappers_.begin(); wrapperItr != wrappers_.end(); ++wrapperItr)
+        if (const auto untold = std::find(coming.begin(), coming.end(), *itr); untold != coming.end())
         {
-          if (wrapperItr->get()->getId() == obj->getId())
-          {
-            const auto& wrapper = *wrapperItr;
-            wrappers_.erase(wrapperItr);
-            callBack(wrapper, onRemovedCallback_);
-            break;
-          }
+          coming.erase(untold);  // the script never hears of it
+        }
+        else
+        {
+          contents->leaving.push_back(*itr);
         }
       }
+      tellLeaving(*contents);
     });
 
   provider_->addListener(&list_, true);
@@ -74,11 +91,42 @@ ObjectListWrapper::ObjectListWrapper(std::shared_ptr<ObjectSource> source,
 
 ObjectListWrapper::~ObjectListWrapper()
 {
+  contents_->coming.clear();
   provider_->removeListener(&list_, true);
+  tellLeaving(*contents_);  // the rest of a notice that is under way, so that the script hears nothing after it let go
   source_->removeNamedProvider(providerName_);
+  functions_->release(contents_->onAddedCallback);
+  functions_->release(contents_->onRemovedCallback);
 }
 
-void ObjectListWrapper::callBack(const ObjectWrapper& wrapper, pybind11::object& func) const
+void ObjectListWrapper::replaceCallback(ScriptFunctions::Handle& callback, const pybind11::object& replacement)
+{
+  const auto replaced = std::exchange(callback, functions_->keep(replacement));
+  functions_->release(replaced);
+}
+
+void ObjectListWrapper::tellLeaving(Contents& contents)
+{
+  while (!contents.leaving.empty())
+  {
+    const auto obj = std::move(contents.leaving.front());
+    contents.leaving.pop_front();
+
+    const auto position = std::find_if(contents.wrappers.begin(),
+                                       contents.wrappers.end(),
+                                       [&obj](const auto& wrapper) { return wrapper->get()->getId() == obj->getId(); });
+    if (position != contents.wrappers.end())
+    {
+      const auto wrapper = std::move(*position);
+      contents.wrappers.erase(position);
+      callBack(wrapper, ScriptFunctions::get(contents.onRemovedCallback));
+    }
+  }
+}
+
+// the function is a copy: the script may replace it while it runs
+void ObjectListWrapper::callBack(const std::shared_ptr<ObjectWrapper>& wrapper,
+                                 pybind11::object func)  // NOLINT(performance-unnecessary-value-param)
 {
   if (!func)
   {
@@ -87,7 +135,7 @@ void ObjectListWrapper::callBack(const ObjectWrapper& wrapper, pybind11::object&
 
   try
   {
-    func(wrapper);
+    func(*wrapper);  // a copy, which does not keep the query
   }
   catch (pybind11::error_already_set& err)
   {
@@ -108,18 +156,16 @@ void ObjectListWrapper::definePythonApi(pybind11::module_& self)
   // our class
   pybind11::class_<ObjectListWrapper> cl(self, "ObjectList");
 
-  using T = typename WrapperList::value_type;
   using SizeType = typename WrapperList::size_type;
   using DiffType = typename WrapperList::difference_type;
-  using ItType = typename WrapperList::iterator;
 
   cl.def("onAdded",
          [](ObjectListWrapper& theWrapper, const pybind11::object& callback)
-         { theWrapper.onAddedCallback_ = callback; });
+         { theWrapper.replaceCallback(theWrapper.contents_->onAddedCallback, callback); });
 
   cl.def("onRemoved",
          [](ObjectListWrapper& theWrapper, const pybind11::object& callback)
-         { theWrapper.onRemovedCallback_ = callback; });
+         { theWrapper.replaceCallback(theWrapper.contents_->onRemovedCallback, callback); });
 
   cl.def("waitUntilEmpty", &ObjectListWrapper::waitUntilEmpty, pybind11::arg("timeout") = std::chrono::nanoseconds {});
 
@@ -133,43 +179,45 @@ void ObjectListWrapper::definePythonApi(pybind11::module_& self)
 
   cl.def(
     "__getitem__",
-    [](ObjectListWrapper& v, DiffType i) -> T&
+    [](ObjectListWrapper& v, DiffType i) -> ObjectWrapper&
     {
       if (i < 0)
       {
-        i += v.wrappers_.size();  // NOLINT
+        i += v.contents_->wrappers.size();  // NOLINT
       }
-      if (i < 0 || static_cast<SizeType>(i) >= v.wrappers_.size())
+      if (i < 0 || static_cast<SizeType>(i) >= v.contents_->wrappers.size())
       {
         throw pybind11::index_error();
       }
-      return v.wrappers_[static_cast<SizeType>(i)];
+      return *v.contents_->wrappers[static_cast<SizeType>(i)];
     },
     pybind11::return_value_policy::reference_internal  // ref + keepalive
   );
 
-  cl.def(
-    "__iter__",
-    [](ObjectListWrapper& v)
-    {
-      return pybind11::make_iterator<pybind11::return_value_policy::reference_internal, ItType, ItType, T&>(
-        v.wrappers_.begin(), v.wrappers_.end());
-    },
-    pybind11::keep_alive<0, 1>()  // Essential: keep list alive while iterator exists
-  );
+  // over a copy, since the body of the loop may wait, and objects come and go meanwhile
+  cl.def("__iter__",
+         [](const pybind11::object& query)
+         {
+           pybind11::list objects;
+           for (const auto& wrapper: query.cast<ObjectListWrapper&>().contents_->wrappers)
+           {
+             objects.append(pybind11::cast(*wrapper, pybind11::return_value_policy::reference_internal, query));
+           }
+           return pybind11::iter(objects);
+         });
 
-  cl.def("__bool__", [](const ObjectListWrapper& v) { return !v.wrappers_.empty(); });
-  cl.def("__len__", [](const ObjectListWrapper& v) { return v.wrappers_.size(); });
+  cl.def("__bool__", [](const ObjectListWrapper& v) { return !v.contents_->wrappers.empty(); });
+  cl.def("__len__", [](const ObjectListWrapper& v) { return v.contents_->wrappers.size(); });
   cl.def("__repr__",
          [](ObjectListWrapper& v)
          {
            std::ostringstream s;
            s << "[";
 
-           for (std::size_t i = 0; i < v.wrappers_.size(); ++i)
+           for (std::size_t i = 0; i < v.contents_->wrappers.size(); ++i)
            {
-             s << v.wrappers_[i].get()->getName();
-             if (i != v.wrappers_.size() - 1)
+             s << v.contents_->wrappers[i]->get()->getName();
+             if (i != v.contents_->wrappers.size() - 1)
              {
                s << ", ";
              }
