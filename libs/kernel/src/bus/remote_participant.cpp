@@ -2012,8 +2012,34 @@ std::shared_ptr<::sen::impl::RemoteObject> RemoteParticipant::startTrackingProxy
   }
   else
   {
+    const auto leaveOut = [&]() -> std::shared_ptr<::sen::impl::RemoteObject>
+    {
+      proxy->clearDestructionCallback();
+      trackedProxies_.erase(proxy->getId());
+      return nullptr;
+    };
+
+    // What was received is gone after its timeout. Without it, this component would get an object with no values.
+    if (monitoredObjects_.getStaticState(proxy->getId()) == nullptr && unreadableObjects_.count(proxy->getId()) != 0U)
+    {
+      return leaveOut();
+    }
+
     // take the state that we were monitoring and stop the monitoring.
-    monitoredObjects_.applyStateAndStopMonitoring(*proxy, session_->getTransport());
+    try
+    {
+      monitoredObjects_.applyStateAndStopMonitoring(*proxy, session_->getTransport());
+      unreadableObjects_.erase(proxy->getId());
+    }
+    catch (const std::exception& err)
+    {
+      logger_->error("RP {}: the object '{}' is not shown, because its values cannot be read: {}",
+                     getDebugName(),
+                     proxy->getName(),
+                     err.what());
+      unreadableObjects_.insert(proxy->getId());
+      return leaveOut();
+    }
   }
 
   remotes->push_back(proxy);

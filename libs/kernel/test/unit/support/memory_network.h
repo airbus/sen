@@ -30,6 +30,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -42,7 +43,7 @@ namespace sen::kernel::test
 
 /// Connects the kernels of a test without sockets. Every kernel needs a Connector of its own. Like the network
 /// thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost unless a
-/// filter says so, and timers never expire.
+/// filter says so, and timers expire only when the test says so.
 class MemoryNetwork
 {
   class Node;
@@ -81,6 +82,20 @@ public:
           break;
         }
       }
+    }
+  }
+
+  /// Runs the callbacks of all the timers that have not been cancelled, on the calling thread.
+  void expireTimers()
+  {
+    std::map<uint64_t, std::function<void()>> timers;
+    {
+      const std::lock_guard lock(mutex_);
+      timers.swap(timers_);
+    }
+    for (const auto& [id, callback]: timers)
+    {
+      callback();
     }
   }
 
@@ -191,11 +206,18 @@ private:
     [[nodiscard]] const ProcessInfo& getOwnInfo() const noexcept override { return info_; }
     [[nodiscard]] TransportStats fetchStats() const override { return {}; }
 
-    TimerId startTimer(std::chrono::steady_clock::duration /*timeout*/, std::function<void()>&& /*callback*/) override
+    TimerId startTimer(std::chrono::steady_clock::duration /*timeout*/, std::function<void()>&& callback) override
     {
-      return TimerId {0U};
+      const std::lock_guard lock(network_.mutex_);
+      const auto id = ++network_.lastTimer_;
+      network_.timers_.try_emplace(id, std::move(callback));
+      return TimerId {id};
     }
-    bool cancelTimer(TimerId /*id*/) override { return true; }
+    bool cancelTimer(TimerId id) override
+    {
+      const std::lock_guard lock(network_.mutex_);
+      return network_.timers_.erase(id.get()) != 0U;
+    }
 
   private:
     friend class MemoryNetwork;
@@ -333,6 +355,8 @@ private:
   std::deque<std::pair<Node*, Call>> calls_;
   bool done_ = false;
   Filter filter_;
+  std::map<uint64_t, std::function<void()>> timers_;
+  uint64_t lastTimer_ = 0U;
   std::thread thread_;
 };
 

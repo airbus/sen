@@ -388,6 +388,9 @@ private:
   /// Objects whose updates are monitored until their addition is fully resolved
   UpdatesBufferStorage monitoredObjects_;
 
+  /// Objects that are left out because their first values could not be read
+  std::unordered_set<ObjectId> unreadableObjects_;
+
   /// Caches property counts per meta-type. Used when transferring object states between remote participants
   std::unordered_map<MemberHash, PropertyCount> classIdToPropertyCountMap_;
 };
