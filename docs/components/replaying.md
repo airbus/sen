@@ -31,6 +31,9 @@ load:
     group: 20
 ```
 
+If the archive cannot be opened, the log says that the replay did not start and why, and the process
+goes on without a replay.
+
 The configuration options are defined in the component's STL:
 
 ```rust title="Replayer configuration options"

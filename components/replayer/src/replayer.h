@@ -28,6 +28,10 @@ public:
   ReplayerImpl(std::string name, bool autoPlay, std::shared_ptr<ObjectSource> controlBus, kernel::RunApi& api);
   ~ReplayerImpl() override;
 
+public:
+  /// Opens the recording that the configuration names. If it cannot be opened, the log says why.
+  void autoOpen(const std::string& path);
+
 protected:
   void openImpl(const std::string& name, const std::string& path) override;
   void closeImpl(const std::string& name) override;
