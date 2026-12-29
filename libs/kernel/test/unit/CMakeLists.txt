@@ -23,6 +23,7 @@ add_sen_unit_test_suite(
   type_specs_utils_test.cpp
   test_kernel/test_kernel_test.cpp
   test_kernel/component_failure_test.cpp
+  test_kernel/component_joins_test.cpp
   test_kernel/object_reentrancy_test.cpp
   test_kernel/object_timer_test.cpp
   test_kernel/stop_in_step_test.cpp

@@ -739,12 +739,12 @@ void LocalParticipant::localParticipantAdded(LocalParticipant* other, bool notif
 {
   logger_->debug("LP {}: local participant {} added", debugName_, other->debugName_);
 
+  // The walk and the entry below are one step: a query that is added in between would miss this participant.
+  std::lock_guard participantLock(participantsMutex_);
   for (const auto& proxyManager: interestsOnOthers_)
   {
     proxyManager->startListeningToParticipant(other, notifyAboutExisting);
   }
-
-  std::lock_guard participantLock(participantsMutex_);
   participants_.push_back(other);
 }
 
@@ -752,23 +752,21 @@ void LocalParticipant::localParticipantRemoved(LocalParticipant* other, bool not
 {
   logger_->debug("LP {}: local participant {} removed", debugName_, other->debugName_);
 
+  std::lock_guard participantLock(participantsMutex_);
   for (const auto& proxyManager: interestsOnOthers_)
   {
     proxyManager->stopListeningToParticipant(other, notifyAboutExisting);
   }
-
-  std::lock_guard participantLock(participantsMutex_);
   removeIfPresent<Participant*>(other, participants_);
 }
 
 void LocalParticipant::remoteParticipantAdded(RemoteParticipant* other, bool notifyAboutExisting)
 {
+  std::lock_guard participantLock(participantsMutex_);
   for (const auto& proxyManager: interestsOnOthers_)
   {
     proxyManager->startListeningToParticipant(other, notifyAboutExisting);
   }
-
-  std::lock_guard participantLock(participantsMutex_);
   participants_.push_back(other);
 
   // try to connect to the remote process (ensure that the messages from the remote participant will reach their
@@ -781,12 +779,11 @@ void LocalParticipant::remoteParticipantRemoved(RemoteParticipant* other, bool n
 {
   logger_->debug("LP {}: remote participant {} removed", debugName_, other->getId().get());
 
+  std::lock_guard participantLock(participantsMutex_);
   for (const auto& proxyManager: interestsOnOthers_)
   {
     proxyManager->stopListeningToParticipant(other, notifyAboutExisting);
   }
-
-  std::lock_guard participantLock(participantsMutex_);
   removeIfPresent<Participant*>(other, participants_);
 
   remoteInterestsManager_.removeSubscriber(other, notifyAboutExisting);
