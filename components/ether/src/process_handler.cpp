@@ -257,6 +257,7 @@ void ProcessHandler::operator()(Hello&& msg)
     onDisconnected(asio::error::operation_aborted);
     return;
   }
+  transport_->processIntroduced(msg.info);
 
   // The kernel protocol is not retro-compatible, so any difference ends the connection. Both
   // sides run this check, which is what makes an older peer report the mismatch as well.

@@ -51,7 +51,8 @@ public:
                  std::shared_ptr<DiscoverySystem> discovery,
                  std::unique_ptr<sen::kernel::Tracer> tracer,
                  const NetworkExclusions& exclusions,
-                 std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprintState);
+                 std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprintState,
+                 std::chrono::steady_clock::duration connectionPatience = std::chrono::seconds(10));
   ~EtherTransport() override;
 
 public:
@@ -89,6 +90,14 @@ private:
   void processConnected(asio::ip::tcp::socket socket);
   void processDisconnected(ProcessHandler* process);
   void detectedNewProcess(const BeamInfo& beam);
+
+  /// Gives a process that has to connect to this one some time to do it, and logs a warning if it does not.
+  void awaitConnection(const BeamInfo& beam);
+  void warnAboutMissingConnection(const BeamInfo& beam, std::chrono::nanoseconds waited);
+
+  /// The first message of a process has arrived, so nothing stands between it and this one.
+  void processIntroduced(const kernel::ProcessInfo& info);
+
   void lostExistingProcess(const kernel::ProcessInfo& info);
   kernel::ProcessId processReady(ProcessHandler* process);
   [[nodiscard]] BusHandler* getHandler(kernel::BusId& busId);
@@ -114,6 +123,20 @@ private:
     std::string name;
     std::vector<ObjectOwnerId> participants;
     std::shared_ptr<BusHandler> multicastHandler;
+  };
+
+  /// What came of the wait for another process to connect to this one.
+  enum class ConnectionWait : uint8_t
+  {
+    pending,
+    over,
+    reported,
+  };
+
+  struct AwaitedProcess
+  {
+    ConnectionWait state = ConnectionWait::pending;
+    TimerId timer {0ULL};
   };
 
 private:  // timers
@@ -142,6 +165,8 @@ private:
   RuntimeFootprintPortId acceptorPortId_ = invalidRuntimeFootprintPortId;
   std::vector<std::shared_ptr<ProcessHandler>> processes_;
   std::unordered_map<kernel::ProcessId, ProcessHandler*> readyProcesses_;
+  std::unordered_map<kernel::ProcessId, AwaitedProcess> awaitedProcesses_;
+  std::chrono::steady_clock::duration connectionPatience_;
   std::unordered_map<kernel::BusId, LocalBusState> localBuses_;
   std::recursive_mutex procMutex_;
   // The executor keeps a copy while run() is active. This prevents shutdown on the
