@@ -1,4 +1,38 @@
-This folder contains copies of shared HLA Federation Object Models.
+This folder contains copies of shared HLA Federation Object Models. Each module carries its own
+copyright and licence terms in its header; read those before redistributing or changing anything
+here.
 
-rpr/ and link16/  SISO standards: https://www.sisostandards.org/page/DataFiles
-netn/            NATO product
+netn/   NETN, a NATO product, from https://github.com/AMSP-04/NETN-FOM
+        Upstream commit 46335dd039983bec2adc61f004a1c0793d7607a3 of 2023-11-15.
+
+        All twelve modules are that revision's files, byte for byte. To check one:
+
+            git hash-object examples/packages/hla_fom/netn/NETN-BASE.xml
+
+        gives an object id that a clone of the upstream repository holds at
+        modules/NETN-BASE.xml for that commit.
+
+        Eleven of the modules state that they may be used and redistributed in their entirety
+        without modification, and that modifying them needs prior permission from the NATO
+        Modelling and Simulation Group. NETN-AIS.xml does not carry that statement; that is how
+        it arrives from upstream. New modules that build on these by reference are allowed and
+        belong in their own files.
+
+        These paths are excluded from the pre-commit hooks, in the exclude list at the foot of
+        .pre-commit-config.yaml. Keep them there. The hooks that strip trailing whitespace and
+        fix line endings would otherwise rewrite the files, which is modification whatever the
+        intent.
+
+rpr/    RPR FOM by SISO: SISO-STD-001.1-2015, version 2.0.
+        Base and Physical are dated 2015-08-10, Enumerations 2023-06-15.
+
+link16/ Link 16 Simulation FOM by SISO: SISO-STD-002, version 2.0, dated 2021-11-08.
+
+        SISO grants use of the schema for all purposes, and of the documentation for
+        noncommercial purposes only, in both cases provided the attribution in each file is kept.
+        SISO publishes these behind a sign-in, so unlike the NETN modules they are pinned by
+        standard and version rather than checked against an upstream copy.
+
+A second copy of five RPR modules sits under test/util/dummy_entities/hla/rpr, for tests that need
+a federation object model without reaching into the examples. Three of them are identical to the
+copies here; rpr-enumerations_v2.0.xml and rpr-physical_v2.0.xml are not.

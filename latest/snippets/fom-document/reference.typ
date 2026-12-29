@@ -641,7 +641,7 @@
   (link(<t-netn-NETNSurfaceVessel>)[#"NETNSurface​Vessel"], "Extensions for NETN", <t-netn-NETNSurfaceVessel>),
   (link(<t-netn-ORGRoot>)[#"ORGRoot"], "Root object class for all NETN-ORG object classes. Includes unique identifier and unique name attributes inherited by all subclasses.", <t-netn-ORGRoot>),
   (link(<t-netn-Path>)[#"Path"], "A path is defiend as a sequence of at least two locations. Each location in the path is defined geodetic coordinates and altitude above the mean sea level.", <t-netn-Path>),
-  (link(<t-netn-PhysicalNetwork>)[#"Physical​Network"], "This object class represents type-specific parameters/bounds for a physical network. Physical networks are simulated by LinkState objects and do not require that an instance of PhysicalNetwork exist in the federation.", <t-netn-PhysicalNetwork>),
+  (link(<t-netn-PhysicalNetwork>)[#"Physical​Network"], "This object class represents type-specific parameters/constraints for a physical network. Physical networks are simulated by LinkState objects and do not require that an instance of PhysicalNetwork exist in the federation.", <t-netn-PhysicalNetwork>),
   (link(<t-netn-ProbabilityHazardContourGroup>)[#"Probability​Hazard​Contour​Group"], "Represents the footprint covered by a CBRN hazard. This object covers the agent-specific effects which would be the output from a casualty model.", <t-netn-ProbabilityHazardContourGroup>),
   (link(<t-netn-RawDataHazardContourGroup>)[#"Raw​Data​Hazard​Contour​Group"], "Represents the footprint covered by a CBRN hazard. This object covers the raw data which would be the output from a dispersion model.", <t-netn-RawDataHazardContourGroup>),
   (link(<t-netn-Region>)[#"Region"], "A region is an area on the earth's surface defined by a polygon or a circle.", <t-netn-Region>),
@@ -1167,7 +1167,7 @@
 )
 
 ==== #"PhysicalNetwork" #chip("classes", "class") <t-netn-PhysicalNetwork>
-#prose("This object class represents type-specific parameters/bounds for a physical network. Physical networks are simulated by LinkState objects and do not require that an instance of PhysicalNetwork exist in the federation.")
+#prose("This object class represents type-specific parameters/constraints for a physical network. Physical networks are simulated by LinkState objects and do not require that an instance of PhysicalNetwork exist in the federation.")
 #sen-table(
   columns: (COL-NAME, COL-TYPE, COL-FLAGS, 1fr),
   table.header([*Name*], [*Type*], [*Flags*], [*Description*]),
