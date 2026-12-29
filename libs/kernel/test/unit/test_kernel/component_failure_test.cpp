@@ -7,14 +7,21 @@
 
 // sen
 #include "sen/core/base/compiler_macros.h"
+#include "sen/core/base/memory_block.h"
 #include "sen/core/base/result.h"
+#include "sen/core/meta/class_type.h"
+#include "sen/core/meta/type.h"
+#include "sen/core/meta/var.h"
+#include "sen/core/obj/object_provider.h"
 #include "sen/kernel/component.h"
 #include "sen/kernel/component_api.h"
 #include "sen/kernel/kernel.h"
 #include "sen/kernel/kernel_config.h"
+#include "sen/kernel/transport.h"
 
 // generated code
 #include "stl/sen/kernel/basic_types.stl.h"
+#include "test_kernel/stl/my_class.stl.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -32,6 +39,7 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <future>
 #include <memory>
 #include <stdexcept>
@@ -40,6 +48,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -176,6 +185,117 @@ bool mentions(const std::string& message, const std::string& fragment)
 {
   return message.find(fragment) != std::string::npos;
 }
+
+/// Writes down, in order, what the kernel tells it about the end of a session.
+class RecordingTransport final: public sen::kernel::Transport
+{
+  SEN_NOCOPY_NOMOVE(RecordingTransport)
+
+public:
+  RecordingTransport(const std::string& sessionName, std::vector<std::string>& told)
+    : Transport(sessionName), told_ {told}
+  {
+  }
+
+  ~RecordingTransport() override = default;
+
+  void start(sen::kernel::TransportListener* /*listener*/) override {}
+
+  void sendTo(sen::kernel::ParticipantAddr& /*to*/,
+              sen::kernel::BusId& /*busId*/,
+              sen::TransportMode /*mode*/,
+              sen::MemBlockPtr /*data*/) override
+  {
+  }
+
+  void sendTo(sen::kernel::ParticipantAddr& /*to*/,
+              sen::kernel::BusId& /*busId*/,
+              sen::TransportMode /*mode*/,
+              sen::MemBlockPtr /*data1*/,
+              sen::MemBlockPtr /*data2*/) override
+  {
+  }
+
+  void localParticipantJoinedBus(sen::ObjectOwnerId /*participant*/,
+                                 sen::kernel::BusId /*bus*/,
+                                 const std::string& /*busName*/) override
+  {
+  }
+
+  void localParticipantLeftBus(sen::ObjectOwnerId /*participant*/,
+                               sen::kernel::BusId /*bus*/,
+                               const std::string& busName) override
+  {
+    told_.push_back("left " + busName);
+  }
+
+  [[nodiscard]] const sen::kernel::ProcessInfo& getOwnInfo() const noexcept override { return ownInfo_; }
+
+  void stop() noexcept override { told_.emplace_back("stop"); }
+
+  void stopIO() noexcept override { told_.emplace_back("stop IO"); }
+
+  [[nodiscard]] sen::kernel::TransportStats fetchStats() const override { return {}; }
+
+  TimerId startTimer(std::chrono::steady_clock::duration /*timeout*/,
+                     std::function<void()>&& /*timeoutCallback*/) override
+  {
+    return TimerId {0U};
+  }
+
+  bool cancelTimer(TimerId /*id*/) override { return false; }
+
+private:
+  std::vector<std::string>& told_;
+  sen::kernel::ProcessInfo ownInfo_ {};
+};
+
+class PublishedObject final: public test::MyClassBase
+{
+  SEN_NOCOPY_NOMOVE(PublishedObject)
+
+public:
+  using MyClassBase::MyClassBase;
+  ~PublishedObject() override = default;
+};
+
+/// Lets the rest of its group initialize first, and then fails.
+class FailingLast final: public sen::kernel::Component
+{
+  SEN_NOCOPY_NOMOVE(FailingLast)
+
+public:
+  explicit FailingLast(std::vector<std::string>& told): told_ {told} {}
+  ~FailingLast() override = default;
+
+  sen::kernel::FuncResult preload(sen::kernel::PreloadApi&& api) override
+  {
+    api.installTransportFactory([this](const std::string& sessionName, auto /*tracer*/)
+                                { return std::make_unique<RecordingTransport>(sessionName, told_); },
+                                1U);
+
+    const auto type = test::MyClassInterface::meta();
+    api.getTypes().add(type);
+    api.getTypes().addInstanceMaker(
+      *type,
+      [](const std::string& name, const sen::VarMap& args, sen::InstanceStorageType& instance)
+      { instance = std::make_shared<PublishedObject>(name, args); });
+    return sen::Ok();
+  }
+
+  sen::kernel::PassResult init(sen::kernel::InitApi&& /*api*/) override
+  {
+    if (!std::exchange(othersInitialized_, true))
+    {
+      return delay({});
+    }
+    return sen::Err(sen::kernel::ExecError {sen::kernel::ErrorCategory::runtimeError, "deliberate failure in init"});
+  }
+
+private:
+  std::vector<std::string>& told_;
+  bool othersInitialized_ = false;
+};
 
 }  // namespace
 
@@ -401,4 +521,41 @@ TEST(ComponentFailure, AHealthyComponentRunsAndStopsCleanly)
 {
   EXPECT_EQ(runToCompletion(Where::nowhere, How::throwing), 0);
   EXPECT_EQ(runToCompletion(Where::nowhere, How::returningError), 0);
+}
+
+/// @test
+/// A startup that fails after a pipeline opened its bus closes that bus. The transport is told that
+/// the participant left before anything stops it.
+/// @requirements(SEN-362)
+TEST(ComponentFailure, AStartupErrorClosesTheBusOfAPipeline)
+{
+  std::vector<std::string> told;
+  FailingLast component {told};
+
+  sen::kernel::KernelConfig::ComponentToLoad toLoad;
+  toLoad.config.group = 2;
+  toLoad.component.instance = &component;
+  toLoad.component.config.group = 2;
+  toLoad.component.info.name = failingComponentName;
+
+  sen::kernel::KernelConfig::PipelineToLoad pipeline;
+  pipeline.name = "pipeline";
+  pipeline.config.group = 2;
+  pipeline.objects.push_back({"object", "test.MyClass", {"session", "bus"}, {}});
+
+  sen::kernel::KernelConfig config;
+  config.addToLoad(toLoad);
+  config.addToLoad(pipeline);
+
+  auto params = config.getParams();
+  params.bus = "local.kernel";
+  config.setParams(params);
+
+  {
+    sen::kernel::Kernel kernel(config);
+    EXPECT_THROW(std::ignore = kernel.run(), std::runtime_error);
+  }
+
+  ASSERT_FALSE(told.empty());
+  EXPECT_EQ(told.front(), "left bus");
 }
