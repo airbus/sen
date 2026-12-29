@@ -535,7 +535,6 @@ void RemoteParticipant::tryReadControlMsg(InputStream& in, ControlMessage& msg) 
   }
   catch (...)
   {
-    logger_->error("RP {}: received an unknown or invalid ControlMessage.", getDebugName());
     throw std::runtime_error("Unknown or invalid ControlMessage");
   }
 }
@@ -855,15 +854,29 @@ void RemoteParticipant::rcvObjectUpdate(const ObjectUpdateMessage& message)
 
   monitoredObjects_.addUpdatesIfNeeded(message);
 
+  std::exception_ptr unreadable;
   if (auto mapItr = trackedProxies_.find(message.objectId); mapItr != trackedProxies_.end())
   {
     for (const auto& elem: *mapItr->second)
     {
       if (const auto elemPtr = elem.lock())
       {
-        elemPtr->propertyUpdatesReceived(message.buffer, message.time);
+        // every component gets the values that can be read
+        try
+        {
+          elemPtr->propertyUpdatesReceived(message.buffer, message.time);
+        }
+        catch (const std::exception&)
+        {
+          unreadable = std::current_exception();
+        }
       }
     }
+  }
+
+  if (unreadable)
+  {
+    std::rethrow_exception(unreadable);
   }
 }
 
@@ -919,8 +932,7 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
          mode,
          argsBuffer = std::make_shared<Buffer>(arguments.begin(), arguments.end())]() mutable
         {
-          auto callForwarder =
-            [us = std::move(us), mode, responseAddress, objectId, ticketId](StreamCall&& call) mutable
+          auto callForwarder = [us, mode, responseAddress, objectId, ticketId](StreamCall&& call) mutable
           {
             // if the remote participant is marked as removed, this queued call is invalid
             if (us->removed_)
@@ -966,8 +978,20 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
 
           InputStream argsIn(argsBuffer->asVector());
 
-          // ensure that the stream call can modify the local object
-          localObject->senImplStreamCall(methodId, argsIn, std::move(callForwarder));
+          // The arguments are read and the method is looked up before the call reaches the forwarder, so a
+          // call that does not fit the class throws here.
+          try
+          {
+            // ensure that the stream call can modify the local object
+            localObject->senImplStreamCall(methodId, argsIn, std::move(callForwarder));
+          }
+          catch (const std::exception& err)
+          {
+            if (!us->removed_)
+            {
+              us->sendToBus(responseAddress, mode, makeRuntimeErrorResponseHeader(objectId, ticketId, err.what()));
+            }
+          }
         },
         ::sen::impl::cannotBeDropped(mode));
     }
@@ -1223,15 +1247,19 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
   }
 
   // 2. Walk the pendingAdditions_ tree
-  for (auto& [type, owners]: pendingAdditions_)
+  for (auto typeItr = pendingAdditions_.begin(); typeItr != pendingAdditions_.end();)
   {
-    for (auto& [owner, interests]: owners)
+    auto& owners = typeItr->second;
+    for (auto ownerItr = owners.begin(); ownerItr != owners.end();)
     {
-      for (auto& [interest, objAdditionList]: interests)
+      auto& interests = ownerItr->second;
+      for (auto interestItr = interests.begin(); interestItr != interests.end();)
       {
-        auto it = toRemove.find(interest);
+        auto& objAdditionList = interestItr->second;
+        auto it = toRemove.find(interestItr->first);
         if (it == toRemove.end())
         {
+          ++interestItr;
           continue;  // nothing to remove
         }
 
@@ -1243,22 +1271,13 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
                                              [&idsToRemove](const auto& elem) { return idsToRemove.count(elem.id); }),
                               objAdditionList.end());
 
-        if (objAdditionList.empty())
-        {
-          interests.erase(interest);
-        }
+        interestItr = objAdditionList.empty() ? interests.erase(interestItr) : std::next(interestItr);
       }
 
-      if (interests.empty())
-      {
-        owners.erase(owner);
-      }
+      ownerItr = interests.empty() ? owners.erase(ownerItr) : std::next(ownerItr);
     }
 
-    if (owners.empty())
-    {
-      pendingAdditions_.erase(type);
-    }
+    typeItr = owners.empty() ? pendingAdditions_.erase(typeItr) : std::next(typeItr);
   }
 }
 
@@ -1836,7 +1855,6 @@ RemoteObjectDiscovery RemoteParticipant::makeRemoteObjectDiscovery(const ObjectA
     err.append(": could not create proxy for class ");
     err.append(addition.className);
     err.append(". Class could not be found in our types registries.");
-    logger_->error(err);
     throwRuntimeError(err);
   }
 

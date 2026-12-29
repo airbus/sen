@@ -345,6 +345,46 @@ TEST(RemoteObject, ProcessErrorMethodResponses)
 }
 
 /// @test
+/// Tells the caller of an error when the value of the answer does not fit the type it expects, and when the
+/// answer carries a result that this program does not know.
+/// @requirements(SEN-351)
+TEST(RemoteObject, AnAnswerThatDoesNotFitIsAnErrorForTheCaller)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+
+  auto info = createTestInfo(&queue, [](auto...) -> sen::Result<CallId, std::string> { return sen::Ok(CallId {7U}); });
+  const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+  auto expectError = [&](const RemoteCallResult code, std::vector<uint8_t> value)
+  {
+    bool invoked = false;
+    auto cb = MethodCallback<sen::Duration>(&queue,
+                                            [&](const sen::MethodCallInfo&, const MethodResult<sen::Duration>& res)
+                                            {
+                                              invoked = true;
+                                              EXPECT_TRUE(res.isError());
+                                            });
+
+    obj->makeRemoteCall<sen::Duration>(MemberHash {123U}, TransportMode::confirmed, std::move(cb));
+
+    MethodResponseData resp;
+    resp.callId = 7U;
+    resp.result = code;
+    resp.returnValBuffer = std::make_shared<std::vector<uint8_t>>(std::move(value));
+
+    EXPECT_TRUE(obj->responseReceived(resp));
+    EXPECT_NO_THROW(std::ignore = queue.executeAll());
+    EXPECT_TRUE(invoked);
+  };
+
+  constexpr uint8_t unknownResult = 200U;
+  expectError(RemoteCallResult::success, {});
+  expectError(RemoteCallResult::success, {1U, 2U});
+  expectError(static_cast<RemoteCallResult>(unknownResult), {});
+}
+
+/// @test
 /// Completes a void remote call with an ok result when the success response arrives.
 /// @requirements(SEN-351)
 TEST(RemoteObject, MakeRemoteCall_VoidMethodSuccess)
@@ -1062,4 +1102,56 @@ TEST(RemoteObject, SettingARemotePropertyOfAnotherTypeIsAlwaysConfirmed)
   EXPECT_EQ(calls.modes, allConfirmed());
   // u64 arguments show that the values were converted
   EXPECT_EQ(calls.argSizes, std::vector<std::size_t>(3U, sizeof(uint64_t)));
+}
+
+/// @test
+/// A value that cannot be read leaves its property as it was, and the other values of the message are taken.
+/// @requirements(SEN-351)
+TEST(RemoteObject, AValueThatCannotBeReadLeavesItsPropertyAsItWas)
+{
+  const auto makeUpdate = [](const std::string& text, uint32_t announcedLength, uint32_t number)
+  {
+    const auto* meta = example_class::ExampleClassInterface::meta().type();
+    std::vector<uint8_t> update;
+    sen::ResizableBufferWriter writer(update);
+    sen::OutputStream out(writer);
+    out.writeUInt32(meta->searchPropertyByName("prop1")->getId().get());
+    out.writeUInt32(static_cast<uint32_t>(sizeof(uint32_t) + text.size()));
+    out.writeUInt32(announcedLength);
+    for (const auto character: text)
+    {
+      out.writeUInt8(static_cast<uint8_t>(character));
+    }
+    out.writeUInt32(meta->searchPropertyByName("prop2")->getId().get());
+    out.writeUInt32(sizeof(uint32_t));
+    out.writeUInt32(number);
+    return update;
+  };
+
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto obj = std::make_shared<TestRemoteObject>(createTestInfo(&queue));
+  int changes = 0;
+  auto guard = obj->onProp1Changed({&queue, [&changes]() { ++changes; }});
+
+  const auto receive = [&](const std::vector<uint8_t>& update, int64_t time)
+  {
+    obj->propertyUpdatesReceived(update, sen::TimeStamp {time});
+    static_cast<sen::impl::ProxyObject&>(*obj).drainInputs();
+  };
+  receive(makeUpdate("one", 3U, 1U), 1);
+  receive(makeUpdate("two", 3U, 2U), 2);
+
+  // it announces more characters than its size holds
+  EXPECT_ANY_THROW(receive(makeUpdate("six", 6U, 3U), 3));
+  static_cast<sen::impl::ProxyObject&>(*obj).drainInputs();
+
+  EXPECT_EQ(obj->getProp1(), "two");
+  EXPECT_EQ(obj->getProp2(), 3U);
+  EXPECT_EQ(obj->getLastCommitTime(), sen::TimeStamp {3});
+
+  while (queue.executeAll())
+  {
+  }
+  EXPECT_EQ(changes, 2);
 }

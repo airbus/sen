@@ -32,6 +32,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -101,6 +102,9 @@ public:
 
   void remoteBroadcastMessageReceived(Span<const uint8_t> msg);
 
+  /// Logs that a message, or a part of it, could not be read. The first one is an error, the others are debug lines.
+  void messageDropped(const std::exception& reason);
+
   void remoteSubscriberAdded(std::shared_ptr<Interest> interest, RemoteParticipant* listener, bool notifyAboutExisting);
 
   void remoteSubscriberRemoved(std::shared_ptr<Interest> interest,
@@ -142,6 +146,7 @@ private:
   CustomTypeRegistry& localTypes_;
   std::vector<CustomTypeSpec> localTypesSpecs_;
   std::shared_ptr<spdlog::logger> logger_;
+  bool hasDroppedMessages_ = false;
 };
 
 }  // namespace sen::kernel::impl

@@ -11,10 +11,13 @@
 // sen
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/memory_block.h"
+#include "sen/core/base/result.h"
 #include "sen/core/base/span.h"
+#include "sen/core/meta/type.h"
 #include "sen/core/obj/object_provider.h"
 #include "sen/kernel/component.h"
 #include "sen/kernel/component_api.h"
+#include "sen/kernel/tracer.h"
 #include "sen/kernel/transport.h"
 
 // generated code
@@ -38,11 +41,15 @@ namespace sen::kernel::test
 {
 
 /// Connects the kernels of a test without sockets. Every kernel needs a Connector of its own. Like the network
-/// thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost, and
-/// timers never expire.
+/// thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost unless a
+/// filter says so, and timers never expire.
 class MemoryNetwork
 {
   class Node;
+
+public:
+  /// Takes the process id of the sender and the bytes of a message, and returns true if the message is lost.
+  using Filter = std::function<bool(uint32_t, const std::vector<uint8_t>&)>;
 
 public:
   SEN_NOCOPY_NOMOVE(MemoryNetwork)
@@ -57,6 +64,31 @@ public:
     }
     wakeUp_.notify_one();
     thread_.join();
+  }
+
+public:
+  /// Hands these bytes to every kernel on the bus, as if another program had sent them.
+  void broadcast(const std::string& busName, const std::vector<uint8_t>& bytes)
+  {
+    const std::lock_guard lock(mutex_);
+    for (auto* node: nodes_)
+    {
+      for (const auto& participant: node->participants_)
+      {
+        if (participant.busName == busName)
+        {
+          post(*node, broadcast(participant.bus, bytes));
+          break;
+        }
+      }
+    }
+  }
+
+  /// Shows every message between kernels to the filter before it is handed over.
+  void setFilter(Filter filter)
+  {
+    const std::lock_guard lock(mutex_);
+    filter_ = std::move(filter);
   }
 
 public:
@@ -216,6 +248,11 @@ private:
       }
 
       const std::lock_guard lock(network_.mutex_);
+      if (network_.filter_ && network_.filter_(info_.processId, bytes))
+      {
+        return;
+      }
+
       forEachOther(
         [&](Node& other)
         {
@@ -295,6 +332,7 @@ private:
   std::vector<Node*> nodes_;
   std::deque<std::pair<Node*, Call>> calls_;
   bool done_ = false;
+  Filter filter_;
   std::thread thread_;
 };
 

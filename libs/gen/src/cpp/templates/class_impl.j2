@@ -427,7 +427,7 @@ bool {{remoteName}}::readPropertyFromStream(::sen::MemberHash id, ::sen::InputSt
       }
       else
       {
-        readOrAdapt(in, {{ prop.name }}Prop_[flags_[{{ propertyIndex }}U].advanceNext()], {{ prop.id }}U, *readerType, flags_[{{propertyIndex}}U].getTypesInSync());
+        flags_[{{ propertyIndex }}U].fillNext({{ prop.name }}Prop_, [&](auto& next) { readOrAdapt(in, next, {{ prop.id }}U, *readerType, flags_[{{propertyIndex}}U].getTypesInSync()); });
       } {% set propertyIndex = propertyIndex + 1 %}
 ## else
       readOrAdapt(in, {{ prop.name }}Prop_, {{ prop.id }}U, *readerType, memberTypesInSync({{ prop.id }}U));

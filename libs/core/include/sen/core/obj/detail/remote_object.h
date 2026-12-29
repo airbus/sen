@@ -549,13 +549,19 @@ MethodResult<R> RemoteObject::makeMethodResult(const MethodResponseData& respons
       return ::sen::Err(std::make_exception_ptr(std::exception {}));
 
     case RemoteCallResult::success:
-      return func(*response.returnValBuffer);
+      // The value comes from another program, so it may not fit the type that the caller expects.
+      try
+      {
+        return func(*response.returnValBuffer);
+      }
+      catch (...)
+      {
+        return ::sen::Err(std::current_exception());
+      }
 
     default:
-      SEN_UNREACHABLE();
+      return ::sen::Err(std::make_exception_ptr(std::runtime_error("unknown result of a remote call")));
   }
-
-  SEN_ASSERT(false);
 }
 
 template <size_t i, typename... T>
