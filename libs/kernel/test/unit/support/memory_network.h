@@ -1,0 +1,303 @@
+// === memory_network.h ================================================================================================
+//                                               Sen Infrastructure
+//                   Released under the Apache License v2.0 (SPDX-License-Identifier Apache-2.0).
+//                                    See the LICENSE.txt file for more information.
+//                   © Airbus SAS, Airbus Helicopters, and Airbus Defence and Space SAU/GmbH/SAS.
+// =====================================================================================================================
+
+#ifndef SEN_LIBS_KERNEL_TEST_UNIT_SUPPORT_MEMORY_NETWORK_H
+#define SEN_LIBS_KERNEL_TEST_UNIT_SUPPORT_MEMORY_NETWORK_H
+
+// sen
+#include "sen/core/base/compiler_macros.h"
+#include "sen/core/base/memory_block.h"
+#include "sen/core/base/span.h"
+#include "sen/core/obj/object_provider.h"
+#include "sen/kernel/component.h"
+#include "sen/kernel/component_api.h"
+#include "sen/kernel/transport.h"
+
+// generated code
+#include "stl/sen/kernel/basic_types.stl.h"
+
+// std
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace sen::kernel::test
+{
+
+/// Connects the kernels of a test without sockets. Every kernel needs a Connector of its own. Like the network
+/// thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost, and
+/// timers never expire.
+class MemoryNetwork
+{
+  class Node;
+
+public:
+  SEN_NOCOPY_NOMOVE(MemoryNetwork)
+
+public:
+  MemoryNetwork(): thread_([this]() { handOver(); }) {}
+  ~MemoryNetwork()
+  {
+    {
+      const std::lock_guard lock(mutex_);
+      done_ = true;
+    }
+    wakeUp_.notify_one();
+    thread_.join();
+  }
+
+public:
+  /// Gives its kernel a transport on the network.
+  class Connector final: public Component
+  {
+  public:
+    SEN_NOCOPY_NOMOVE(Connector)
+
+  public:
+    Connector(MemoryNetwork& network, uint32_t processId): network_(network), processId_(processId) {}
+    ~Connector() override = default;
+
+  public:
+    FuncResult preload(PreloadApi&& api) override
+    {
+      api.installTransportFactory([this](const std::string& session, std::unique_ptr<Tracer> /*tracer*/)
+                                  { return std::make_unique<Node>(network_, session, processId_); },
+                                  getKernelProtocolVersion());
+      return Ok();
+    }
+
+    /// It has no cycle of its own, so a step must not wait for it.
+    [[nodiscard]] bool isRealTimeOnly() const noexcept override { return true; }
+
+  private:
+    MemoryNetwork& network_;
+    uint32_t processId_;
+  };
+
+private:
+  using Call = std::function<void(TransportListener&)>;
+
+  struct Participant
+  {
+    ObjectOwnerId id;
+    BusId bus;
+    std::string busName;
+  };
+
+  class Node final: public Transport
+  {
+  public:
+    SEN_NOCOPY_NOMOVE(Node)
+
+  public:
+    Node(MemoryNetwork& network, const std::string& session, uint32_t processId): Transport(session), network_(network)
+    {
+      info_.processId = processId;
+      info_.sessionName = session;
+      info_.appName = "app" + std::to_string(processId);
+    }
+    ~Node() override = default;
+
+  public:
+    void start(TransportListener* listener) override { listener_ = listener; }
+
+    void stop() noexcept override
+    {
+      const std::lock_guard lock(network_.mutex_);
+      auto& nodes = network_.nodes_;
+      nodes.erase(std::remove(nodes.begin(), nodes.end(), this), nodes.end());
+    }
+
+    void sendTo(ParticipantAddr& to, BusId& busId, TransportMode mode, MemBlockPtr data) override
+    {
+      send(to, busId, mode, {data->getConstSpan()});
+    }
+
+    void sendTo(ParticipantAddr& to, BusId& busId, TransportMode mode, MemBlockPtr data1, MemBlockPtr data2) override
+    {
+      send(to, busId, mode, {data1->getConstSpan(), data2->getConstSpan()});
+    }
+
+    void localParticipantJoinedBus(ObjectOwnerId participant, BusId bus, const std::string& busName) override
+    {
+      const std::lock_guard lock(network_.mutex_);
+      connect();
+      participants_.push_back({participant, bus, busName});
+      forEachOther([&](Node& other) { network_.post(other, announcement(participants_.back())); });
+    }
+
+    void localParticipantLeftBus(ObjectOwnerId participant, BusId bus, const std::string& busName) override
+    {
+      const std::lock_guard lock(network_.mutex_);
+      participants_.erase(std::remove_if(participants_.begin(),
+                                         participants_.end(),
+                                         [&](const auto& elem) { return elem.id == participant && elem.bus == bus; }),
+                          participants_.end());
+      const ParticipantAddr address {ProcessId {info_.processId}, participant};
+      forEachOther(
+        [&](Node& other)
+        {
+          network_.post(other,
+                        [address, bus, busName](TransportListener& listener)
+                        { listener.remoteParticipantLeftBus(address, bus, busName); });
+        });
+    }
+
+    [[nodiscard]] const ProcessInfo& getOwnInfo() const noexcept override { return info_; }
+    [[nodiscard]] TransportStats fetchStats() const override { return {}; }
+
+    TimerId startTimer(std::chrono::steady_clock::duration /*timeout*/, std::function<void()>&& /*callback*/) override
+    {
+      return TimerId {0U};
+    }
+    bool cancelTimer(TimerId /*id*/) override { return true; }
+
+  private:
+    friend class MemoryNetwork;
+
+    /// Not done in start(), because the session takes in nothing before it is complete.
+    void connect()
+    {
+      auto& nodes = network_.nodes_;
+      if (std::find(nodes.begin(), nodes.end(), this) != nodes.end())
+      {
+        return;
+      }
+      for (const auto* other: nodes)
+      {
+        for (const auto& participant: other->participants_)
+        {
+          network_.post(*this, other->announcement(participant));
+        }
+      }
+      nodes.push_back(this);
+    }
+
+    [[nodiscard]] Call announcement(const Participant& participant) const
+    {
+      return [info = info_, participant](TransportListener& listener)
+      {
+        listener.remoteParticipantJoinedBus(
+          {ProcessId {info.processId}, participant.id}, info, participant.bus, participant.busName);
+      };
+    }
+
+    template <typename F>
+    void forEachOther(F&& func)
+    {
+      for (auto* other: network_.nodes_)
+      {
+        if (other != this)
+        {
+          func(*other);
+        }
+      }
+    }
+
+    void send(const ParticipantAddr& to, BusId bus, TransportMode mode, const std::vector<Span<const uint8_t>>& parts)
+    {
+      std::vector<uint8_t> bytes;
+      for (const auto& part: parts)
+      {
+        bytes.insert(bytes.end(), part.begin(), part.end());
+      }
+
+      const std::lock_guard lock(network_.mutex_);
+      forEachOther(
+        [&](Node& other)
+        {
+          if (mode == TransportMode::multicast)
+          {
+            network_.post(other, broadcast(bus, bytes));
+          }
+          else if (other.info_.processId == to.proc.get())
+          {
+            network_.post(other,
+                          [to = to.id, bus, bytes](TransportListener& listener)
+                          {
+                            auto buffer = copyOf(bytes, listener);
+                            const auto message = makeConstSpan(buffer->data(), buffer->size());
+                            listener.remoteMessageReceived(to, bus, message, std::move(buffer), true);
+                          });
+          }
+        });
+    }
+
+  private:
+    MemoryNetwork& network_;
+    TransportListener* listener_ = nullptr;
+    ProcessInfo info_ {};
+    std::vector<Participant> participants_;
+  };
+
+private:
+  [[nodiscard]] static TransportListener::ByteBufferHandle copyOf(const std::vector<uint8_t>& bytes,
+                                                                  TransportListener& listener)
+  {
+    auto buffer = listener.getBufferManager().getBuffer(bytes.size());
+    std::copy(bytes.begin(), bytes.end(), buffer->begin());
+    return buffer;
+  }
+
+  [[nodiscard]] static Call broadcast(BusId bus, std::vector<uint8_t> bytes)
+  {
+    return [bus, bytes = std::move(bytes)](TransportListener& listener)
+    {
+      auto buffer = copyOf(bytes, listener);
+      const auto message = makeConstSpan(buffer->data(), buffer->size());
+      listener.remoteBroadcastMessageReceived(bus, message, std::move(buffer));
+    };
+  }
+
+  /// Needs the lock.
+  void post(Node& to, Call call)
+  {
+    calls_.emplace_back(&to, std::move(call));
+    wakeUp_.notify_one();
+  }
+
+  void handOver()
+  {
+    std::unique_lock lock(mutex_);
+    while (true)
+    {
+      wakeUp_.wait(lock, [this]() { return done_ || !calls_.empty(); });
+      if (done_)
+      {
+        return;
+      }
+
+      const auto [node, call] = std::move(calls_.front());
+      calls_.pop_front();
+      if (std::find(nodes_.begin(), nodes_.end(), node) != nodes_.end())
+      {
+        call(*node->listener_);
+      }
+    }
+  }
+
+private:
+  std::mutex mutex_;
+  std::condition_variable wakeUp_;
+  std::vector<Node*> nodes_;
+  std::deque<std::pair<Node*, Call>> calls_;
+  bool done_ = false;
+  std::thread thread_;
+};
+
+}  // namespace sen::kernel::test
+
+#endif  // SEN_LIBS_KERNEL_TEST_UNIT_SUPPORT_MEMORY_NETWORK_H
