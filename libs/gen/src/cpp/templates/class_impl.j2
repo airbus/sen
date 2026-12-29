@@ -231,12 +231,12 @@ void {{remoteName}}::{{ prop.setter.name }}({{ passedType(prop) }} val)
 {
   if (flags_[{{ propertyIndex }}U].getTypesInSync())
   {
-    makeRemoteCall<void, {{ prop.qualType }}>({{ prop.setter.id }}U, {{ prop.transportEnum }}, {}, val);  // NOLINT
+    makeRemoteCall<void, {{ prop.qualType }}>({{ prop.setter.id }}U, {{ prop.setter.transportEnum }}, {}, val);  // NOLINT
   }
   else
   {
     static const auto* readerMethod = getClass()->searchMethodById({{ prop.setter.id }}U);
-    adaptAndMakeRemoteCall<void, {{ prop.qualType }}>({{ prop.setter.id }}U, readerMethod, {{ prop.transportEnum }}, {}, val);  // NOLINT
+    adaptAndMakeRemoteCall<void, {{ prop.qualType }}>({{ prop.setter.id }}U, readerMethod, {{ prop.setter.transportEnum }}, {}, val);  // NOLINT
   }
 }
 ## endif
@@ -632,7 +632,7 @@ void {{localProxyName}}::{{ method.name }}({{ argList(method.args, true) }}::sen
 ## if prop.writeAllowed
 void {{localProxyName}}::{{ prop.setter.name }}({{ passedType(prop) }} val)
 {
-  sendWork([ptr = ptr{{ iface.interfaceName }}_, val](){ ptr->{{ prop.setter.name }}(val); }, {{ prop.confirmed }});
+  sendWork([ptr = ptr{{ iface.interfaceName }}_, val](){ ptr->{{ prop.setter.name }}(val); }, {{ prop.setter.confirmed }});
 }
 
 ## endif

@@ -1,0 +1,6 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 100
+    module: callback_error
+    imports: [py_test_package]

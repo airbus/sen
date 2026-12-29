@@ -27,6 +27,7 @@
 
 // generated code
 #include "stl/runtime.stl.h"
+#include "stl/sen/kernel/basic_types.stl.h"
 
 // asio
 #include <asio/buffer.hpp>
@@ -133,8 +134,8 @@ void ProcessHandler::startConnection(std::vector<asio::ip::basic_endpoint<asio::
     catch (const std::exception& error)
     {
       logger_->error("could not prepare TCP source socket: {}", error.what());
-      const auto keepAlive = shared_from_this();
-      keepAlive->onDisconnected(asio::error::operation_aborted);
+      // we may be on the discovery thread, and the transport may hold its lock
+      asio::post(io_, [us = shared_from_this()]() { us->onDisconnected(asio::error::operation_aborted); });
       return;
     }
   }
@@ -195,7 +196,18 @@ void ProcessHandler::stop() noexcept
 // Interface towards transport
 //--------------------------------------------------------------------------------------------------------------
 
-void ProcessHandler::lostBeam() { onDisconnected({}); }
+void ProcessHandler::lostBeam(const kernel::ProcessInfo& info)
+{
+  // on the network thread, which owns the sockets and the peer's info
+  asio::post(io_,
+             [us = shared_from_this(), info]()
+             {
+               if (us->info_ == info)
+               {
+                 us->onDisconnected({});
+               }
+             });
+}
 
 void ProcessHandler::shutdownSockets()
 {
@@ -259,8 +271,7 @@ void ProcessHandler::operator()(Hello&& msg)
       msg.version.kernel,
       kernel::getKernelProtocolVersion());
 
-    shutdownSockets();
-    transport_->processDisconnected(this);  // this will delete us
+    onDisconnected(asio::error::operation_aborted);
     return;
   }
 
@@ -276,8 +287,7 @@ void ProcessHandler::operator()(Hello&& msg)
       msg.version.ether,
       etherProtocolVersion);
 
-    shutdownSockets();
-    transport_->processDisconnected(this);  // this will delete us
+    onDisconnected(asio::error::operation_aborted);
     return;
   }
 
@@ -433,8 +443,8 @@ void ProcessHandler::onConnected()
   catch (const std::exception& error)
   {
     logger_->error("could not prepare UDP unicast socket: {}", error.what());
-    const auto keepAlive = shared_from_this();
-    keepAlive->onDisconnected(asio::error::operation_aborted);
+    // the transport may hold its lock
+    asio::post(io_, [us = shared_from_this()]() { us->onDisconnected(asio::error::operation_aborted); });
     return;
   }
 
@@ -453,6 +463,11 @@ void ProcessHandler::onConnected()
 
 void ProcessHandler::onDisconnected(const asio::error_code& err)
 {
+  if (disconnected_.exchange(true))
+  {
+    return;  // already reported
+  }
+
   logger_->debug("ProcessHandler: onDisconnected() {}", err.message());
 
   std::ignore = err;
@@ -640,7 +655,8 @@ void ProcessHandler::readTcpHeader()
 {
   auto cb = [us = shared_from_this()](const auto& err, auto bytesReceived) mutable
   {
-    if (err)
+    // a read that had already succeeded still comes here after the peer was reported lost
+    if (err || us->disconnected_)
     {
       us->onDisconnected(err);
       return;
@@ -672,7 +688,8 @@ void ProcessHandler::readTcpPayload(uint8_t category, uint32_t payloadSize)
   {
     std::ignore = bytesReceived;
 
-    if (err)
+    // a read that had already succeeded still comes here after the peer was reported lost
+    if (err || us->disconnected_)
     {
       us->onDisconnected(err);
       return;
@@ -704,6 +721,11 @@ void ProcessHandler::readUdpMessage()
 
   auto cb = [us = shared_from_this(), buffer = std::move(buffer)](const auto& err, auto bytesReceived) mutable
   {
+    if (us->disconnected_)
+    {
+      return;
+    }
+
     if (err)
     {
       if (err != asio::error::operation_aborted)

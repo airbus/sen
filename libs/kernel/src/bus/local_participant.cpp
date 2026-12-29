@@ -188,10 +188,24 @@ bool LocalParticipant::add(const Span<std::shared_ptr<NativeObject>>& instances)
       // undo the changes to the object
       instance->setLocalPrefix({});
     }
+    else if (const auto* holder = idUsedByAnotherObject(*instance); holder != nullptr)
+    {
+      result = false;
+
+      getLogger().error(
+        "Repeated object id: '{}' has the id of '{}'. Sen doesn't allow id repetitions on the "
+        "same bus; an object created again gets a new id.",
+        instance->getLocalName(),
+        holder->getLocalName());
+
+      // undo the changes to the object
+      instance->setLocalPrefix({});
+    }
     else
     {
       // store the object in the toAdd list, remove it from the toRemove list (if present)
       localObjectNames_.insert(localName);
+      localObjectIds_.emplace(id, instance.get());
       targetNewObjects_->try_emplace(id, instance);
       localObjects_.deletedObjects.erase(id);
       accepted.push_back(instance);
@@ -239,6 +253,25 @@ bool LocalParticipant::add(const Span<std::shared_ptr<NativeObject>>& instances)
   return std::nullopt;
 }
 
+const Object* LocalParticipant::objectIdUsed(ObjectId id) const
+{
+  const auto itr = localObjectIds_.find(id);
+  return itr != localObjectIds_.end() ? itr->second : nullptr;
+}
+
+const Object* LocalParticipant::idUsedByAnotherObject(const Object& instance) const
+{
+  if (const auto* holder = bus_->isObjectIdUsedLocally(instance.getId()); holder != nullptr && holder != &instance)
+  {
+    return holder;
+  }
+
+  // a removed object keeps its id until the next flush
+  const auto current = localObjects_.currentObjects.find(instance.getId());
+  return current != localObjects_.currentObjects.end() && current->second.get() != &instance ? current->second.get()
+                                                                                             : nullptr;
+}
+
 void LocalParticipant::remove(const Span<std::shared_ptr<NativeObject>>& instances)
 {
   // Session lock first: the dispatcher's control-message chain takes these two in that order,
@@ -264,6 +297,12 @@ void LocalParticipant::remove(const Span<std::shared_ptr<NativeObject>>& instanc
 
   for (const auto& instance: instances)
   {
+    // an object refused for its id must not remove the one holding it
+    if (const auto* holder = objectIdUsed(instance->getId()); holder != nullptr && holder != instance.get())
+    {
+      continue;
+    }
+
     // add() inside a listener callback lands the object in tempNewObjects_, so erasing only from
     // newObjects would leave it queued as new. Erased here and not inside removeSingleObject: the
     // other caller of that is handleRejectedPublications, which runs on a MessageDispatcher worker
@@ -294,6 +333,7 @@ void LocalParticipant::removeSingleObject(Object* instance)
   }
 
   localObjectNames_.erase(instance->getLocalName());
+  localObjectIds_.erase(id);
 }
 
 std::shared_ptr<sen::impl::ProxyObject> LocalParticipant::lookUpProxyByObjectId(ObjectId id) const

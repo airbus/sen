@@ -8,12 +8,14 @@
 // components
 #include "replayer.h"
 #include "replayer_test_helpers.h"
+#include "util.h"
 
 // sen
 #include "sen/core/obj/object_source.h"
 #include "sen/db/output.h"
 #include "sen/kernel/component.h"
 #include "sen/kernel/component_api.h"
+#include "sen/kernel/kernel_config.h"
 #include "sen/kernel/test_kernel.h"
 
 // generated code
@@ -22,11 +24,15 @@
 // google test
 #include <gtest/gtest.h>
 
+// spdlog
+#include <spdlog/sinks/ostream_sink.h>
+
 // std
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -123,6 +129,38 @@ TEST(ReplayerTest, OpeningNonExistentRecordingThrows)
   const std::string fakePath = (setup.tempDir.path() / "missing_dir").string();
 
   EXPECT_ANY_THROW(setup.replayer->openDirect("bad_session", fakePath));
+}
+
+/// @test
+/// The configuration names a recording that is not there: the log says that the replay did not start and why.
+/// @requirements(SEN-364)
+TEST(ReplayerTest, AConfiguredRecordingThatIsNotThereIsReported)
+{
+  const TempDir tempDir;
+  const std::string missing = (tempDir.path() / "missing_dir").string();
+  std::string expected = "replay of '";
+  expected.append(missing).append("' did not start: '").append(missing).append("' is not a valid directory");
+
+  const std::unique_ptr<sen::kernel::Component> component(SEN_COMPONENT_MAKER());
+  sen::kernel::KernelConfig::ComponentToLoad toLoad;
+  toLoad.component.instance = component.get();
+  toLoad.component.info.name = "replayer";
+  toLoad.component.config.group = 2;
+  toLoad.config.group = 2;
+  toLoad.params["autoOpen"] = missing;
+  sen::kernel::KernelConfig config;
+  config.addToLoad(std::move(toLoad));
+
+  std::ostringstream logged;
+  const auto logger = sen::components::replayer::getLogger();
+  {
+    sen::kernel::TestKernel kernel(std::move(config));
+    logger->sinks().push_back(std::make_shared<spdlog::sinks::ostream_sink_mt>(logged));
+    kernel.step(5);
+    logger->sinks().pop_back();
+  }
+
+  EXPECT_NE(logged.str().find(expected), std::string::npos) << logged.str();
 }
 
 /// @test

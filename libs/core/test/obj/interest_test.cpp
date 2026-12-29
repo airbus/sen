@@ -498,6 +498,10 @@ TEST(Interest, getQueryCode)
 }
 
 /// @test
+/// An interest holds no room for constants and variables its query does not name.
+TEST(Interest, takesLittleMemory) { EXPECT_LT(sizeof(Interest), 1024U); }
+
+/// @test
 /// Splits the FROM clause into the bus condition, se.env yields session se and bus env.
 /// @requirements(SEN-363)
 TEST(Interest, getBusCondition)

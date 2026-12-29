@@ -241,7 +241,7 @@ BusHandler::BusHandler(uint32_t sessionId,
     computeMulticastAddress(sessionId, busId.get(), discoveryPort, config.busConfig.multicastRange, exclusions);
 
   // configure the tracing
-  outQueue_.configureTracing(name + "bus.udp.out", &tracer);
+  outQueue_.configureTracing(name_ + "bus.udp.out", &tracer);
 
   endpoint_ = asio::ip::udp::endpoint(group, config.busConfig.multicastPort);
   configureMulticastSocket(socket_, endpoint_, config.networkDevice, config, logger_.get());

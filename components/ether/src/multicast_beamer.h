@@ -33,6 +33,7 @@ protected:
 private:
   asio::ip::udp::endpoint endpoint_;
   asio::ip::udp::socket socket_;
+  bool cannotSend_ = false;  ///< the last beam could not be sent; only the thread that runs io_ uses it
 };
 
 }  // namespace sen::components::ether

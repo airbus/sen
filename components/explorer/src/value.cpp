@@ -18,6 +18,7 @@
 
 // std
 #include <cfloat>
+#include <cinttypes>
 #include <cstdint>
 #include <string_view>
 
@@ -122,14 +123,14 @@ void Value::printIntegral(int32_t value)
 void Value::printIntegral(uint64_t value)
 {
   ImGui::PushStyleColor(ImGuiCol_Text, numberColor);
-  ImGui::Text("%lu", value);  // NOLINT
+  ImGui::Text("%" PRIu64, value);  // NOLINT
   ImGui::PopStyleColor();
 }
 
 void Value::printIntegral(int64_t value)
 {
   ImGui::PushStyleColor(ImGuiCol_Text, numberColor);
-  ImGui::Text("%ld", value);  // NOLINT
+  ImGui::Text("%" PRId64, value);  // NOLINT
   ImGui::PopStyleColor();
 }
 

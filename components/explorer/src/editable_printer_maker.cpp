@@ -47,6 +47,7 @@
 #include "imgui_stdlib.h"
 
 // std
+#include <cinttypes>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
@@ -610,13 +611,13 @@ void EditablePrinterMaker::apply(const sen::UInt32Type& type)
 void EditablePrinterMaker::apply(const sen::Int64Type& type)
 {
   std::ignore = type;
-  func_ = scalarField<int64_t>(ImGuiDataType_S64, "%ld");
+  func_ = scalarField<int64_t>(ImGuiDataType_S64, "%" PRId64);
 }
 
 void EditablePrinterMaker::apply(const sen::UInt64Type& type)
 {
   std::ignore = type;
-  func_ = scalarField<uint64_t>(ImGuiDataType_U64, "%lu");
+  func_ = scalarField<uint64_t>(ImGuiDataType_U64, "%" PRIu64);
 }
 
 void EditablePrinterMaker::apply(const sen::Float32Type& type)

@@ -319,9 +319,16 @@ Var NativeObject::getNextPropertyUntyped(const Property* property) const
 
 void NativeObject::commit(TimeStamp time)
 {
-  auto writeLock = createWriterLock();
+  const std::lock_guard writeLock(dataAccessMutex_);
   lastCommitTime_ = time;
   senImplCommitImpl(time);
+
+  if (nextValueSet_)
+  {
+    nextValueSet_ = false;
+    ++commitsWithChanges_;
+  }
+
   std::ignore = postCommitEvents_.executeAll();
 }
 

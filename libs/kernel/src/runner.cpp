@@ -217,7 +217,7 @@ Runner::Runner(KernelImpl& kernel,
   , state_(ComponentState::unloaded)
   , stopFlag_(false)
   , thread_({nullptr})
-  , group_(group)
+  , group_(std::max(group, 1U))  // groups are started from 1, and 0 means not set
   , config_(std::move(config))
   , workQueue_(component_.config.inQueue.maxSize,
                component_.config.inQueue.evictionPolicy == QueueEvictionPolicy::dropOldest)

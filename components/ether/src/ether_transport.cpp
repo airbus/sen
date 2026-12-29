@@ -528,11 +528,9 @@ void EtherTransport::lostExistingProcess(const kernel::ProcessInfo& info)
     list = processes_;
   }
 
-  auto isSame = [&info](const auto& other) { return other->getInfo() == info; };
-  auto itr = std::find_if(list.begin(), list.end(), std::move(isSame));
-  if (itr != list.end())
+  for (const auto& process: list)
   {
-    itr->get()->lostBeam();
+    process->lostBeam(info);
   }
 }
 

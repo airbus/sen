@@ -9,9 +9,11 @@
 #include "replayer.h"
 
 #include "replay.h"
+#include "util.h"
 
 // sen
 #include "sen/core/base/assert.h"
+#include "sen/core/obj/callback.h"
 #include "sen/core/obj/object_source.h"
 #include "sen/db/input.h"
 #include "sen/kernel/component_api.h"
@@ -21,6 +23,7 @@
 
 // std
 #include <algorithm>
+#include <exception>
 #include <memory>
 #include <string>
 #include <utility>
@@ -46,6 +49,28 @@ ReplayerImpl::~ReplayerImpl()
   {
     // swallow exceptions here
   }
+}
+
+void ReplayerImpl::autoOpen(const std::string& path)
+{
+  // open() is queued, and what it throws goes into its result, which only a callback reads.
+  open("replay",
+       path,
+       MethodCallback<void> {this,
+                             [path](const auto&, const auto& result)
+                             {
+                               if (result.isError())
+                               {
+                                 try
+                                 {
+                                   std::rethrow_exception(result.getError());
+                                 }
+                                 catch (const std::exception& err)
+                                 {
+                                   getLogger()->error("replay of '{}' did not start: {}", path, err.what());
+                                 }
+                               }
+                             }});
 }
 
 void ReplayerImpl::openImpl(const std::string& name, const std::string& path)

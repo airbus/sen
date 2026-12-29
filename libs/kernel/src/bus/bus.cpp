@@ -27,6 +27,7 @@
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_registry.h"
 #include "sen/core/obj/interest.h"
+#include "sen/core/obj/object.h"
 #include "sen/core/obj/object_provider.h"
 #include "sen/kernel/transport.h"
 #include "sen/kernel/type_specs_utils.h"
@@ -373,6 +374,19 @@ std::optional<TimeStamp> Bus::isObjectNameUsedLocally(std::string_view name)
     }
   }
   return std::nullopt;
+}
+
+const Object* Bus::isObjectIdUsedLocally(ObjectId id)
+{
+  Lock lock(localsMutex_);
+  for (auto* participant: locals_)
+  {
+    if (const auto* object = participant->objectIdUsed(id); object != nullptr)
+    {
+      return object;
+    }
+  }
+  return nullptr;
 }
 
 bool Bus::updateLocalTypesSpecs()

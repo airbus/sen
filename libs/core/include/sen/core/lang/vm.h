@@ -150,8 +150,8 @@ private:
 
 private:
   std::vector<uint8_t> code_;
-  StaticVector<Value, stackMax> constants_;
-  StaticVector<std::string, stackMax> variablesDef_;
+  std::vector<Value> constants_;
+  std::vector<std::string> variablesDef_;
 };
 
 /// Virtual machine for executing Sen byte code.

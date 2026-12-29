@@ -112,9 +112,11 @@ public:
 
   /// Emit the event, invoking or enqueuing the dispatch.
   /// The transportQueue parameter might be null.
+  /// The commit time is the producer's own. An enqueued dispatch reads it when it runs, inside the commit that sends
+  /// it.
   void produce(Emit emissionMode,
                MemberHash eventId,
-               TimeStamp creationTime,
+               const TimeStamp* commitTime,
                ObjectId producerId,
                TransportMode transportMode,
                bool addToTransportQueue,
@@ -271,7 +273,7 @@ inline bool EventBuffer<T...>::removeConnection(ConnId id)
 template <typename... T>
 inline void EventBuffer<T...>::produce(Emit emissionMode,
                                        MemberHash eventId,
-                                       TimeStamp creationTime,
+                                       const TimeStamp* commitTime,
                                        ObjectId producerId,
                                        TransportMode transportMode,
                                        bool addToTransportQueue,
@@ -282,15 +284,15 @@ inline void EventBuffer<T...>::produce(Emit emissionMode,
 {
   if (emissionMode == Emit::now)
   {
-    immediateDispatch(eventId, creationTime, transportMode, producer, queue, args...);
+    immediateDispatch(eventId, *commitTime, transportMode, producer, queue, args...);
   }
   else
   {
     queue->push(
-      [this, eventId, creationTime, producerId, transportMode, addToTransportQueue, transportQueue, producer, args...]()
+      [this, eventId, commitTime, producerId, transportMode, addToTransportQueue, transportQueue, producer, args...]()
       {
         dispatch(
-          eventId, creationTime, producerId, transportMode, addToTransportQueue, transportQueue, producer, args...);
+          eventId, *commitTime, producerId, transportMode, addToTransportQueue, transportQueue, producer, args...);
       },
       impl::cannotBeDropped(transportMode));
   }

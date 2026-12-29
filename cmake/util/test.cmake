@@ -308,10 +308,16 @@ function(add_sen_unit_test_suite test_name)
 
   # gtest_discover_tests pairs PROPERTIES as key/value, so a value expanding to anything but
   # one item shifts everything after it. Hence the guard on empty, and the escaped semicolons
-  # so a list arrives as one argument; `labels` is a list once a suite is FLAKY.
+  # so a list arrives as one argument; `labels` is a list once a suite is FLAKY. CMake 3.31
+  # to 4.3 splits the list once more inside, so there it needs a second escape. Before 3.31 only the
+  # first item of a list arrives, with either form.
+  set(_semicolon "\\;")
+  if(CMAKE_VERSION VERSION_LESS 4.4)
+    set(_semicolon "\\\\;")
+  endif()
   string(
     REPLACE ";"
-            "\\;"
+            "${_semicolon}"
             _labels
             "${labels}"
   )
@@ -319,7 +325,7 @@ function(add_sen_unit_test_suite test_name)
   if(environment)
     string(
       REPLACE ";"
-              "\\;"
+              "${_semicolon}"
               _environment
               "${environment}"
     )

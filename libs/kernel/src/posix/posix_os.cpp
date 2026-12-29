@@ -47,9 +47,11 @@ SharedLibrary PosixOS::openSharedLibrary(std::string_view path)
 {
   std::filesystem::path nativePath(path);
 
-  // set 'libXYZ.<extension>' as the library name
+  // set 'libXYZ.<extension>' as the library name; an ending that is no library's belongs to XYZ
+  const auto ending = nativePath.extension();
+  const bool isLibraryFile = ending == ".so" || ending == ".dylib" || ending == ".dll";
   std::string libName = "lib";
-  libName.append(nativePath.stem());
+  libName.append(isLibraryFile ? nativePath.stem().string() : nativePath.filename().string());
 
 #ifdef __APPLE__
   libName.append(".dylib");

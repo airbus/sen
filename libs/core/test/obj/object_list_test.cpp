@@ -30,6 +30,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -238,6 +239,61 @@ TEST(ObjectList, TracksAndInvokesOnRemoved)
   EXPECT_TRUE(removedTriggered);
   EXPECT_TRUE(list.getObjects().empty());
   EXPECT_TRUE(list.getUntypedObjects().empty());
+}
+
+/// @test
+/// An object added again before its removal is told stays listed until its second removal.
+/// @requirements(SEN-362)
+TEST(ObjectList, KeepsAnObjectAddedAgainBeforeItsRemoval)
+{
+  DummyObjectProvider provider;
+  sen::ObjectList<DummyOwner> list(provider, 10U);
+
+  int removals = 0;
+  std::ignore = list.onRemoved([&](const auto& /*iterators*/) { ++removals; });
+
+  const auto obj1 = std::make_shared<DummyOwner>("Obj1");
+  provider.notifyObjectsAdded({makeAddition(obj1)});
+  provider.notifyObjectsAdded({makeAddition(obj1)});
+  provider.notifyObjectsRemoved({makeRemoval(obj1)});
+
+  EXPECT_EQ(removals, 1);
+  EXPECT_EQ(list.getObjects().size(), 1U);
+  EXPECT_EQ(list.getUntypedObjects().size(), 1U);
+
+  provider.notifyObjectsRemoved({makeRemoval(obj1)});
+
+  EXPECT_EQ(removals, 2);
+  EXPECT_TRUE(list.getObjects().empty());
+  EXPECT_TRUE(list.getUntypedObjects().empty());
+}
+
+/// @test
+/// Objects with the same id are removed in the order they were added.
+/// @requirements(SEN-362)
+TEST(ObjectList, RemovesTheOldestOfTheObjectsWithOneId)
+{
+  DummyObjectProvider provider;
+  sen::ObjectList<sen::Object> list(provider, 10U);
+
+  std::vector<sen::Object*> removed;
+  std::ignore =
+    list.onRemoved([&](const auto& iterators) { removed.insert(removed.end(), iterators.begin(), iterators.end()); });
+
+  const auto obj1 = std::make_shared<WrongTypeObject>(sen::ObjectId {1U});
+  const auto obj2 = std::make_shared<WrongTypeObject>(sen::ObjectId {1U});
+  const auto obj3 = std::make_shared<WrongTypeObject>(sen::ObjectId {1U});
+  provider.notifyObjectsAdded({makeAddition(obj1), makeAddition(obj2), makeAddition(obj3)});
+
+  provider.notifyObjectsRemoved({makeRemoval(obj1)});
+  EXPECT_EQ(removed, (std::vector<sen::Object*> {obj1.get()}));
+
+  provider.notifyObjectsRemoved({makeRemoval(obj1)});
+  EXPECT_EQ(removed, (std::vector<sen::Object*> {obj1.get(), obj2.get()}));
+
+  provider.notifyObjectsRemoved({makeRemoval(obj1)});
+  EXPECT_EQ(removed, (std::vector<sen::Object*> {obj1.get(), obj2.get(), obj3.get()}));
+  EXPECT_TRUE(list.getObjects().empty());
 }
 
 /// @test

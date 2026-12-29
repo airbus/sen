@@ -753,7 +753,10 @@ function(sen_configure_target target_name)
     # sanitizers.cmake is not installed, so in a consumer's build SEN_USE_SANITIZER is empty and
     # `STREQUAL None` was never true: the flag reached Sen alone.
     # SEN_EXPORT_STATIC_DEPENDENCY_SYMBOLS is the way back for anyone relying on the leak.
-    if((NOT SEN_USE_SANITIZER OR SEN_USE_SANITIZER STREQUAL None) AND NOT SEN_EXPORT_STATIC_DEPENDENCY_SYMBOLS)
+    if(NOT APPLE
+       AND (NOT SEN_USE_SANITIZER OR SEN_USE_SANITIZER STREQUAL None)
+       AND NOT SEN_EXPORT_STATIC_DEPENDENCY_SYMBOLS
+    )
       list(APPEND common_linker_options_ LINKER:--exclude-libs,ALL)
     endif()
 

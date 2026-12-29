@@ -372,6 +372,15 @@ void UpdatesBufferStorage::stopMonitoring(ObjectId objectId, Transport& transpor
   }
 }
 
+void UpdatesBufferStorage::stopAll(Transport& transport)
+{
+  for (const auto& [id, data]: data_)
+  {
+    std::ignore = transport.cancelTimer(data.timerId);
+  }
+  data_.clear();
+}
+
 void UpdatesBufferStorage::eraseMonitoredData(ObjectId objectId) { data_.erase(objectId); }
 
 void UpdatesBufferStorage::applyStateAndStopMonitoring(sen::impl::RemoteObject& proxy, Transport& transport)
@@ -440,6 +449,9 @@ RemoteParticipant::~RemoteParticipant()
   {
     stopTrackingProxy(trackedProxies_.begin()->first);
   }
+
+  // objects that never got a proxy
+  monitoredObjects_.stopAll(session_->getTransport());
 }
 
 void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std::shared_ptr<Interest> interest)
@@ -1460,16 +1472,23 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
     // we start buffering property changes for this object right now because we know
     // that the object is valid and that we will eventually get it.
 
-    auto timeoutCallback = [this, id = object.id, interestId, ownerId]()
+    auto timeoutCallback = [usWeak = weak_from_this(), id = object.id, interestId, ownerId]()
     {
+      // a timer that has already run out cannot be stopped, so it can come after our end
+      const auto us = usWeak.lock();
+      if (!us)
+      {
+        return;
+      }
+
       // protect this access to the monitored objects via timer callback
-      Lock usageLock(usageMutex_);
+      Lock usageLock(us->usageMutex_);
 
       // erase stored data for the object
-      monitoredObjects_.eraseMonitoredData(id);
+      us->monitoredObjects_.eraseMonitoredData(id);
 
       // send object rejection (reason: timeout)
-      sendControlMessage(getRemoteAddress(ownerId), PublicationRejection {{{id, interestId, Timeout {}}}});
+      us->sendControlMessage(us->getRemoteAddress(ownerId), PublicationRejection {{{id, interestId, Timeout {}}}});
     };
 
     monitoredObjects_.startMonitoring(object, session_->getTransport(), std::move(timeoutCallback));
