@@ -55,7 +55,7 @@ public:
 
     if (!config.autoOpen.empty())
     {
-      replayer->open("replay", config.autoOpen);
+      replayer->autoOpen(config.autoOpen);
     }
 
     return api.execLoop(defaultPeriod);

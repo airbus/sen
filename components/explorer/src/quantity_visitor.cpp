@@ -18,6 +18,7 @@
 #include "imgui.h"
 
 // std
+#include <cinttypes>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -52,11 +53,11 @@ void QuantityVisitor::apply(const sen::IntegralType& type)
   std::ignore = type;
   if (bounded_)
   {
-    func_ = boundedScalarFieldWithUnit<int64_t>(ImGuiDataType_S64, "%ld", unitName, quantityName, min_, max_);
+    func_ = boundedScalarFieldWithUnit<int64_t>(ImGuiDataType_S64, "%" PRId64, unitName, quantityName, min_, max_);
   }
   else
   {
-    func_ = scalarFieldWithUnit<int64_t>(ImGuiDataType_S64, "%ld", unitName, quantityName);
+    func_ = scalarFieldWithUnit<int64_t>(ImGuiDataType_S64, "%" PRId64, unitName, quantityName);
   }
 }
 
@@ -117,11 +118,11 @@ void QuantityVisitor::apply(const sen::UInt64Type& type)
   std::ignore = type;
   if (bounded_)
   {
-    func_ = boundedScalarFieldWithUnit<uint64_t>(ImGuiDataType_U64, "%lu", unitName, quantityName, min_, max_);
+    func_ = boundedScalarFieldWithUnit<uint64_t>(ImGuiDataType_U64, "%" PRIu64, unitName, quantityName, min_, max_);
   }
   else
   {
-    func_ = scalarFieldWithUnit<uint32_t>(ImGuiDataType_U64, "%lu", unitName, quantityName);
+    func_ = scalarFieldWithUnit<uint32_t>(ImGuiDataType_U64, "%" PRIu64, unitName, quantityName);
   }
 }
 
@@ -156,11 +157,11 @@ void QuantityVisitor::apply(const sen::Int64Type& type)
   std::ignore = type;
   if (bounded_)
   {
-    func_ = boundedScalarFieldWithUnit<int64_t>(ImGuiDataType_S64, "%ld", unitName, quantityName, min_, max_);
+    func_ = boundedScalarFieldWithUnit<int64_t>(ImGuiDataType_S64, "%" PRId64, unitName, quantityName, min_, max_);
   }
   else
   {
-    func_ = scalarFieldWithUnit<int32_t>(ImGuiDataType_S64, "%ld", unitName, quantityName);
+    func_ = scalarFieldWithUnit<int32_t>(ImGuiDataType_S64, "%" PRId64, unitName, quantityName);
   }
 }
 

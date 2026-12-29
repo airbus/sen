@@ -378,6 +378,17 @@ Once deployed, the [runtime network footprint](../users_guide/command_line.md#ru
 reports what the process has bound, including the ephemeral ports the operating system chose, so you
 can check that what was opened matches what is used.
 
+On Windows, the firewall needs an inbound rule for the program that runs Sen: `cli_run.exe`, which
+`sen run` starts, or your own. Without one, the connections of other computers do not arrive, and
+multicast and best-effort data reach the program only while it sends some itself, and stop some
+seconds or minutes after it last did. Add the rule in a PowerShell with administrator rights:
+
+```powershell
+New-NetFirewallRule -DisplayName "Sen" -Direction Inbound -Action Allow -Program "C:\path\to\cli_run.exe"
+```
+
+The rule names the program and not a port, because some ports are chosen at runtime.
+
 ### WSL2 networking issues
 
 **Symptom:** Sen processes in WSL2 or a virtual machine do not discover processes on other hosts,

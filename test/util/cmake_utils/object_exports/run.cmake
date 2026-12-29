@@ -25,6 +25,7 @@ set(configure_args
     -G
     "${TEST_GENERATOR}"
     "-DCMAKE_CXX_COMPILER=${TEST_COMPILER}"
+    "-DCMAKE_MAKE_PROGRAM=${TEST_MAKE_PROGRAM}"
     "-DCMAKE_BUILD_TYPE=${TEST_CONFIG}"
 )
 if(TEST_PLATFORM)
@@ -61,6 +62,7 @@ run("${CMAKE_COMMAND}"
     "${producer}"
     ${configure_args}
     "-DSEN_SOURCE_DIR=${SEN_SOURCE_DIR}"
+    "-DSEN_DISABLE_CLANG_TIDY=${SEN_DISABLE_CLANG_TIDY}"
     "-DCMAKE_INSTALL_PREFIX=${prefix}"
 )
 run("${CMAKE_COMMAND}"

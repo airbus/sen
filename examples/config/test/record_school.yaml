@@ -1,0 +1,12 @@
+# $schema: ../base/schema.json
+# Runs the recorder's example until the school has been recorded for a while.
+include:
+  - ../6_recorder/2_recorder_school.yaml
+
+load:
+  - name: recorder
+    group: 4  # it stops before the school does, so the objects are there up to the end of the recording
+  - name: py
+    group: 5
+    freqHz: 30
+    module: record_the_school
