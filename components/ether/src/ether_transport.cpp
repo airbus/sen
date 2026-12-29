@@ -190,7 +190,7 @@ void EtherTransport::stop() noexcept
   // Outside procMutex_: discovery notifies its listeners under its own lock and those callbacks
   // come back here for procMutex_, so holding it across these two inverts the order.
   discovery_->removeListener(this, false);
-  discovery_->stopBeaming(ownInfo_);
+  discovery_->stopBeaming(ownInfo_, std::exchange(endpoints_, {}));  // a second stop takes none
 
   {
     Lock procLock(procMutex_);
@@ -305,6 +305,7 @@ void EtherTransport::start(kernel::TransportListener* listener)
     throw std::runtime_error(err);
   }
 
+  endpoints_ = endpoints;
   discovery_->startBeaming(ownInfo_.sessionName, endpoints);
   auto logger = logger_;
   executor_ = std::thread(

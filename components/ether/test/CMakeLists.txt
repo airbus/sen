@@ -8,6 +8,8 @@
 add_sen_unit_test_suite(
   ether_test
   bus_handler_test.cpp
+  beam_tracker_test.cpp
+  beamer_test.cpp
   ether_transport_test.cpp
   peer_loss_test.cpp
   network_exclusion_test.cpp

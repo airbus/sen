@@ -30,7 +30,11 @@ public:
 
 public:
   void start(kernel::RunApi& api);
-  void stopBeaming(const kernel::ProcessInfo& processInfo);
+
+  /// Stops the beam started with these endpoints, and no other.
+  void stopBeaming(const kernel::ProcessInfo& processInfo, const EnpointList& endpoints);
+
+  /// Starts a beam; it takes the place of an earlier beam of the same session.
   void startBeaming(const std::string& sessionName, const EnpointList& endpoints);
 
 protected:
@@ -41,6 +45,8 @@ private:
   void programNextBeam(kernel::RunApi& api);
 
 private:
+  friend class BeamerTestAccess;
+
   struct BeamData
   {
     SessionPresenceBeam beam;

@@ -149,6 +149,7 @@ private:
   std::shared_ptr<asio::io_context> io_;
   std::thread executor_;
   std::shared_ptr<Acceptor> acceptor_;
+  EnpointList endpoints_;  // the ones this transport beams
   std::shared_ptr<spdlog::logger> logger_;
   std::unique_ptr<sen::kernel::Tracer> tracer_;
   std::mutex ioMutex_;

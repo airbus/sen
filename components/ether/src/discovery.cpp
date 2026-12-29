@@ -101,7 +101,10 @@ void DiscoverySystem::startBeaming(const std::string& sessionName, const Enpoint
   beamer_->startBeaming(sessionName, endpoints);
 }
 
-void DiscoverySystem::stopBeaming(const kernel::ProcessInfo& processInfo) { beamer_->stopBeaming(processInfo); }
+void DiscoverySystem::stopBeaming(const kernel::ProcessInfo& processInfo, const EnpointList& endpoints)
+{
+  beamer_->stopBeaming(processInfo, endpoints);
+}
 
 void DiscoverySystem::addListener(DiscoveryEventListener* listener)
 {
@@ -138,6 +141,10 @@ void DiscoverySystem::prepare(kernel::RunApi& api)
 void DiscoverySystem::addBeam(const BeamInfo& info)
 {
   Lock lock(usageMutex_);
+
+  // a program found again keeps only its latest entry
+  auto isSame = [&](const auto& elem) { return elem.process == info.process; };
+  presentBeams_.erase(std::remove_if(presentBeams_.begin(), presentBeams_.end(), isSame), presentBeams_.end());
   presentBeams_.push_back(info);
 
   for (auto* listener: listeners_)

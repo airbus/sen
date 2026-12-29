@@ -73,11 +73,12 @@ struct Track
 {
   BeamInfo info;
   asio::steady_timer timer;
+  EnpointList oldEndpoints;  // the ones replaced last, not taken back
 
   [[nodiscard]] inline static std::unique_ptr<Track> make(const SessionPresenceBeam& beam,
                                                           asio::io_context& io) noexcept
   {
-    Track track {{beam.info, beam.endpoints}, asio::steady_timer(io)};
+    Track track {{beam.info, beam.endpoints}, asio::steady_timer(io), {}};
     return std::make_unique<Track>(std::move(track));
   }
 };
@@ -126,6 +127,16 @@ void BeamTrackerBase::beamReceived(kernel::RunApi& api, SessionPresenceBeam&& be
 
   if (auto* existingTrack = findTrack(beam.info); existingTrack)
   {
+    // the program came back on a new port before its track expired
+    if (!beam.endpoints.empty() && existingTrack->info.endpoints != beam.endpoints &&
+        existingTrack->oldEndpoints != beam.endpoints)
+    {
+      logger_->debug("beam {}:{} came back with new endpoints", beam.info.hostName, beam.info.sessionName);
+      existingTrack->oldEndpoints = existingTrack->info.endpoints;
+      existingTrack->info.endpoints = beam.endpoints;
+      notifyFound(existingTrack->info);
+    }
+
     refreshTrack(api, existingTrack, beam);
   }
   else
