@@ -1,0 +1,16 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 100
+    module: kept_query
+
+build:
+  - name: owner
+    group: 4
+    freqHz: 100
+    imports: [py_test_package]
+    objects:
+      - name: test_object
+        class: py_test_package.TestObject
+        bus: my.test
+        staticProp: 0

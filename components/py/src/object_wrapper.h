@@ -17,14 +17,18 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
 
+// std
+#include <memory>
+#include <string>
+
 namespace sen::components::py
 {
 
 // forward declarations
 class RunApi;
 
-/// Wraps a Sen object to offer it to the Python world
-class ObjectWrapper
+/// Wraps a Sen object to offer it to the Python world. A script shares the wrapper that a query gives it.
+class ObjectWrapper: public std::enable_shared_from_this<ObjectWrapper>
 {
   SEN_COPY_MOVE(ObjectWrapper)
 
@@ -49,10 +53,11 @@ private:
   [[nodiscard]] pybind11::object getAttribute(const std::string& name);
   [[nodiscard]] const Property* searchPropertyChange(const std::string& name) const;
   [[nodiscard]] const Event* searchEvent(const std::string& name) const;
-  void installChangeCallback(const Property* prop, const pybind11::args& args);
-  void installEventCallback(const Event* event, const pybind11::args& args);
+  void installChangeCallback(const Property* prop, const std::string& member, const pybind11::args& args);
+  void installEventCallback(const Event* event, const std::string& member, const pybind11::args& args);
   [[nodiscard]] std::string str() const;
   [[nodiscard]] uint32_t hash() const;
+  [[nodiscard]] bool isEqual(const ObjectWrapper& other) const;
 
 private:
   ObjectWrapper(std::shared_ptr<Object> obj, RunApi* api);

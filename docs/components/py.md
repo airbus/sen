@@ -61,6 +61,10 @@ The `sen.ObjectList` is a regular Python sequence with the following extra membe
 The three `waitUntil` members take the same optional `timeout` as `sen.api.waitUntil()`,
 and return `False` when it elapses.
 
+Two Python objects that stand for the same Sen object are equal and have the same hash. A script can
+keep what `onAdded` gives it in a list or as the key of a dictionary, and find it again with an object
+that another callback or the list gives it.
+
 The `sen.Object` class contains all the properties and methods of the corresponding class. In
 addition, you can register callbacks to react to events and property changes:
 
@@ -68,6 +72,8 @@ addition, you can register callbacks to react to events and property changes:
 object.on<EventName>(callback)
 object.on<PropertyName>Changed(callback)
 ```
+
+An error in a callback is logged, and the program goes on.
 
 Independently of their class, all `sen.Object` instances have the following members:
 
@@ -193,6 +199,11 @@ Python: enum 'sen.my_package.MyEnum.first' has the value 'first'
 The value is the enumerator's name, not its ordinal. Sen converts that name back when the value
 crosses into a Sen object, so passing an integer in its place fails rather than being interpreted.
 
+Reading a property gives you the enumerator's number, not its name. In an STL package that is 0 for
+the first enumerator, 1 for the second, and so on. In a package made from a FOM it is the value the
+FOM gives. Compare what you read with that number, because
+`obj.myProperty == sen.my_package.MyEnum.first` is always false.
+
 ## Making your script fully sequential
 
 During testing, you might be in the need of performing fully sequential calls.
@@ -212,7 +223,8 @@ If you need to wait until a certain condition is achieved, use the
 until the condition you specify (as a function) is fulfilled.
 
 The `timeout` is a duration that, when elapsed, will fail the `waitUntil` call, making it return
-`False`.
+`False`. A call without a `timeout` also ends when the kernel is asked to stop, and returns `False`
+unless the condition is fulfilled at that moment. In `stop()` it waits on, so give it a `timeout` there.
 
 ## Testing with python
 

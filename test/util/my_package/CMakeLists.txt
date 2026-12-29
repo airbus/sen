@@ -30,8 +30,10 @@ set_target_properties(my_package PROPERTIES FOLDER "examples/basic")
 # smoke tests
 add_sen_run_smoke_test(
   my_package_abstract_smoke DESCRIPTION "Refuses a configuration that names an abstract class as a component."
-  CONFIG_FILE config/my_package_abstract.yaml WILL_FAIL
+  CONFIG_FILE config/my_package_abstract.yaml
 )
+# The reason and not only the exit code: any other failure of the run has that too.
+set_tests_properties(my_package_abstract_smoke PROPERTIES PASS_REGULAR_EXPRESSION "is marked as abstract")
 add_sen_run_smoke_test(
   my_package_smoke DESCRIPTION "Starts and stops the example package." CONFIG_FILE config/my_package.yaml
 )
@@ -72,7 +74,15 @@ set_tests_properties(my_package_monitoring PROPERTIES TIMEOUT 20)
 # TODO: SEN-1298 investigate and fix the crash on Windows
 if(NOT WIN32)
   add_sen_run_smoke_test(
-    my_package_exception DESCRIPTION "Fails the run when a component throws."
+    my_package_exception
+    DESCRIPTION
+    "Fails the run when a component throws."
+    NO_START_STOP
     CONFIG_FILE config/my_package_exception.yaml WILL_FAIL
   )
+
+  # Only the throw ends this run: on a busy machine, a stop right after the start can come before the
+  # component's first cycle. ctest counts a run cut by the time limit as a failure, also under
+  # WILL_FAIL.
+  set_tests_properties(my_package_exception PROPERTIES TIMEOUT 20)
 endif()

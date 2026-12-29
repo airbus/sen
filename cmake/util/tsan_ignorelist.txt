@@ -25,6 +25,11 @@ race:sen::impl::WorkQueueImpl::push
 # TODO(SEN-1501): spdlog + pybind11 interaction
 race:pybind11::scoped_interpreter::scoped_interpreter
 
+# Not a debt: a thread can take over the queue producer that another thread gave back. The profiler's
+# library hands it over correctly, by a flag that is stored with release and taken with acquire. It is
+# built without the checker, which therefore sees the fields of the producer and not the flag.
+race:tracy::moodycamel::ConcurrentQueue<tracy::QueueItem*ExplicitProducer::enqueue_begin_alloc
+
 # TODO(SEN-1608): signal handling thread safety / reentrance
 signal:sen::impl::defaultCheckHandler
 signal:sen::impl::terminateHandler

@@ -7,6 +7,19 @@
 
 #include "bus_handler.h"
 
+// component
+#include "network_exclusion.h"
+#include "stats.h"
+
+// sen
+#include "sen/core/base/memory_block.h"
+#include "sen/core/base/numbers.h"
+#include "sen/core/base/source_location.h"
+#include "sen/core/base/span.h"
+#include "sen/core/obj/object_provider.h"
+#include "sen/kernel/tracer.h"
+#include "sen/kernel/transport.h"
+
 // generated code
 #include "stl/configuration.stl.h"
 #include "stl/sen/kernel/basic_types.stl.h"
@@ -15,11 +28,16 @@
 #include <gtest/gtest.h>
 
 // asio
+#include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
 
 // std
 #include <cmath>
+#include <cstdint>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace sen::components::ether
@@ -38,6 +56,62 @@ namespace
     ByteRange {bytes.at(3), bytes.at(3)},
   };
 }
+
+/// Hands out buffers and ignores what reaches it.
+class QuietListener final: public kernel::TransportListener
+{
+public:
+  ByteBufferManager& getBufferManager() override { return bufferManager_; }
+
+  void remoteProcessLost(kernel::ProcessId /*who*/) override {}
+
+  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
+                                  const kernel::ProcessInfo& /*processInfo*/,
+                                  kernel::BusId /*bus*/,
+                                  std::string /*busName*/) override
+  {
+  }
+
+  void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
+                                kernel::BusId /*bus*/,
+                                std::string /*busName*/) override
+  {
+  }
+
+  void remoteBroadcastMessageReceived(kernel::BusId /*busId*/,
+                                      Span<const uint8_t> /*msg*/,
+                                      ByteBufferHandle /*buffer*/) override
+  {
+  }
+
+  void remoteMessageReceived(ObjectOwnerId /*to*/,
+                             kernel::BusId /*busId*/,
+                             Span<const uint8_t> /*msg*/,
+                             ByteBufferHandle /*buffer*/,
+                             bool /*ensureNotDropped*/) override
+  {
+  }
+
+private:
+  ByteBufferManager bufferManager_;
+};
+
+/// Keeps the names that are plotted.
+class PlottedNames final: public kernel::Tracer
+{
+public:
+  void frameStart(std::string_view /*name*/) override {}
+  void frameEnd(std::string_view /*name*/) override {}
+  void message(std::string_view /*name*/) override {}
+  void plot(std::string_view name, float64_t /*value*/) override { names.emplace_back(name); }
+  void plot(std::string_view name, int64_t /*value*/) override { names.emplace_back(name); }
+
+  std::vector<std::string> names;  // NOLINT(misc-non-private-member-variables-in-classes)
+
+protected:
+  void zoneStart(std::string_view /*name*/, const SourceLocation& /*location*/) override {}
+  void zoneEnd() override {}
+};
 
 }  // namespace
 
@@ -112,6 +186,34 @@ TEST(BusHandler, RejectsFullyExcludedRange)
 
   ASSERT_TRUE(result.isError());
   EXPECT_NE(result.getError().find("no usable addresses"), std::string::npos);
+}
+
+/// @test
+/// The sending queue of a bus is plotted under a name that begins with the bus's name.
+/// @requirements(SEN-909)
+TEST(BusHandler, PlotsItsQueueUnderItsBusName)
+{
+  Configuration config {};
+  config.busConfig.multicastPort = 50993U;
+  config.busConfig.multicastRange = makeSingleAddressRange("239.255.0.48");
+
+  asio::io_context io;
+  QuietListener listener;
+  PlottedNames plotted;
+  TransportCounters counters;
+  MulticastExclusions exclusions;
+  auto handler = BusHandler::make(
+    1U, kernel::BusId {7U}, "demo", kernel::ProcessId {1U}, &listener, 0U, io, config, plotted, counters, exclusions);
+
+  auto payload = std::make_shared<ResizableHeapBlock>();
+  payload->resize(4U);
+  handler->broadcast(std::move(payload));
+
+  ASSERT_FALSE(plotted.names.empty()) << "nothing was plotted";
+  for (const auto& name: plotted.names)
+  {
+    EXPECT_EQ(name.rfind("demo", 0U), 0U) << "plotted as '" << name << "'";
+  }
 }
 
 }  // namespace sen::components::ether

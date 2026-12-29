@@ -219,6 +219,15 @@ public:
     std::vector<int> offsets;
     offsets.reserve(expr.set.size());
 
+    // The whole test leaves one value, which an operator around it takes.
+    const auto joinWithPrevious = [&](uint8_t op)
+    {
+      if (!offsets.empty())
+      {
+        emitByte(op);
+      }
+    };
+
     for (const auto& elem: expr.set)
     {
       std::visit(*this, expr.lhs->value);
@@ -227,11 +236,13 @@ public:
       if (expr.notIn)
       {
         emitByte(OpCode::opNotEqual);
+        joinWithPrevious(OpCode::opAnd);
         offsets.push_back(emitJump(OpCode::opJumpIfFalse));
       }
       else
       {
         emitByte(OpCode::opEqual);
+        joinWithPrevious(OpCode::opOr);
         offsets.push_back(emitJump(OpCode::opJumpIfTrue));
       }
     }
@@ -427,10 +438,7 @@ const Value& Chunk::getConstant(uint8_t offset) const { return constants_[offset
 
 int Chunk::count() const noexcept { return static_cast<int>(code_.size()); }
 
-sen::Span<const std::string> Chunk::getVariables() const
-{
-  return sen::makeConstSpan(variablesDef_.begin(), variablesDef_.end());
-}
+sen::Span<const std::string> Chunk::getVariables() const { return sen::makeConstSpan(variablesDef_); }
 
 bool Chunk::isValid() const noexcept { return !code_.empty(); }
 
@@ -499,7 +507,7 @@ std::size_t Chunk::disassembleInstruction(std::size_t offset) const
 
 uint8_t Chunk::addConstant(const Value& value)
 {
-  if (constants_.full())
+  if (constants_.size() == stackMax)
   {
     sen::throwRuntimeError("too many constants");
   }
@@ -511,7 +519,7 @@ uint8_t Chunk::addConstant(const Value& value)
 
 uint8_t Chunk::getOrRegisterVariable(const std::string& name)
 {
-  if (variablesDef_.full())
+  if (variablesDef_.size() == stackMax)
   {
     sen::throwRuntimeError("too many variables");
   }

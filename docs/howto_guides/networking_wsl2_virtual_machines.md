@@ -67,8 +67,9 @@ cannot be raised to 65,535, check the hard limit with `ulimit -Hn`; the soft lim
 ### 4. Allow multicast through the firewall
 
 Ensure that every firewall between the Sen processes, including the Windows host firewall and any
-network firewall, allows multicast traffic. The interfaces selected by the participating Sen
-processes must also have routes to one another.
+network firewall, allows multicast traffic. On Windows, that is
+[a rule for the program that runs Sen](troubleshooting.md#a-firewall-or-a-restricted-environment-blocks-sen).
+The interfaces selected by the participating Sen processes must also have routes to one another.
 
 ## Apply the same checks to a virtual machine
 

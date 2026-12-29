@@ -10,18 +10,23 @@
 
 // component
 #include "object_wrapper.h"
+#include "script_functions.h"
 
 // pybind
 #include <pybind11/pytypes.h>
 
 // sen
 #include "sen/core/obj/detail/work_queue.h"
+#include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
 #include "sen/core/obj/object_source.h"
 
 // std
 #include <chrono>
 #include <cstdint>
+#include <deque>
+#include <memory>
+#include <vector>
 
 namespace sen::components::py
 {
@@ -47,10 +52,23 @@ public:
   bool waitUntilSizeIs(uint32_t count, std::chrono::nanoseconds timeout);
 
 private:
-  inline void callBack(const ObjectWrapper& wrapper, pybind11::object& func) const;
+  using WrapperList = std::vector<std::shared_ptr<ObjectWrapper>>;  // a script may keep an entry
+
+  /// What the script sees of the query. A notice keeps it until its end, because the script may let go of the query
+  /// inside the function that the notice calls.
+  struct Contents
+  {
+    WrapperList wrappers;
+    std::deque<std::shared_ptr<Object>> coming;   // added, and the script has not been told yet
+    std::deque<std::shared_ptr<Object>> leaving;  // removed, and the script has not been told yet
+    ScriptFunctions::Handle onAddedCallback;
+    ScriptFunctions::Handle onRemovedCallback;
+  };
 
 private:
-  using WrapperList = std::vector<ObjectWrapper>;
+  void replaceCallback(ScriptFunctions::Handle& callback, const pybind11::object& replacement);
+  static void tellLeaving(Contents& contents);
+  static void callBack(const std::shared_ptr<ObjectWrapper>& wrapper, pybind11::object func);
 
 private:
   ObjectList<Object> list_;
@@ -58,9 +76,8 @@ private:
   std::shared_ptr<ObjectProvider> provider_;
   std::string providerName_;
   RunApi* api_;
-  WrapperList wrappers_;
-  pybind11::object onAddedCallback_;
-  pybind11::object onRemovedCallback_;
+  std::shared_ptr<ScriptFunctions> functions_;
+  std::shared_ptr<Contents> contents_ = std::make_shared<Contents>();
 };
 
 }  // namespace sen::components::py

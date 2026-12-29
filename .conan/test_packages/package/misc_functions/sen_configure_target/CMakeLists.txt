@@ -55,10 +55,11 @@ if(NOT MSVC)
   if(NOT link_options)
     message(FATAL_ERROR "sen_configure_target() set no link options at all")
   endif()
-  if(NOT
-     "LINKER:--exclude-libs,ALL"
-     IN_LIST
-     link_options
+  if(NOT APPLE
+     AND NOT
+         "LINKER:--exclude-libs,ALL"
+         IN_LIST
+         link_options
   )
     message(FATAL_ERROR "sen_configure_target() did not apply --exclude-libs,ALL: ${link_options}")
   endif()

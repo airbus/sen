@@ -16,6 +16,7 @@
 
 // std
 #include <list>
+#include <map>
 
 namespace sen
 {
@@ -119,6 +120,7 @@ private:
   TypedObjectList typedObjects_;
   UntypedObjectList untypedObjects_;
   std::unordered_map<ObjectId, IteratorPair> iteratorMap_;
+  std::multimap<ObjectId, IteratorPair> repeatedMap_;  // later additions of an object in iteratorMap_, the oldest first
   Callback onAdded_ = nullptr;
   Callback onRemoved_ = nullptr;
 };
@@ -196,7 +198,11 @@ inline void ObjectList<T>::onObjectsAdded(const ObjectAdditionList& additions)
     }
 
     // store the object
-    iteratorMap_.insert({instance->getId(), {lastTyped, lastUntyped}});
+    const IteratorPair stored {lastTyped, lastUntyped};
+    if (!iteratorMap_.insert({instance->getId(), stored}).second)
+    {
+      repeatedMap_.insert({instance->getId(), stored});
+    }
   }
 
   if (!added)
@@ -228,7 +234,18 @@ inline void ObjectList<T>::onObjectsRemoved(const ObjectRemovalList& removals)
 
       untypedObjects_.erase(itr->second.untyped);
       typedObjects_.erase(itr->second.typed);
-      iteratorMap_.erase(itr);
+
+      // the next addition of the same object, if any, takes the place of the one removed
+      if (const auto next = repeatedMap_.lower_bound(removal.objectid);
+          next != repeatedMap_.end() && next->first == removal.objectid)
+      {
+        itr->second = next->second;
+        repeatedMap_.erase(next);
+      }
+      else
+      {
+        iteratorMap_.erase(itr);
+      }
 
       if (onRemoved_)
       {

@@ -750,4 +750,35 @@ TEST(ReplayedObjectTest, ProxyDrainInputsDetectsChanges)
   EXPECT_THROW(proxy.senImplRemoveTypedConnection(sen::ConnId {1}), std::logic_error);
 }
 
+/// @test
+/// A drain after a committed replayed change fires one callback, and a drain with no new commit fires none.
+/// @requirements(SEN-364)
+TEST(ReplayedObjectTest, ProxyDrainInputsSeesReplayedChange)
+{
+  ReplayedObjectSetup setup;
+  auto snapshot = setup.findCreationSnapshot();
+  const auto t0 = makeTime(1);
+  auto obj = makeObject(snapshot, t0);
+  TestReplayedObjectProxy proxy(obj.get(), "local");
+  const auto* prop = findPropertyByName(*obj, "testProp");
+
+  proxy.drainInputs();
+  proxy.executeCallbacks();
+  EXPECT_TRUE(proxy.emittedEvents.empty());
+
+  auto propChange = setup.findPropertyChangeNamed("testProp");
+  const auto t1 = makeTime(5);
+  injectFlushCommit(*obj, t1, propChange);
+
+  proxy.drainInputs();
+  proxy.executeCallbacks();
+  ASSERT_EQ(proxy.emittedEvents.size(), 1);
+  EXPECT_EQ(proxy.emittedEvents.front(), prop->getId());
+
+  proxy.emittedEvents.clear();
+  proxy.drainInputs();
+  proxy.executeCallbacks();
+  EXPECT_TRUE(proxy.emittedEvents.empty());
+}
+
 }  // namespace replayer::test

@@ -151,7 +151,8 @@ from it.
 **Symptom:** You instantiate two objects but only one appears, or behavior is inconsistent.
 
 **Cause:** Object names must be unique within a bus. If two objects share a name, one will be
-rejected.
+rejected. Rarely, two objects of one process draw the same numeric id; the second is rejected too,
+with an error naming both. Create it again to give it a new id.
 
 **Fix:** Ensure each object has a distinct `name` in the YAML config:
 
@@ -377,6 +378,17 @@ reports what a process expects to use. That is the list a security team needs in
 Once deployed, the [runtime network footprint](../users_guide/command_line.md#runtime-network-footprint)
 reports what the process has bound, including the ephemeral ports the operating system chose, so you
 can check that what was opened matches what is used.
+
+On Windows, the firewall needs an inbound rule for the program that runs Sen: `cli_run.exe`, which
+`sen run` starts, or your own. Without one, the connections of other computers do not arrive, and
+multicast and best-effort data reach the program only while it sends some itself, and stop some
+seconds or minutes after it last did. Add the rule in a PowerShell with administrator rights:
+
+```powershell
+New-NetFirewallRule -DisplayName "Sen" -Direction Inbound -Action Allow -Program "C:\path\to\cli_run.exe"
+```
+
+The rule names the program and not a port, because some ports are chosen at runtime.
 
 ### WSL2 networking issues
 

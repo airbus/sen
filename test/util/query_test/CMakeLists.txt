@@ -18,6 +18,12 @@ add_sen_package(
 
 sen_enable_static_analysis(query_test)
 
+# The component ends the run itself, once its query has matched. --start-stop can end it before that.
 add_sen_run_smoke_test(
-  query_test DESCRIPTION "Starts and stops a component that opens a query." CONFIG_FILE config/component.yaml
+  query_test
+  DESCRIPTION
+  "Runs a component until its query has matched a changed property."
+  NO_START_STOP
+  CONFIG_FILE config/component.yaml
 )
+set_tests_properties(query_test PROPERTIES TIMEOUT 20)

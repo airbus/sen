@@ -97,7 +97,9 @@ A repeated object `name` within a component is a hard error, as it is for compon
 `my.tutorial.extra` and a bare `tutorial` both fail at startup with `invalid bus address`.
 
 Every other key sets a property's initial value. Static properties **must** be given one here,
-because they cannot be assigned later.
+because they cannot be assigned later. A whole-number property given a value it cannot hold, such as
+`2.5`, `1e9`, or `300` for a `u8`, logs a warning that names the object, the property, the value
+written and the value it gets.
 
 ```yaml
 objects:
@@ -142,6 +144,7 @@ your own components in group 3: the term is ready and has its buses open before 
 appearing on them. Groups are not priorities, and they do not affect scheduling while the system
 runs. They do decide shutdown order: the kernel stops and unloads groups from the highest number
 down, so a component in group 2 outlives one in group 3 and the term is the last thing to go.
+Group 0 is the same as group 1.
 
 ### Queues
 

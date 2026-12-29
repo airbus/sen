@@ -15,6 +15,7 @@ add_sen_unit_test_suite(
   sen::kernel
   sen::db
   replayer_for_testing
+  spdlog::spdlog
   archive_test_helpers
 )
 

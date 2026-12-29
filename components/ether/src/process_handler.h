@@ -66,7 +66,7 @@ public:
   [[nodiscard]] const kernel::ProcessId& getId() const noexcept { return procId_; }
 
 public:
-  void lostBeam();
+  void lostBeam(const kernel::ProcessInfo& info);
   void localParticipantJoinedBus(ObjectOwnerId participantId, kernel::BusId busId, std::string_view busName);
   void localParticipantLeftBus(ObjectOwnerId participantId, kernel::BusId busId, std::string_view busName);
   void sendBusMessageUnicast(const kernel::ParticipantAddr& to, kernel::BusId busId, MemBlockPtr data);
@@ -170,6 +170,7 @@ private:
   std::array<OutMessage, tcpBulkBufferSize> tcpBulkBuffer_ {};
   std::array<OutMessage, udpBulkBufferSize> udpBulkBuffer_ {};
   std::atomic_bool sendingTcp_ {false};
+  std::atomic_bool disconnected_ {false};
   sen::kernel::Tracer& tracer_;
   std::mutex runtimePortsMutex_;
   RuntimeFootprintPortId tcpSourcePortId_ = invalidRuntimeFootprintPortId;

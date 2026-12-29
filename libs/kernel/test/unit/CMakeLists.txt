@@ -7,8 +7,10 @@
 
 add_sen_unit_test_suite(
   kernel_test
+  bus/event_delivery_test.cpp
   bus/remote_interest_handler_test.cpp
   build_provenance_test.cpp
+  configuration_numbers_test.cpp
   env_substitution_test.cpp
   logger_levels_test.cpp
   stop_from_component_thread_test.cpp
@@ -16,11 +18,13 @@ add_sen_unit_test_suite(
   precision_sleeper_test.cpp
   runner_schedule_test.cpp
   runtime_pacing_test.cpp
+  shared_library_name_test.cpp
   step_duration_test.cpp
   type_specs_utils_test.cpp
   test_kernel/test_kernel_test.cpp
   test_kernel/component_failure_test.cpp
   test_kernel/object_reentrancy_test.cpp
+  test_kernel/object_timer_test.cpp
   test_kernel/stop_in_step_test.cpp
   LINK_DEPS
   sen::core
@@ -52,12 +56,16 @@ target_include_directories(
   kernel_test
   PRIVATE ${PROJECT_SOURCE_DIR}/libs/kernel/src
   PRIVATE ${PROJECT_SOURCE_DIR}/libs/kernel/src/bus
+  PRIVATE ${PROJECT_SOURCE_DIR}/libs/core/test/support
   PRIVATE ${asio_SOURCE_DIR}
   PRIVATE ${concurrentqueue_SOURCE_DIR}
   PRIVATE ${spdlog_SOURCE_DIR}/include
 )
 
 target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue)
+
+# test_kernel_test.cpp loads this package by its name.
+add_dependencies(kernel_test my_package)
 
 set_target_properties(
   kernel_test PROPERTIES FOLDER "test" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
