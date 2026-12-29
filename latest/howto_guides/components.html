@@ -3988,8 +3988,7 @@ is requested. It returns the component's result, so returning it directly is the
 </tr>
 </tbody>
 </table>
-<p>The <code>CMakeLists.txt</code> is a complete project: it calls <code>find_package(sen)</code> and <code>add_sen_package(...
-IS_COMPONENT)</code>, so it configures on its own. Add it to a larger CMake project with
+<p>The <code>CMakeLists.txt</code> is a complete project: it calls <code>find_package(sen)</code> and <code>add_sen_package(... IS_COMPONENT)</code>, so it configures on its own. Add it to a larger CMake project with
 <code>add_subdirectory</code> when you have one.</p>
 <p>The generator does not write a configuration file, so build the component and then write one:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>my_component<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build

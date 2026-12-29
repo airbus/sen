@@ -3933,8 +3933,7 @@ do have one it describes your own machine rather than the profile you asked for.
 <p>The unsuffixed <code>sen_gcc</code> and <code>sen_clang</code> take the architecture of the machine you run them on,
 which makes them convenient for a native build. None of these profiles configure
 system-package installation; pre-install
-<code>libxext-dev</code> (see <a href="#prerequisites">Prerequisites</a>) or pass <code>-c
-tools.system.package_manager:mode=install</code> on the <code>conan install</code> command line.</p>
+<code>libxext-dev</code> (see <a href="#prerequisites">Prerequisites</a>) or pass <code>-c tools.system.package_manager:mode=install</code> on the <code>conan install</code> command line.</p>
 </details>
 <h2 id="build-options">Build options<a class="headerlink" href="#build-options" title="Permanent link">¶</a></h2>
 <p><code>mode</code> is the Conan-level switch; it picks which components compile and which dependencies Conan
@@ -4034,8 +4033,7 @@ install it into the system Python:</p>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>.venv-docs/bin/pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>docs/requirements.txt
 </span></code></pre></div>
 <p>A virtual environment rather than <code>pipx</code> because the file pins eleven plugins that <code>mkdocs</code> imports,
-and they have to share its environment. <code>python3-venv</code> is a separate apt package and <code>python3 -m
-venv</code> fails without it.</p>
+and they have to share its environment. <code>python3-venv</code> is a separate apt package and <code>python3 -m venv</code> fails without it.</p>
 <h2 id="what-the-build-needs-from-the-network-and-how-long-it-takes">What the build needs from the network, and how long it takes<a class="headerlink" href="#what-the-build-needs-from-the-network-and-how-long-it-takes" title="Permanent link">¶</a></h2>
 <p>The first <code>conan install</code> and <code>conan build</code> fetch from Conan Center <strong>and</strong>, for the browser stack,
 from the npm registry during the build itself (<code>npm ci</code>). Behind a proxy, make both reachable, or

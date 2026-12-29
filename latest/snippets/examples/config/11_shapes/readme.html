@@ -3930,8 +3930,7 @@ the user, for example:</p>
 <h2 id="subscription-lifecycle">Subscription lifecycle<a class="headerlink" href="#subscription-lifecycle" title="Permanent link">¶</a></h2>
 <p>The ShapeListener manages two independent things, created at different moments and torn down
 separately.</p>
-<p><strong>The subscription to a bus, one per query.</strong> <code>api_-&gt;selectFrom&lt;ShapeInterface&gt;(bus, query, onAdded,
-onRemoved)</code> returns a <code>std::shared_ptr&lt;Subscription&lt;ShapeInterface&gt;&gt;</code> holding an <code>ObjectList</code>, with
+<p><strong>The subscription to a bus, one per query.</strong> <code>api_-&gt;selectFrom&lt;ShapeInterface&gt;(bus, query, onAdded, onRemoved)</code> returns a <code>std::shared_ptr&lt;Subscription&lt;ShapeInterface&gt;&gt;</code> holding an <code>ObjectList</code>, with
 both callbacks already installed so that they also fire for shapes that were already there. The
 listener keeps it in <code>subscriptions_</code>, keyed by query name. Erasing that entry destroys the
 <code>Subscription</code>, which unregisters the list from the bus. Nothing else has to be kept alive:

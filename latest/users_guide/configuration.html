@@ -3954,11 +3954,9 @@ specially are:</p>
 <h3 id="freqhz"><code>freqHz</code><a class="headerlink" href="#freqhz" title="Permanent link">¶</a></h3>
 <p>The cycle rate, converted internally to a period. Neither of these is obvious from the file:</p>
 <ul>
-<li><strong>Omitting it is not an error.</strong> The kernel logs <code>component frequency not set. Defaulting to 30
-  Hz</code> and continues at 30 Hz. If you have never seen that warning it is because your configurations
+<li><strong>Omitting it is not an error.</strong> The kernel logs <code>component frequency not set. Defaulting to 30 Hz</code> and continues at 30 Hz. If you have never seen that warning it is because your configurations
   set the key. A missing <code>freqHz</code> therefore fails quietly in the log rather than at startup.</li>
-<li><strong><code>freqHz</code> has to be positive.</strong> Zero or a negative number is refused at startup with <code>invalid
-  frequency value</code>. There is no floor above zero and no ceiling, so <code>freqHz: 0.5</code> is valid and gives
+<li><strong><code>freqHz</code> has to be positive.</strong> Zero or a negative number is refused at startup with <code>invalid frequency value</code>. There is no floor above zero and no ceiling, so <code>freqHz: 0.5</code> is valid and gives
   a two-second cycle.</li>
 </ul>
 <h3 id="imports"><code>imports</code><a class="headerlink" href="#imports" title="Permanent link">¶</a></h3>

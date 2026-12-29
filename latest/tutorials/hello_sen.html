@@ -3964,8 +3964,7 @@ it after the object is registered.</p>
 <li>Fires the <code>valueIsDivisibleByTen</code> event with the new value. Like property changes, events are
    buffered and delivered after commit.</li>
 <li>This macro registers <code>CounterImpl</code> as a class that Sen's kernel can instantiate. Without it there
-   is no build error, but the kernel stops at startup with <code>could not find type
-   'my_counter.CounterImpl' in any of the imported libraries</code>, naming the symbol it looked for.</li>
+   is no build error, but the kernel stops at startup with <code>could not find type 'my_counter.CounterImpl' in any of the imported libraries</code>, naming the symbol it looked for.</li>
 </ol>
 <div class="admonition abstract">
 <p class="admonition-title">Why <code>setNext</code> instead of <code>set</code>?</p>

@@ -4235,8 +4235,7 @@ level when you need to build the query at run time, or when you want to own the 
 </span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">      </span><span class="sa">R</span><span class="s">"</span><span class="dl">(</span><span class="s">SELECT query_test.QueryTestClass FROM se.env WHERE currentStatus = "error"</span><span class="dl">)</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">getTypes</span><span class="p">());</span>
 </span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">    </span><span class="n">enumSub_</span><span class="p">.</span><span class="n">attachTo</span><span class="p">(</span><span class="n">bus</span><span class="p">,</span><span class="w"> </span><span class="n">interest</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The list it subscribes is declared as <code>sen::ObjectList&lt;query_test::QueryTestClassInterface&gt;
-objectsInError_;</code>, a member. <code>addSubscriber</code> keeps the address of your container rather than a copy
+<p>The list it subscribes is declared as <code>sen::ObjectList&lt;query_test::QueryTestClassInterface&gt; objectsInError_;</code>, a member. <code>addSubscriber</code> keeps the address of your container rather than a copy
 of it, so the container has to outlive the subscription. That is the rule stated above, with nothing
 holding the list on your behalf. The source can stay a local, as it is here: the kernel owns the
 bus, and you only need to keep the handle if you use it again later, as the school example does to

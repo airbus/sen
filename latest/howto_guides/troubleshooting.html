@@ -4117,8 +4117,7 @@ property changes:</p>
 <hr>
 <h3 id="startup-crash-missing-constructor-argument">Startup crash: "missing constructor argument"<a class="headerlink" href="#startup-crash-missing-constructor-argument" title="Permanent link">¶</a></h3>
 <p><strong>Symptom:</strong> The kernel stops at startup with
-<code>missing constructor argument'step' of type 'i32' for creating object 'obj' of class
-'my_counter.CounterImpl'</code>, naming a <code>[static]</code> property.</p>
+<code>missing constructor argument'step' of type 'i32' for creating object 'obj' of class 'my_counter.CounterImpl'</code>, naming a <code>[static]</code> property.</p>
 <p><strong>Cause:</strong> Static properties require an initial value at construction time, and none was provided in
 the YAML config.</p>
 <p><strong>Fix:</strong> Add the missing initial value to the object's YAML entry:</p>
@@ -4183,8 +4182,7 @@ are fully running:</p>
 <hr>
 <h3 id="class-not-found-by-kernel-could-not-find-type-error">Class not found by kernel: "could not find type" error<a class="headerlink" href="#class-not-found-by-kernel-could-not-find-type-error" title="Permanent link">¶</a></h3>
 <p><strong>Symptom:</strong> The kernel stops at startup with
-<code>could not find type 'my_package.MyClassImpl' in any of the imported libraries (symbol
-senGetType0x385c6ccb not found)</code>. The hexadecimal symbol is derived from the type name, so it
+<code>could not find type 'my_package.MyClassImpl' in any of the imported libraries (symbol senGetType0x385c6ccb not found)</code>. The hexadecimal symbol is derived from the type name, so it
 changes with the class you asked for.</p>
 <p><strong>Cause 1:</strong> <code>SEN_EXPORT_CLASS(MyClassImpl)</code> is missing from the <code>.cpp</code> file.</p>
 <p><strong>Fix:</strong> Add the macro at the bottom of the implementation file:</p>

@@ -3826,8 +3826,7 @@ pinning a toolchain explicitly, or run fully non-interactively:</p>
 </details>
 <details class="note">
 <summary>Switching versions and pinning a specific build</summary>
-<p><code>~/.sen/current</code> is a symlink to the most recently installed build. Running <code>sh install.sh
-&lt;other-version&gt;</code> flips the symlink, even if that version was already installed.</p>
+<p><code>~/.sen/current</code> is a symlink to the most recently installed build. Running <code>sh install.sh &lt;other-version&gt;</code> flips the symlink, even if that version was already installed.</p>
 <p>To pin a specific build, source the per-build path directly instead of <code>current/</code>:</p>
 <div class="language-shell highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>.<span class="w"> </span>~/.sen/0.6.0-x86_64-linux-gnu-12.4.0/activate
 </span></code></pre></div>
@@ -3887,8 +3886,7 @@ synthetic <code>senConfig.cmake</code> for downstream consumers. Instead, your b
    project and list <strong>Sen</strong> as a dependency.</li>
 <li>Make sure you have a Conan profile that matches your host. If this is your first time using
    Conan, run <code>conan profile detect</code> once: it inspects your installed compiler, OS, and architecture
-   and writes <code>~/.conan2/profiles/default</code>. Without a profile, the next step errors with <code>Profile
-   'default' doesn't exist</code>.</li>
+   and writes <code>~/.conan2/profiles/default</code>. Without a profile, the next step errors with <code>Profile 'default' doesn't exist</code>.</li>
 <li>Resolve, build, and install the dependencies before running CMake:</li>
 </ol>
 <div class="language-shell highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>conan<span class="w"> </span>install<span class="w"> </span>.<span class="w"> </span>--profile:all<span class="w"> </span>&lt;your_conan_profile&gt;<span class="w"> </span>--build<span class="o">=</span>missing
@@ -3941,8 +3939,7 @@ that the error names the base it could not find, not the profile you asked for.<
 </details>
 <details class="note">
 <summary>Example conanfile</summary>
-<p>Replace <code>x.y.z</code> with the Sen version you want. The recipe derives its version from <code>git describe
---tags</code>, so a tagged release reads as <code>0.6.0</code> while an in-between commit reads as
+<p>Replace <code>x.y.z</code> with the Sen version you want. The recipe derives its version from <code>git describe --tags</code>, so a tagged release reads as <code>0.6.0</code> while an in-between commit reads as
 <code>0.6.0-5-gc6625265</code> (5 commits past tag <code>0.6.0</code>, at hash <code>c6625265</code>).</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1"><em>conanfile.txt</em></label><label for="__tabbed_1_2"><em>conanfile.py</em></label></div>
 <div class="tabbed-content">

@@ -3716,8 +3716,7 @@ at points the generated document leaves open — the documents explain that abou
 <p>That writes three files. <code>document.typ</code> is the one you compile; it imports <code>style.typ</code> and includes
 <code>reference.typ</code>, which holds the model. <code>PDF</code> adds the compile step, which needs the
 <a href="https://typst.app/">Typst</a> compiler on your path — a single binary with no runtime under it.</p>
-<p>From the command line the same thing is <code>sen generate typst fom --directories rpr netn link16
--o document</code>, followed by <code>typst compile document/document.typ</code>.</p>
+<p>From the command line the same thing is <code>sen generate typst fom --directories rpr netn link16 -o document</code>, followed by <code>typst compile document/document.typ</code>.</p>
 <h2 id="making-it-yours">Making it yours<a class="headerlink" href="#making-it-yours" title="Permanent link">¶</a></h2>
 <p>The generator writes the model. Everything around it is yours, named on the command line rather than
 guessed at:</p>
