@@ -20,6 +20,7 @@
 #include "sen/core/meta/type_registry.h"
 #include "sen/core/meta/type_traits.h"
 #include "sen/core/meta/var.h"
+#include "sen/core/obj/callback.h"
 #include "sen/core/obj/interest.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
@@ -51,6 +52,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace replayer::test
 {
@@ -610,6 +612,143 @@ TEST(ReplayTest, KeyframeHandling)
   lifecycleReplay.advanceDirect(std::chrono::seconds(10));
   lifecycleSetup.step(1);
   EXPECT_FALSE(hasObjectNamed(lifecycleObjects.list, "obj1"));
+}
+
+/// @test
+/// An advance moves a stopped replay and brings its objects, and the replay stays stopped. A stop takes them out and
+/// goes back to the start, a stop right behind a play is obeyed, and a replay that is let go of takes its objects out
+/// too.
+/// @requirements(SEN-364)
+TEST(ReplayTest, StoppingAStoppedReplayTakesItsObjectsOut)
+{
+  ReplaySetup setup("test_stopped",
+                    [](sen::db::Output& output, sen::kernel::TestKernel&)
+                    {
+                      auto obj1 = std::make_shared<DummyReplayObjImpl>("obj1", sen::VarMap {});
+                      auto info1 = makeObjectInfo(obj1, "local", "replay_test");
+                      output.keyframe(makeTime(0), {info1});
+                      output.keyframe(makeTime(20), {info1});
+                    });
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+  const auto start = replay.getNextPlaybackTime();
+
+  replay.advanceDirect(std::chrono::seconds(5));
+  setup.step();
+  ASSERT_EQ(replay.getNextStatus(), ReplayStatus::stopped);
+  ASSERT_TRUE(hasObjectNamed(objects.list, "obj1"));
+
+  replay.stopDirect();
+  setup.step();
+  EXPECT_FALSE(hasObjectNamed(objects.list, "obj1"));
+  EXPECT_EQ(replay.getNextPlaybackTime(), start);
+
+  replay.playDirect();
+  replay.stopDirect();
+  setup.step();
+  EXPECT_EQ(replay.getNextStatus(), ReplayStatus::stopped);
+
+  replay.advanceDirect(std::chrono::seconds(5));
+  setup.step();
+  ASSERT_TRUE(hasObjectNamed(objects.list, "obj1"));
+  setup.controlBus->remove(setup.replay);
+  setup.step(2);
+  setup.replay.reset();
+  setup.step();
+  EXPECT_FALSE(hasObjectNamed(objects.list, "obj1"));
+}
+
+/// Closes a replay whose archive was moved while it was open, and expects that its object goes.
+void closeWithoutTheArchive(ReplayStatus status, const std::function<void(TestReplayImpl&)>& play)
+{
+  ReplaySetup setup("test_close_without_archive", populateSeekArchive);
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+
+  replay.advanceDirect(std::chrono::seconds(11));
+  play(replay);
+  setup.step();
+  ASSERT_EQ(replay.getStatus(), status);
+  ASSERT_TRUE(hasObjectNamed(objects.list, "dummy"));
+
+  if (!moveArchive(setup.archivePath, setup.tempDir.path() / "elsewhere"))
+  {
+    GTEST_SKIP() << "an archive that is open cannot be moved here";
+  }
+
+  setup.controlBus->remove(setup.replay);
+  setup.step(2);
+  setup.replay.reset();
+  setup.step();
+  EXPECT_FALSE(hasObjectNamed(objects.list, "dummy"));
+}
+
+/// @test
+/// A replay that is playing takes its objects out when it is closed after its archive was moved.
+/// @requirements(SEN-364)
+TEST(ReplayTest, APlayingReplayIsClosedWithoutItsArchive)
+{
+  closeWithoutTheArchive(ReplayStatus::playing, [](auto& replay) { replay.playDirect(); });
+}
+
+/// @test
+/// The same for a paused replay.
+/// @requirements(SEN-364)
+TEST(ReplayTest, APausedReplayIsClosedWithoutItsArchive)
+{
+  closeWithoutTheArchive(ReplayStatus::paused, [](auto& replay) { replay.pauseDirect(); });
+}
+
+/// @test
+/// A stop goes back to the start of the archive. While the archive is moved away the caller gets an error and the
+/// replay goes on, and a stop works again when the archive is back. A replay that is stopped at the start needs no
+/// archive for it.
+/// @requirements(SEN-364)
+TEST(ReplayTest, AStopWithoutTheArchiveIsRefused)
+{
+  ReplaySetup setup("test_stop_without_archive", populateSeekArchive);
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+
+  replay.advanceDirect(std::chrono::seconds(11));
+  replay.playDirect();
+  setup.step();
+  ASSERT_TRUE(hasObjectNamed(objects.list, "dummy"));
+
+  const auto elsewhere = setup.tempDir.path() / "elsewhere";
+  if (!moveArchive(setup.archivePath, elsewhere))
+  {
+    GTEST_SKIP() << "an archive that is open cannot be moved here";
+  }
+
+  std::vector<std::string> answers;
+  const auto stop = [&replay, &answers]
+  {
+    replay.stop(sen::MethodCallback<void> {&replay,
+                                           [&answers](const auto& /*info*/, const auto& result)
+                                           { answers.emplace_back(result.isError() ? "refused" : "stopped"); }});
+  };
+
+  stop();
+  setup.step(2);
+  EXPECT_EQ(answers, std::vector<std::string> {"refused"});
+  EXPECT_EQ(replay.getStatus(), ReplayStatus::playing);
+  EXPECT_TRUE(hasObjectNamed(objects.list, "dummy"));
+
+  ASSERT_TRUE(moveArchive(elsewhere, setup.archivePath));
+  stop();
+  setup.step(2);
+  EXPECT_EQ(answers, (std::vector<std::string> {"refused", "stopped"}));
+  EXPECT_EQ(replay.getStatus(), ReplayStatus::stopped);
+  EXPECT_FALSE(hasObjectNamed(objects.list, "dummy"));
+
+  ASSERT_TRUE(moveArchive(setup.archivePath, elsewhere));
+  stop();
+  setup.step(2);
+  EXPECT_EQ(answers, (std::vector<std::string> {"refused", "stopped", "stopped"}));
 }
 
 /// @test

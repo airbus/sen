@@ -179,6 +179,28 @@ TEST(ReplayerTest, OpeningValidRecordingSucceeds)
 }
 
 /// @test
+/// Closes a replay that never played after its archive was moved.
+/// @requirements(SEN-364)
+TEST(ReplayerTest, ClosingAReplayWithoutItsArchiveSucceeds)
+{
+  ReplayerSetup setup;
+  setup.step();
+
+  const std::string archivePath = setup.createValidArchive("valid_rec");
+  setup.replayer->openDirect("session_1", archivePath);
+  setup.step();
+
+  if (!moveArchive(archivePath, setup.tempDir.path() / "elsewhere"))
+  {
+    GTEST_SKIP() << "an archive that is open cannot be moved here";
+  }
+
+  EXPECT_NO_THROW(setup.replayer->closeDirect("session_1"));
+  setup.step(2);
+  EXPECT_ANY_THROW(setup.replayer->closeDirect("session_1"));
+}
+
+/// @test
 /// Throws when opening a second archive under a session name already in use.
 /// @requirements(SEN-364)
 TEST(ReplayerTest, OpeningWithDuplicateNameThrows)

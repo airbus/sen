@@ -76,7 +76,7 @@ ReplayImpl::ReplayImpl(std::string name, std::string path, std::unique_ptr<db::I
   setNextPlaybackTime(input_->getSummary().firstTime);
 }
 
-ReplayImpl::~ReplayImpl() { doStop(); }
+ReplayImpl::~ReplayImpl() { removeAllObjects(); }
 
 void ReplayImpl::update(kernel::RunApi& runApi) { updateAt(runApi.getTime()); }
 
@@ -169,24 +169,34 @@ void ReplayImpl::stopImpl() { doStop(); }
 
 void ReplayImpl::doStop()
 {
-  // do nothing if already stopped
-  if (getStatus() == ReplayStatus::stopped)
+  const auto startTime = input_->getSummary().firstTime;
+
+  // stopped at the start with no objects: nothing to take back
+  if (getNextStatus() == ReplayStatus::stopped && objects_.empty() && getNextPlaybackTime() == startTime)
   {
     return;
   }
 
-  // remove all objects
+  // first, because it fails when the archive is gone: the replay then stays as it was
+  auto start = input_->begin();
+
+  // also when stopped already: an advance or a seek may have moved the replay since
+  removeAllObjects();
+
+  // move to the start
+  cursor_ = std::move(start);
+  setNextPlaybackTime(startTime);
+
+  // we are now stopped
+  setNextStatus(ReplayStatus::stopped);
+}
+
+void ReplayImpl::removeAllObjects()
+{
   while (!objects_.empty())
   {
     removeObject(objects_.begin(), objects_);
   }
-
-  // move to the start
-  cursor_ = input_->begin();
-  setNextPlaybackTime(input_->getSummary().firstTime);
-
-  // we are now stopped
-  setNextStatus(ReplayStatus::stopped);
 }
 
 void ReplayImpl::seekImpl(TimeStamp time)
