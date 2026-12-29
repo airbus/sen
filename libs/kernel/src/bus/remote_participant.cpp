@@ -1003,7 +1003,7 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
     Lock usageLock(usageMutex_);
 
     auto itr = knownLocalObjects_.find(objectId);
-    if (itr == knownLocalObjects_.end())
+    if (itr == knownLocalObjects_.end() || !itr->second->hasWorkQueue())
     {
       sendToBus(responseAddress, mode, makeObjectNotFoundResponseHeader(objectId, ticketId));
     }
@@ -1014,8 +1014,9 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
       // we need to copy the args out of the buffer, as this call will be executed by a runner
 
       localObject->addWorkToQueue(
-        [us = shared_from_this(),
+        [usWeak = weak_from_this(),
          responseAddress,
+         objectWeak = localObject->weak_from_this(),
          localObject,
          objectId,
          ticketId,
@@ -1023,10 +1024,22 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
          mode,
          argsBuffer = std::make_shared<Buffer>(arguments.begin(), arguments.end())]() mutable
         {
-          auto callForwarder = [us, mode, responseAddress, objectId, ticketId](StreamCall&& call) mutable
+          const auto object = objectWeak.lock();
+          if (object == nullptr)
+          {
+            if (const auto us = usWeak.lock(); us != nullptr && !us->removed_)
+            {
+              us->sendToBus(responseAddress, mode, us->makeObjectNotFoundResponseHeader(objectId, ticketId));
+            }
+            return;
+          }
+
+          // Not owning: an answer that takes long must not keep a participant that has left.
+          auto callForwarder = [usWeak, mode, responseAddress, objectId, ticketId](StreamCall&& call) mutable
           {
             // if the remote participant is marked as removed, this queued call is invalid
-            if (us->removed_)
+            const auto us = usWeak.lock();
+            if (us == nullptr || us->removed_)
             {
               return;
             }
@@ -1080,7 +1093,7 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
           }
           catch (const std::exception& err)
           {
-            if (!us->removed_)
+            if (const auto us = usWeak.lock(); us != nullptr && !us->removed_)
             {
               us->sendToBus(responseAddress, mode, makeRuntimeErrorResponseHeader(objectId, ticketId, err.what()));
             }
@@ -2194,12 +2207,14 @@ void RemoteParticipant::stopTrackingProxy(ObjectId objectId)
     remotes = mapItr->second;
   }
 
-  // stop the proxy from calling us, since we will no longer exist
+  // stop the proxy from calling us, since we will no longer exist, and end its open calls, as nobody
+  // can answer them any more
   for (const auto& proxy: *remotes)
   {
     if (const auto proxyPtr = proxy.lock())
     {
       proxyPtr->clearDestructionCallback();
+      proxyPtr->cancelPendingCalls();
     }
   }
 

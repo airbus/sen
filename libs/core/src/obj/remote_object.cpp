@@ -546,16 +546,22 @@ Result<CallId, std::string> RemoteObject::sendCall(TransportMode mode,
   return Err(std::string("invalidated transport"));
 }
 
-void RemoteObject::cancelPendingCalls()
-{
-  MutexLock lock(pendingResponsesMutex_);
+void RemoteObject::cancelPendingCalls() { endPendingCalls("connection lost"); }
 
-  for (auto& [id, callback]: pendingResponses_)
+void RemoteObject::endPendingCalls(const std::string& why)
+{
+  PendingResponseContainerType cancelled;
+  {
+    MutexLock lock(pendingResponsesMutex_);
+    cancelled.swap(pendingResponses_);
+  }
+
+  for (auto& [id, callback]: cancelled)
   {
     MethodResponseData responseData {};
     responseData.callId = id;
     responseData.result = RemoteCallResult::runtimeError;
-    responseData.error = "connection lost";
+    responseData.error = why;
 
     // this will put this response in the caller's work queue
     callback(std::move(responseData));

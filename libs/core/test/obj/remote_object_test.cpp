@@ -569,6 +569,44 @@ TEST(RemoteObject, CancelsPendingCallsWhenTransportInvalidated)
 }
 
 /// @test
+/// The callback of a cancelled call runs from the queue, also when the object is gone by then. It runs once: neither a
+/// second cancellation nor an answer that comes late reaches it.
+/// @requirements(SEN-351)
+TEST(RemoteObject, AnswersACancelledCallOnceAndFromTheQueue)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+
+  auto info = createTestInfo(&queue, takeCallsAs(42U));
+  auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+  int answers = 0;
+  auto cb = MethodCallback<void>(&queue,
+                                 [&](const sen::MethodCallInfo&, const MethodResult<void>& res)
+                                 {
+                                   ++answers;
+                                   EXPECT_TRUE(res.isError());
+                                 });
+
+  obj->makeRemoteCall<void>(MemberHash {123U}, TransportMode::confirmed, std::move(cb));
+  obj->invalidateTransport();
+  obj->invalidateTransport();
+
+  MethodResponseData late;
+  late.callId = 42U;
+  late.result = RemoteCallResult::success;
+  late.returnValBuffer = std::make_shared<std::vector<uint8_t>>();
+  EXPECT_FALSE(obj->responseReceived(late));
+
+  obj.reset();
+  EXPECT_EQ(answers, 0);
+  while (queue.executeAll())
+  {
+  }
+  EXPECT_EQ(answers, 1);
+}
+
+/// @test
 /// Gives a caller the answer that is back before its call has been sent to the end: of a typed call, of one to a
 /// program with another version of the class, and of a call by name.
 /// @requirements(SEN-351)

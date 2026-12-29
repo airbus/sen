@@ -235,7 +235,11 @@ private:
   /// Says in the log that a received value does not fit here, once for each property or event.
   void warnOfReceivedValue(MemberHash id, const Type& type, const std::string& why) const;
 
+  /// Answers the calls that wait, as the connection is lost.
   virtual void cancelPendingCalls();
+
+  /// Answers each call that waits with an error. An answer that comes later finds nothing to answer.
+  void endPendingCalls(const std::string& why);
 
   /// Tells of a call that is not sent: the callback is given the error, or the log a line when there is none.
   template <typename R>

@@ -165,6 +165,8 @@ void NativeObject::setQueues(impl::WorkQueue* workQueue, impl::SerializableEvent
   }
 }
 
+bool NativeObject::hasWorkQueue() const noexcept { return workQueue_.load() != &impl::getDefaultWorkQueue(); }
+
 void NativeObject::senImplRemoveUntypedConnection(ConnId id, MemberHash memberHash)
 {
   std::scoped_lock<std::recursive_mutex> lock(eventCallbacksMutex_);

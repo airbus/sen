@@ -1,0 +1,21 @@
+load:
+  - name: ether
+    group: 10
+    discovery:
+      type: TcpDiscovery
+      value:
+        beamPeriod: 200 ms
+        beamExpiryTime: 1 s
+        hubAddress:
+          host: 127.0.0.1
+          port: 65454
+
+build:
+  - name: office_2
+    group: 2
+    freqHz: 100
+    imports: [open_calls]
+    objects:
+      - name: office2
+        class: open_calls.OfficeImpl
+        bus: session.bus

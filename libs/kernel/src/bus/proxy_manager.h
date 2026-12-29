@@ -82,6 +82,9 @@ private:
   void processPendingActions();
   void notifyGathered();
 
+  /// Destroys the proxies of the objects that went, and ends the open calls of those that nobody keeps.
+  void deleteOldProxies();
+
 private:
   using Lock = std::scoped_lock<std::recursive_mutex>;
   using Action = std::variant<ObjectAddition, ObjectRemoval>;
