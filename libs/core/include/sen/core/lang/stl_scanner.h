@@ -50,7 +50,7 @@ private:
 private:
   void scanToken();
   void addToken(StlTokenType type, const Var& value);
-  void error(const std::string& message) const;
+  [[noreturn]] void error(const std::string& message) const;
   void string(char endingChar);
   void comment();
   void ruler();

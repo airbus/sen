@@ -293,7 +293,8 @@ The `class` name is the class's **path in the FOM hierarchy**, not its Sen name:
 
 ### Properties
 
-`writable="true"` gives the property a public setter. The FOM decides everything else about it.
+`writable="true"` gives the property a public setter. Setting it from another process is always
+confirmed. The FOM decides everything else about it.
 
 ### Interactions
 

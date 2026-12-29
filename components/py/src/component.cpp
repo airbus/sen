@@ -8,6 +8,7 @@
 // component
 #include "component_api.h"
 #include "interpreter_obj.h"
+#include "script_functions.h"
 
 // sen
 #include "sen/core/base/duration.h"
@@ -31,6 +32,8 @@
 #include <pybind11/pytypes.h>
 
 // std
+#include <algorithm>
+#include <chrono>
 #include <exception>
 #include <functional>
 #include <map>
@@ -101,6 +104,10 @@ public:
     ModuleNode senModule;
     pybind11::module userModule;
 
+    // lets go of them on every way out, before the module and the interpreter end
+    const auto functions = std::make_shared<ScriptFunctions>();
+    const auto functionsGuard = makeScopeGuard([&functions]() { functions->releaseAll(); });
+
     // load our module to register our functions
     senModule.pyModule = pybind11::module_::import("sen");
 
@@ -119,7 +126,11 @@ public:
         return Err(kernel::ExecError {kernel::ErrorCategory::expectationsNotMet, err.what()});
       }
 
-      RunApi apiWrapper(&api, config_.freqHz, packageManager_.get());
+      // A wait checks its condition at the component's rate, but at least once a millisecond: a whole period at
+      // a low rate would hold every synchronous call that long.
+      const auto waitPause = std::min(Duration::fromHertz(config_.freqHz).toChrono(),
+                                      std::chrono::nanoseconds {std::chrono::milliseconds {1}});
+      RunApi apiWrapper(&api, Duration(waitPause), packageManager_.get(), functions);
       senModule.pyModule.attr("api") = apiWrapper;
 
       auto runFunction = getFunctionIfExists(userModule, "run");
@@ -206,6 +217,7 @@ public:
       {
         try
         {
+          senModule.pyModule.attr("api").cast<RunApi&>().enterStopFunction();
           stopFunction();
         }
         catch (pybind11::error_already_set& err)

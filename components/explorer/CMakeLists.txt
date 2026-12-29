@@ -121,6 +121,10 @@ sen_internal_configure_component(explorer)
 sen_internal_install(explorer_imgui)
 sen_internal_install(explorer)
 
+if(SEN_BUILD_TESTS)
+  add_subdirectory(test)
+endif()
+
 install(FILES ${PROJECT_SOURCE_DIR}/schemas/explorer.json DESTINATION schemas)
 
 # Install small helper script to make it user-friendly to start the sen explorer

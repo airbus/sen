@@ -181,6 +181,9 @@ public:
   /// Erases the associated data and stops monitoring the object.
   void stopMonitoring(ObjectId objectId, Transport& transport);
 
+  /// Stops monitoring all objects.
+  void stopAll(Transport& transport);
+
   /// Erases stored data of an object. Called when the timeout is reached for the object
   void eraseMonitoredData(ObjectId objectId);
 

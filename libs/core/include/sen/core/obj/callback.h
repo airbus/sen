@@ -48,7 +48,9 @@ namespace sen
 /// Information about an event emission.
 struct EventInfo
 {
-  TimeStamp creationTime;  ///< When was the event created, timestamped by the source.
+  /// The time of the commit that sent the event. An event that was emitted with Emit::now has the time of the commit
+  /// before it.
+  TimeStamp creationTime;
 };
 
 /// Information about a method call.

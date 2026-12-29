@@ -1,0 +1,6 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 100
+    module: dropped_query
+    imports: [py_open_query]

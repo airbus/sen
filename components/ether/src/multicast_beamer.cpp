@@ -11,9 +11,6 @@
 #include "beamer.h"
 #include "util.h"
 
-// sen
-#include "sen/core/base/assert.h"
-
 // generated code
 #include "stl/configuration.stl.h"
 
@@ -59,12 +56,18 @@ MulticastBeamer::~MulticastBeamer()
 
 void MulticastBeamer::sendBeam(const std::vector<uint8_t>& beam)
 {
-  auto sent = [](std::error_code ec, auto /* unused */)
+  // A beam that cannot be sent is dropped; the next one is sent as usual.
+  auto sent = [this](std::error_code ec, auto /* unused */)
   {
-    if (ec)
+    if (ec && !cannotSend_)
     {
-      throwRuntimeError(ec.message());
+      getLogger()->warn("discovery beams cannot be sent: {}", ec.message());
     }
+    else if (!ec && cannotSend_)
+    {
+      getLogger()->info("discovery beams are sent again");
+    }
+    cannotSend_ = static_cast<bool>(ec);
   };
 
   socket_.async_send_to(asio::buffer(beam), endpoint_, sent);

@@ -89,7 +89,7 @@ foreach(config_file ${configs})
   if(NOT
      config_file
      MATCHES
-     "/[0-9]+_+.*\.yaml"
+     "/[0-9]+_[^/]*[.]yaml$"
   )
     continue()
   endif()
@@ -136,4 +136,79 @@ foreach(config_file ${configs})
   append_test_env_modification(
     ${test_name} "PYTHONPATH=path_list_append:${PROJECT_SOURCE_DIR}/examples/config/10_python/scripts"
   )
+
+  # An error in a script's update() is logged and the run goes on.
+  if("py" IN_LIST _required_components)
+    set_tests_properties(${test_name} PROPERTIES FAIL_REGULAR_EXPRESSION "\\[py\\] \\[error\\]")
+  endif()
 endforeach()
+
+# The replayer's example plays what the recorder's example recorded. That recording comes from a run
+# that ends once the school has been recorded: --start-stop can end before anything is.
+if(TEST 6_recorder_2_recorder_school_smoke
+   AND TEST 7_replayer_1_replayer_school_smoke
+   AND SEN_BUILD_PY
+)
+  set(_school_dir ${CMAKE_CURRENT_BINARY_DIR}/school)
+  set(_test_dir ${CMAKE_CURRENT_LIST_DIR}/test)
+  file(MAKE_DIRECTORY ${_school_dir})
+
+  # The recorder makes a new one beside a recording that is there, and the old one is played.
+  add_test(NAME 6_recorder_clear_school COMMAND ${CMAKE_COMMAND} -E rm -rf ${_school_dir}/school_recording)
+  record_test_description(6_recorder_clear_school "Removes the recording that an earlier run left.")
+  set_tests_properties(
+    6_recorder_clear_school
+    PROPERTIES FIXTURES_SETUP
+               school_recording
+               LABELS
+               smoke
+  )
+
+  add_sen_run_smoke_test(
+    6_recorder_records_school
+    DESCRIPTION
+    "Runs the recorder's example until the school has been recorded for a while."
+    NO_START_STOP
+    CONFIG_FILE ${_test_dir}/record_school.yaml
+    WORKING_DIRECTORY ${_school_dir}
+  )
+  set_tests_properties(
+    6_recorder_records_school
+    PROPERTIES FIXTURES_SETUP
+               school_recording
+               DEPENDS
+               6_recorder_clear_school
+               TIMEOUT
+               60
+  )
+
+  add_sen_run_smoke_test(
+    7_replayer_plays_school
+    DESCRIPTION
+    "Runs the replayer's example until it has played the recording to its end."
+    NO_START_STOP
+    CONFIG_FILE ${_test_dir}/replay_school.yaml
+    WORKING_DIRECTORY ${_school_dir}
+  )
+  set_tests_properties(
+    7_replayer_plays_school
+    PROPERTIES FIXTURES_REQUIRED
+               school_recording
+               TIMEOUT
+               60
+  )
+
+  set_tests_properties(
+    7_replayer_1_replayer_school_smoke
+    PROPERTIES FIXTURES_REQUIRED
+               school_recording
+               WORKING_DIRECTORY
+               ${_school_dir}
+               FAIL_REGULAR_EXPRESSION
+               "did not start"
+  )
+
+  foreach(_test 6_recorder_records_school 7_replayer_plays_school)
+    append_test_env_modification(${_test} "PYTHONPATH=path_list_append:${_test_dir}")
+  endforeach()
+endif()

@@ -1,0 +1,6 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 100
+    module: kept_function
+    imports: [py_test_package]

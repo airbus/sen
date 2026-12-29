@@ -348,6 +348,7 @@ TEST(EventBuffer, produce)
   auto workQueue = WorkQueue(50, false);
   InstanceStorageType obj;
   example_class::makeExampleClassImpl2("obj1", {}, obj);
+  const TimeStamp commitTime {0};
 
   // basic (emit now, unicast)
   {
@@ -360,7 +361,7 @@ TEST(EventBuffer, produce)
 
     buffer.produce(Emit::now,
                    event.eventId,
-                   TimeStamp {0},
+                   &commitTime,
                    event.producerId,
                    TransportMode::unicast,
                    true,
@@ -383,7 +384,7 @@ TEST(EventBuffer, produce)
 
     buffer.produce(Emit::onCommit,
                    event.eventId,
-                   TimeStamp {0},
+                   &commitTime,
                    event.producerId,
                    TransportMode::confirmed,
                    true,

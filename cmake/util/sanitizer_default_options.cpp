@@ -6,9 +6,9 @@
 // =====================================================================================================================
 
 // The sanitizer runtimes call these at startup and take what they return as their defaults.
-// They exist because CMake's GoogleTestAddTests.cmake expands test properties unquoted, which
-// flattens a list-valued ENVIRONMENT and drops everything after its first entry. Compiled into
-// each binary, never offered from a library: the linker drops an unreferenced one silently.
+// They are for a program that is started by hand: ctest gives the tests theirs in the environment,
+// though before CMake 3.31 only the first. Compiled into each binary, never offered from a library:
+// the linker drops an unreferenced one silently.
 
 #if defined(SEN_ASAN_DEFAULT_OPTIONS)
 extern "C" const char* __asan_default_options() { return SEN_ASAN_DEFAULT_OPTIONS; }

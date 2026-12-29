@@ -46,6 +46,7 @@
 
 // std
 #include <cassert>
+#include <cinttypes>
 #include <cstdint>
 #include <cstring>
 #include <iomanip>
@@ -627,11 +628,11 @@ public:
         {
           if (integral->isSigned())
           {
-            ImGui::TextColored(numberColor, "%ld", value.getCopyAs<int64_t>());  // NOLINT
+            ImGui::TextColored(numberColor, "%" PRId64, value.getCopyAs<int64_t>());  // NOLINT
           }
           else
           {
-            ImGui::TextColored(numberColor, "%lu", value.getCopyAs<uint64_t>());  // NOLINT
+            ImGui::TextColored(numberColor, "%" PRIu64, value.getCopyAs<uint64_t>());  // NOLINT
           }
         }
         else
@@ -667,11 +668,11 @@ public:
           {
             if (integral->isSigned())
             {
-              ImGui::TextColored(numberColor, "%ld", value.getCopyAs<int64_t>());  // NOLINT
+              ImGui::TextColored(numberColor, "%" PRId64, value.getCopyAs<int64_t>());  // NOLINT
             }
             else
             {
-              ImGui::TextColored(numberColor, "%lu", value.getCopyAs<uint64_t>());  // NOLINT
+              ImGui::TextColored(numberColor, "%" PRIu64, value.getCopyAs<uint64_t>());  // NOLINT
             }
           }
           else

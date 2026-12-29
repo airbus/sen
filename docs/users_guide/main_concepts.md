@@ -68,6 +68,9 @@ Methods, properties and events can have a quality-of-service attribute that can 
   function calls. UDP unicast is used for inter-process method calls. UDP multicast is used for
   inter-process events.
 
+For a property, the attribute says how its changes are sent. Setting a **Read Write** property from
+another process is always confirmed.
+
 ![Screenshot](../assets/images/tcp_udp_light.svg#only-light){: style="width:250px; float: right;"}
 ![Screenshot](../assets/images/tcp_udp_dark.svg#only-dark){: style="width:250px; float: right;"}
 

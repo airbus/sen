@@ -1,0 +1,6 @@
+load:
+  - name: py
+    group: 3
+    freqHz: 0
+    module: sync_call_pace
+    imports: [py_test_package]

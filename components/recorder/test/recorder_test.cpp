@@ -11,6 +11,7 @@
 
 // sen
 #include "sen/core/base/numbers.h"
+#include "sen/core/base/timestamp.h"
 #include "sen/db/creation.h"
 #include "sen/db/deletion.h"
 #include "sen/db/event.h"
@@ -164,7 +165,8 @@ TEST(RecorderTest, AutoStartRecordsCreationAndDeletionEntries)
 
 /// @test
 /// Writes a property change entry holding the speed value 250 and an event entry holding the
-/// valueChanged argument 99.1 for a tracked object's updates.
+/// valueChanged argument 99.1 for a tracked object's updates. Both were sent with one commit, so
+/// both entries have its time.
 /// @requirements(SEN-364)
 TEST(RecorderTest, RecordsPropertyChangesAndEvents)
 {
@@ -185,6 +187,8 @@ TEST(RecorderTest, RecordsPropertyChangesAndEvents)
 
   bool foundPropertyChange = false;
   bool foundEvent = false;
+  sen::TimeStamp changeTime;
+  sen::TimeStamp eventTime;
   auto cursor = input.begin();
 
   while (!cursor.atEnd())
@@ -204,6 +208,7 @@ TEST(RecorderTest, RecordsPropertyChangesAndEvents)
       ASSERT_NE(change.getProperty(), nullptr);
       EXPECT_EQ(change.getProperty()->getName(), "speed");
       EXPECT_DOUBLE_EQ(change.getValueAsVariant().getCopyAs<float64_t>(), 250.0);
+      changeTime = entry.time;
       foundPropertyChange = true;
     }
 
@@ -217,12 +222,14 @@ TEST(RecorderTest, RecordsPropertyChangesAndEvents)
       const auto args = event.getArgsAsVariants();
       ASSERT_EQ(args.size(), 1U);
       EXPECT_DOUBLE_EQ(args[0].getCopyAs<float64_t>(), 99.1);
+      eventTime = entry.time;
       foundEvent = true;
     }
   }
 
   EXPECT_TRUE(foundPropertyChange) << "A property change entry should be written for speed updates";
   EXPECT_TRUE(foundEvent) << "An event entry should be written for emitted events";
+  EXPECT_EQ(eventTime, changeTime);
 }
 
 /// @test

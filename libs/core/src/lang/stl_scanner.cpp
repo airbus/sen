@@ -300,7 +300,12 @@ void StlScanner::addToken(StlTokenType type, const Var& value)
   tokens_.emplace_back(type, lexeme->second, value, current_);
 }
 
-void StlScanner::error(const std::string& message) const { ErrorReporter::report({}, message); }
+void StlScanner::error(const std::string& message) const
+{
+  // The reporter marks the character before the place given.
+  ErrorReporter::report({program_.c_str(), start_ + 1U}, message);
+  throw std::runtime_error(message);
+}
 
 bool StlScanner::match(char expected)
 {
@@ -348,7 +353,6 @@ void StlScanner::string(char endingChar)
   if (isAtEnd())
   {
     error("Unterminated string.");
-    return;
   }
 
   std::ignore = advance();  // the closing "

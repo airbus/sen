@@ -43,6 +43,8 @@ if(Python3_Development_FOUND)
             src/object_list_wrapper.cpp
             src/object_wrapper.h
             src/object_wrapper.cpp
+            src/script_functions.h
+            src/script_functions.cpp
             src/interpreter_obj.h
             src/interpreter_obj.cpp
     DEPS py_interface
