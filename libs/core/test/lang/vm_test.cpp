@@ -16,7 +16,9 @@
 // std
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -348,6 +350,38 @@ TEST(VmTest, AQueryWithTooManyVariablesDoesNotCompile)
 
   ASSERT_TRUE(result.isError()) << "a query naming 260 properties compiled";
   EXPECT_NE(result.getError().what.find("too many variables"), std::string::npos) << result.getError().what;
+}
+
+/// @test
+/// A chunk takes 256 constants, each under its own index, and refuses the next one.
+TEST(VmTest, AChunkTakesOneConstantPerIndex)
+{
+  Chunk chunk;
+  for (uint32_t i = 0U; i < stackMax; ++i)
+  {
+    ASSERT_EQ(chunk.addConstant(i), i);
+  }
+
+  EXPECT_EQ(extract<uint32_t>(chunk.getConstant(0U)), 0U);
+  EXPECT_EQ(extract<uint32_t>(chunk.getConstant(255U)), 255U);
+  EXPECT_THROW(std::ignore = chunk.addConstant(uint32_t {256U}), std::runtime_error);
+}
+
+/// @test
+/// A chunk takes 256 variables, each under its own index, and refuses the next one.
+TEST(VmTest, AChunkTakesOneVariablePerIndex)
+{
+  Chunk chunk;
+  EXPECT_TRUE(chunk.getVariables().empty());
+
+  for (uint32_t i = 0U; i < stackMax; ++i)
+  {
+    ASSERT_EQ(chunk.getOrRegisterVariable("property" + std::to_string(i)), i);
+  }
+
+  ASSERT_EQ(chunk.getVariables().size(), stackMax);
+  EXPECT_EQ(chunk.getVariables()[255U], "property255");
+  EXPECT_THROW(std::ignore = chunk.getOrRegisterVariable("property256"), std::runtime_error);
 }
 
 /// @test
