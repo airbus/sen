@@ -146,6 +146,10 @@ public:  // forwarding of local interests
                               bool notifyAboutExisting);
   void localSubscriberRemoved(ObjectProviderListener* listener, bool notifyAboutExisting);
 
+  /// Unregisters a proxy manager that is about to leave interestsOnOthers_. The list frees it
+  /// later, on any thread, and until then no provider may hold a pointer to it.
+  void stopListeningToAllParticipants(ProxyManager& proxyManager);
+
 public:  // remote interests
   void remoteSubscriberAdded(const std::shared_ptr<Interest>& interest,
                              RemoteParticipant* listener,

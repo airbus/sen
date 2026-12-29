@@ -22,6 +22,7 @@ add_sen_unit_test_suite(
   test_kernel/component_failure_test.cpp
   test_kernel/object_reentrancy_test.cpp
   test_kernel/stop_in_step_test.cpp
+  test_kernel/subscription_release_test.cpp
   LINK_DEPS
   sen::core
   sen::kernel
@@ -57,7 +58,7 @@ target_include_directories(
   PRIVATE ${spdlog_SOURCE_DIR}/include
 )
 
-target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue)
+target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue xenium::xenium)
 
 set_target_properties(
   kernel_test PROPERTIES FOLDER "test" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"

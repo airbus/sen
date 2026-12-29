@@ -584,6 +584,7 @@ void LocalParticipant::localSubscriberRemoved(const std::shared_ptr<Interest>& i
       // delete the manager if there are no listeners
       if (!proxyManager->hasListeners())
       {
+        stopListeningToAllParticipants(*proxyManager);
         interestsOnOthers_.erase(itr);
       }
       return;
@@ -624,11 +625,21 @@ void LocalParticipant::localSubscriberRemoved(ObjectProviderListener* listener, 
     {
       const auto toRemove = *it;
       ++it;
+      stopListeningToAllParticipants(*toRemove);
       interestsOnOthers_.erase(toRemove);
       continue;
     }
 
     ++it;
+  }
+}
+
+void LocalParticipant::stopListeningToAllParticipants(ProxyManager& proxyManager)
+{
+  std::lock_guard participantLock(participantsMutex_);
+  for (auto* participant: participants_)
+  {
+    proxyManager.stopListeningToParticipant(participant, false);
   }
 }
 
