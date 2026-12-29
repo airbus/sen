@@ -9,6 +9,7 @@
 
 // component
 #include "network_exclusion.h"
+#include "send_task.h"
 #include "shared_buffer_sequence.h"
 #include "stats.h"
 #include "util.h"
@@ -39,7 +40,6 @@
 #include <asio/ip/address.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/udp.hpp>
-#include <asio/post.hpp>
 #include <asio/socket_base.hpp>
 #include <asio/system_error.hpp>
 
@@ -272,7 +272,7 @@ void BusHandler::broadcast(MemBlockPtr&& data)
   auto hdr = makeHeaderBuffer(procId_, static_cast<uint32_t>(span.size()));
 
   outQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data)));
-  asio::post(io_, [this]() { maybeSend(); });
+  sendTask_.post(io_, [this]() { maybeSend(); });
 }
 
 void BusHandler::broadcast(MemBlockPtr&& data1, MemBlockPtr&& data2)
@@ -288,7 +288,7 @@ void BusHandler::broadcast(MemBlockPtr&& data1, MemBlockPtr&& data2)
   auto hdr = makeHeaderBuffer(procId_, static_cast<uint32_t>(span1.size() + span2.size()));
 
   outQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data1), std::move(data2)));
-  asio::post(io_, [this]() { maybeSend(); });
+  sendTask_.post(io_, [this]() { maybeSend(); });
 }
 
 void BusHandler::maybeSend()
@@ -312,7 +312,7 @@ void BusHandler::maybeSend()
         logger_->trace("bus {} udp socket: {}", getName(), err.what());
       }
     }
-    asio::post(io_, [this]() { maybeSend(); });
+    sendTask_.post(io_, [this]() { maybeSend(); });
   }
 }
 

@@ -14,6 +14,7 @@
 
 // component
 #include "output_queue.h"
+#include "send_task.h"
 #include "shared_buffer_sequence.h"
 
 // sen
@@ -166,6 +167,7 @@ private:
   asio::io_context& io_;
   std::array<OutMessage, bulkBufferSize> bulkBuffer_ {};
   TransportCounters& counters_;
+  SendTask sendTask_;
 };
 
 }  // namespace sen::components::ether
