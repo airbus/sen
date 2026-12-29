@@ -28,8 +28,15 @@
 #include "stl/db_test_class.stl.h"
 
 // std
+#include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <ios>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 namespace sen::db::test
@@ -51,6 +58,49 @@ public:
   ~TestObjImpl() override = default;
   using TestObjBase::valueChanged;
 };
+
+/// Where the first entry of an archive file starts: behind the magic number, the version and the kind of the file.
+constexpr std::streamoff firstEntryOffset = 9;
+
+/// A bound for a single request while a test reads an archive.
+constexpr std::size_t requestBound = 2U * 1024U * 1024U;
+
+/// Reads the number that an archive file holds at some place.
+[[nodiscard]] inline uint32_t readUInt32At(const std::filesystem::path& filePath, std::streamoff offset)
+{
+  std::array<char, 4U> bytes {};
+  std::ifstream file(filePath, std::ios::binary);
+  file.seekg(offset);
+  if (!file.read(bytes.data(), bytes.size()))
+  {
+    throw std::runtime_error("the file ends before that place");
+  }
+
+  uint32_t value = 0U;
+  for (auto byte = bytes.rbegin(); byte != bytes.rend(); ++byte)
+  {
+    value = (value << 8U) | static_cast<uint8_t>(*byte);
+  }
+  return value;
+}
+
+/// Damages an archive file: replaces the number that it holds at some place.
+inline void writeUInt32At(const std::filesystem::path& filePath, std::streamoff offset, uint32_t value)
+{
+  std::array<char, 4U> bytes {};
+  for (auto& byte: bytes)
+  {
+    byte = static_cast<char>(value & 0xffU);
+    value >>= 8U;
+  }
+
+  std::fstream file(filePath, std::ios::binary | std::ios::in | std::ios::out);
+  file.seekp(offset);
+  if (!file.write(bytes.data(), bytes.size()))
+  {
+    throw std::runtime_error("the file could not be changed");
+  }
+}
 
 struct SingleClassSetup
 {
