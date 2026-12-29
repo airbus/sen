@@ -6,10 +6,13 @@
 // =====================================================================================================================
 
 // component
+#include "closed_connection.h"
 #include "discovery.h"
 #include "ether_transport.h"
+#include "log_lines.h"
 #include "network_exclusion.h"
 #include "network_footprint.h"
+#include "silent_listener.h"
 
 // sen
 #include "sen/core/base/memory_block.h"
@@ -23,6 +26,7 @@
 // generated code
 #include "stl/configuration.stl.h"
 #include "stl/sen/kernel/basic_types.stl.h"
+#include "stl/sen/kernel/network_footprint.stl.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -44,6 +48,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <tuple>
@@ -76,6 +81,44 @@ protected:
   {
     return std::make_unique<EtherTransport>(
       config_, "etherTransportTest", "etherTransportTest", discovery_, nullptr, exclusions_, runtimeFootprint_);
+  }
+
+  /// A transport that can also hold connections.
+  [[nodiscard]] std::unique_ptr<EtherTransport> makeConnectingTransport() const
+  {
+    return std::make_unique<EtherTransport>(config_,
+                                            "etherTransportTest",
+                                            "etherTransportTest",
+                                            discovery_,
+                                            kernel::getDefaultTracerFactory()("etherTransportTest"),
+                                            exclusions_,
+                                            runtimeFootprint_);
+  }
+
+  /// Changes the configuration as if its network card had gone away, on the transport's thread, which reads it.
+  void loseTheCard(EtherTransport& transport)
+  {
+    std::promise<void> done;
+    std::ignore = transport.startTimer(std::chrono::milliseconds(0),
+                                       [&]()
+                                       {
+                                         config_.networkDevice = "noSuchCard";
+                                         done.set_value();
+                                       });
+    done.get_future().wait();
+  }
+
+  /// Where the running transport accepts connections.
+  [[nodiscard]] uint16_t getAcceptorPort() const
+  {
+    for (const auto& port: runtimeFootprint_->snapshot().ports)
+    {
+      if (port.kind == kernel::NetworkFootprintPortKind::tcpAcceptor && port.value.has_value())
+      {
+        return std::get<uint16_t>(*port.value);
+      }
+    }
+    throw std::logic_error("the transport accepts no connections");
   }
 
 private:
@@ -240,40 +283,6 @@ TEST_F(EtherTransportTest, TimerOperationsRemainSafeDuringShutdown)
   EXPECT_LE(callbacks, timerCount);
 }
 
-/// Gives the transport its buffers, and takes no notice of what arrives.
-class SilentListener final: public kernel::TransportListener
-{
-public:
-  ByteBufferManager& getBufferManager() override { return buffers_; }
-  void remoteProcessLost(kernel::ProcessId /*who*/) override {}
-  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
-                                  const kernel::ProcessInfo& /*processInfo*/,
-                                  kernel::BusId /*bus*/,
-                                  std::string /*busName*/) override
-  {
-  }
-  void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
-                                kernel::BusId /*bus*/,
-                                std::string /*busName*/) override
-  {
-  }
-  void remoteBroadcastMessageReceived(kernel::BusId /*busId*/,
-                                      Span<const uint8_t> /*msg*/,
-                                      ByteBufferHandle /*buffer*/) override
-  {
-  }
-  void remoteMessageReceived(ObjectOwnerId /*to*/,
-                             kernel::BusId /*busId*/,
-                             Span<const uint8_t> /*msg*/,
-                             ByteBufferHandle /*buffer*/,
-                             bool /*ensureNotDropped*/) override
-  {
-  }
-
-private:
-  ByteBufferManager buffers_;
-};
-
 /// A transport that has joined bus 7, whose group is 239.255.0.50, port 50997.
 class EtherTransportSendTest: public ::testing::Test
 {
@@ -421,5 +430,28 @@ TEST_F(EtherTransportSendTest, ABestEffortMessageIsOneDatagramUpToTheIpv4Limit)
   std::ignore = send(smallData);
   EXPECT_EQ(next(), busHeaderSize + kernelHeaderSize + smallData);
 }
+
+#ifdef __linux__
+
+/// @test
+/// A connection that cannot be bound to the network card is closed with a warning, and the next one is accepted again.
+TEST_F(EtherTransportTest, GoesOnAcceptingWhenItsCardIsGone)
+{
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeConnectingTransport();
+  transport->start(&listener);
+  loseTheCard(*transport);
+
+  asio::io_context io;
+  EXPECT_TRUE(isClosedByTheOther(io, getAcceptorPort()));
+  EXPECT_TRUE(isClosedByTheOther(io, getAcceptorPort()));
+
+  transport->stop();  // the last line may come after the last close
+  EXPECT_EQ(log.count("closed a connection from another program"), 2U);
+  EXPECT_EQ(log.count("i/o thread error"), 0U);
+}
+
+#endif
 
 }  // namespace sen::components::ether

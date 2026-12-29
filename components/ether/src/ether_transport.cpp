@@ -42,6 +42,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -480,7 +481,16 @@ void EtherTransport::processConnected(asio::ip::tcp::socket socket)
   getLogger()->debug("EtherTransport: process connected");
 
   // create the process handler, and make it wait until ready before doing anything else
-  processes_.push_back(ProcessHandler::make(this, listener_, std::move(socket), *io_, *tracer_));
+  try
+  {
+    processes_.push_back(ProcessHandler::make(this, listener_, std::move(socket), *io_, *tracer_));
+  }
+  catch (const std::exception& error)
+  {
+    // an exception would leave asio's run loop through a handler
+    getLogger()->warn("closed a connection from another program, which could not be prepared: {}", error.what());
+    return;
+  }
   processes_.back()->startHandlingIncomingConnection();
 }
 

@@ -13,9 +13,6 @@
 // sen
 #include "sen/core/base/duration.h"
 
-// stl
-#include "stl/configuration.stl.h"
-
 // asio
 #include <asio/io_context.hpp>
 #include <asio/ip/tcp.hpp>
@@ -28,10 +25,7 @@ class TcpBeamer final: public BeamerBase
   SEN_NOCOPY_NOMOVE(TcpBeamer)
 
 public:
-  explicit TcpBeamer(asio::io_context& io,
-                     asio::ip::tcp::socket& socket,
-                     ::sen::Duration beamPeriod,
-                     const Configuration& config);
+  explicit TcpBeamer(asio::io_context& io, asio::ip::tcp::socket& socket, ::sen::Duration beamPeriod);
   ~TcpBeamer() final;
 
 public:

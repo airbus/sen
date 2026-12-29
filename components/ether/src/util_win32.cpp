@@ -78,7 +78,6 @@ std::vector<NetworkInterfaceInfo> getLocalInterfaces(const Configuration& config
             if (!config.networkDevice.has_value() || config.networkDevice.value() == info.deviceName)
             {
               res.emplace_back(std::move(info));
-              res.emplace_back();  // NOLINT NOSONAR
             }
             break;
           }

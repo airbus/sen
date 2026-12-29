@@ -64,24 +64,25 @@ DiscoverySystem::DiscoverySystem(const Configuration& config, asio::io_context& 
   auto lost = [this](const kernel::ProcessInfo& processInfo) { removeBeam(processInfo); };
 
   std::visit(
-    ::sen::Overloaded {
-      [&](const MulticastDiscovery& /*discovery*/)
-      {
-        beamTracker_ = std::make_shared<MulticastBeamTracker>(io_, config, std::move(found), std::move(lost));
+    ::sen::Overloaded {[&](const MulticastDiscovery& /*discovery*/)
+                       {
+                         beamTracker_ =
+                           std::make_shared<MulticastBeamTracker>(io_, config, std::move(found), std::move(lost));
 
-        beamer_ = std::make_shared<MulticastBeamer>(io_, config);
-      },
-      [&](const TcpDiscovery& discovery)
-      {
-        auto tracker = std::make_shared<TcpBeamTracker>(io_, config, std::move(found), std::move(lost));
-        auto beamer = std::make_shared<TcpBeamer>(io_, tracker->getSocket(), discovery.beamPeriod, config);
+                         beamer_ = std::make_shared<MulticastBeamer>(io_, config);
+                       },
+                       [&](const TcpDiscovery& discovery)
+                       {
+                         auto tracker =
+                           std::make_shared<TcpBeamTracker>(io_, config, std::move(found), std::move(lost));
+                         auto beamer = std::make_shared<TcpBeamer>(io_, tracker->getSocket(), discovery.beamPeriod);
 
-        tracker->onConnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(true); });
-        tracker->onDisconnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(false); });
+                         tracker->onConnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(true); });
+                         tracker->onDisconnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(false); });
 
-        beamTracker_ = tracker;
-        beamer_ = beamer;
-      }},
+                         beamTracker_ = tracker;
+                         beamer_ = beamer;
+                       }},
     config.discovery);
 }
 
