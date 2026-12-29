@@ -352,7 +352,14 @@ void ProcessHandler::operator()(Hello&& msg)
   udpOutQueue_.configureTracing(info_.hostName + "." + info_.appName + ".udp.out", &tracer_);
 
   // store the udp endpoint for non-reliable comms
-  udpEndpoint_.address(tcpSocket_.remote_endpoint().address());
+  asio::error_code error;
+  const auto peer = tcpSocket_.remote_endpoint(error);
+  if (error)  // it left right after its hello
+  {
+    onDisconnected(error);
+    return;
+  }
+  udpEndpoint_.address(peer.address());
   udpEndpoint_.port(msg.udpPort);
 
   logger_->debug("{} → hello → {}", getInfo().appName, transport_->getOwnInfo().appName);

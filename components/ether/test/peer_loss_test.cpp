@@ -38,7 +38,8 @@
 #include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/tcp.hpp>
-#include <asio/read.hpp>   // NOLINT(misc-include-cleaner): declares asio::read, used below
+#include <asio/read.hpp>  // NOLINT(misc-include-cleaner): declares asio::read, used below
+#include <asio/socket_base.hpp>
 #include <asio/write.hpp>  // NOLINT(misc-include-cleaner): declares asio::write, used below
 
 // std
@@ -375,6 +376,29 @@ TEST_F(PeerLoss, APeerOfAnotherKernelVersionIsReportedLostOnce)
 
   ASSERT_TRUE(isClosedByTheTransport(peer));
   EXPECT_EQ(waitForLosses().size(), 1U);
+}
+
+/// @test
+/// A peer that is gone before its connection is set up is reported lost once.
+TEST_F(PeerLoss, APeerThatLeavesWhileItConnectsIsReportedLost)
+{
+  auto leaving = open();
+  auto other = connect(2U);
+
+  // on the network thread, so the hello is read only after the connection has ended
+  getListener().setReactions(
+    [&]()
+    {
+      sendControlMessage(leaving, ControlMessage(makeHello(1U)));
+      leaving.set_option(asio::socket_base::linger(true, 0));  // close with a reset
+      leaving.close();
+    },
+    {});
+  sendControlMessage(other, ControlMessage(BusJoined {1U, 7U, "bus"}));
+
+  ASSERT_EQ(waitForLosses().size(), 1U);
+  auto next = connect(3U);
+  EXPECT_TRUE(next.is_open());
 }
 
 /// @test
