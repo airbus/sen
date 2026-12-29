@@ -66,6 +66,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -123,6 +124,10 @@ template <typename T>
 /// Timeout for an object to be completely resolved (type and state) after this participant is notified that the object
 /// has been published remotely. Used to prevent the buffering of updates in the consumer from getting out of control.
 constexpr std::chrono::steady_clock::duration remoteObjectResolutionTimeout = std::chrono::seconds(5);
+
+/// The largest best-effort call or answer. An IPv4 datagram holds 65,507 bytes, and the transport puts 8 of its own in
+/// front.
+constexpr std::size_t maxBestEffortCallSize = 65507U - 8U;
 
 }  // namespace
 
@@ -538,13 +543,11 @@ void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std
 
       auto remoteAddress = us->getRemoteAddress(ownerId);
 
+      // Making the header can change the mode, so it is made before the send reads the mode.
+      auto header = us->makeMethodCallHeader(
+        mode, us->ownerAddress_.id, objectId, methodId, currentCallId, static_cast<uint32_t>(argsSpan.size()), meta);
       noteCall(currentCallId);
-      us->sendToBus(
-        remoteAddress,
-        mode,
-        us->makeMethodCallHeader(
-          mode, us->ownerAddress_.id, objectId, methodId, currentCallId, static_cast<uint32_t>(argsSpan.size()), meta),
-        std::forward<decltype(argsBuffer)>(argsBuffer));
+      us->sendToBus(remoteAddress, mode, std::move(header), std::forward<decltype(argsBuffer)>(argsBuffer));
 
       return Ok(currentCallId);
     }
@@ -1043,10 +1046,12 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
               call(retValOut);
               const auto returnBufferSize = static_cast<uint32_t>(returnBuffer->size());
 
-              // send back the result
+              // send back the result, confirmed if it is too large for best effort
+              auto header = us->makeMethodResponseHeader(objectId, ticketId, returnBufferSize);
+              const bool isTooLarge = header->size() + returnBufferSize > maxBestEffortCallSize;
               us->sendToBus(responseAddress,
-                            mode,
-                            us->makeMethodResponseHeader(objectId, ticketId, returnBufferSize),
+                            isTooLarge ? TransportMode::confirmed : mode,
+                            std::move(header),
                             std::move(returnBuffer));
             }
             catch (const std::logic_error& err)
@@ -2401,13 +2406,15 @@ MemBlockPtr RemoteParticipant::makeMethodCallHeader(TransportMode& mode,
 
   // if too large for best effort, change to confirmed mode
   if (const auto totalSize = hdr->size() + argsBufferSize;
-      category == MessageCategory::runtimeMethodCallBestEffort && totalSize > maxBestEffortMessageSize)
+      category == MessageCategory::runtimeMethodCallBestEffort && totalSize > maxBestEffortCallSize)
   {
+    // the class is the other program's, which may not have the method
+    const auto* method = classType->searchMethodById(methodId);
     logger_->warn(
       "Cannot send method call {} on object {} (class {}) over best effort - arguments are too long ({} "
       "bytes). "
       "Defaulting to confirmed transport",
-      classType->searchMethodById(methodId)->getName(),
+      method != nullptr ? method->getName() : std::string_view {"<unknown>"},
       objectId.get(),
       classType->getQualifiedName(),
       totalSize);

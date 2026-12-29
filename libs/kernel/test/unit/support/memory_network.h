@@ -33,6 +33,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -278,6 +279,12 @@ private:
       for (const auto& part: parts)
       {
         bytes.insert(bytes.end(), part.begin(), part.end());
+      }
+
+      // An IPv4 datagram cannot carry a larger best-effort message behind the transport's own header.
+      if (mode != TransportMode::confirmed && bytes.size() > 65499U)
+      {
+        throw std::runtime_error("a best-effort message cannot be this large");
       }
 
       const std::lock_guard lock(network_.mutex_);

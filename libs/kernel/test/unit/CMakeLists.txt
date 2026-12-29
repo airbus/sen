@@ -60,7 +60,7 @@ sen_add_build_info(kernel_test kernel_test)
 
 sen_generate_cpp(
   TARGET kernel_test
-  STL_FILES test_kernel/stl/my_class.stl test_kernel/stl/checked.stl
+  STL_FILES test_kernel/stl/my_class.stl test_kernel/stl/checked.stl test_kernel/stl/inbox.stl
   CODEGEN_SETTINGS test_kernel/stl/codegen_settings.json
   GEN_HDR_FILES public_generated_files
 )
