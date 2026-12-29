@@ -29,6 +29,7 @@
 
 // std
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -129,6 +130,7 @@ private:
 
 private:
   void readUdpMessage();
+  void takeUdpDatagram(kernel::TransportListener::ByteBufferHandle buffer, std::size_t bytesReceived);
   void busMessageReceived(Span<const uint8_t> receivedData,
                           kernel::TransportListener::ByteBufferHandle buffer,
                           bool ensureNotDropped);

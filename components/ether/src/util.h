@@ -20,6 +20,8 @@
 #include <spdlog/logger.h>
 
 // asio
+#include <asio/buffer.hpp>
+#include <asio/error_code.hpp>
 #include <asio/ip/address.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/tcp.hpp>
@@ -30,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace sen::components::ether
@@ -122,6 +125,35 @@ struct BeamInfo
   EnpointList endpoints;
   std::optional<asio::ip::address_v4> sender {std::nullopt};  // where it came from, which a discovery hub does not tell
 };
+
+/// Datagrams one read takes at most, the one that woke it included. The limit lets the thread go back to sending.
+constexpr std::size_t datagramsPerRead = 64U;
+
+/// Reads the datagrams that wait in `socket`, without waiting for more, and gives each to `take` in its own buffer.
+template <typename Take>
+void readWaitingDatagrams(asio::ip::udp::socket& socket,
+                          kernel::TransportListener::ByteBufferManager& buffers,
+                          spdlog::logger& logger,
+                          const Take& take)
+{
+  for (std::size_t taken = 1U; taken < datagramsPerRead; ++taken)
+  {
+    asio::error_code error;
+    if (socket.available(error) == 0U || error)
+    {
+      return;
+    }
+
+    auto buffer = buffers.getBuffer(kernel::maxBestEffortMessageSize);
+    const auto size = socket.receive(asio::buffer(buffer->data(), buffer->size()), 0, error);
+    if (error)
+    {
+      logger.warn("transport error on UDP read: {}", error.message());
+      return;
+    }
+    take(std::move(buffer), size);
+  }
+}
 
 /// The endpoints of a beam, the most promising one first, as one that leads nowhere can cost more than a minute. That
 /// is the one the beam came from, then those in a network of this computer, then the others as they are listed. An
