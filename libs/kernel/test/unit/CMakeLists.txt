@@ -30,6 +30,7 @@ add_sen_unit_test_suite(
   shared_library_name_test.cpp
   step_duration_test.cpp
   type_specs_utils_test.cpp
+  bus/best_effort_room_test.cpp
   test_kernel/test_kernel_test.cpp
   test_kernel/checked_property_test.cpp
   test_kernel/component_failure_test.cpp

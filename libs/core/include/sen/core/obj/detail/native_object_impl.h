@@ -172,7 +172,7 @@ inline void writePropertyToStream(uint32_t id, MaybeRef<T> val, BufferProvider p
 {
   const auto valueSize = SerializationTraits<T>::serializedSize(val);
 
-  auto writer = provider(getSerializedSize(id) + getSerializedSize(valueSize));
+  auto writer = provider(getSerializedSize(id) + getSerializedSize(valueSize) + valueSize);
   OutputStream out(writer);
 
   writePropertyToStream<T>(id, valueSize, val, out);
