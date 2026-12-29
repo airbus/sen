@@ -195,6 +195,11 @@ Python: enum 'sen.my_package.MyEnum.first' has the value 'first'
 The value is the enumerator's name, not its ordinal. Sen converts that name back when the value
 crosses into a Sen object, so passing an integer in its place fails rather than being interpreted.
 
+Reading a property gives you the enumerator's number, not its name. In an STL package that is 0 for
+the first enumerator, 1 for the second, and so on. In a package made from a FOM it is the value the
+FOM gives. Compare what you read with that number, because
+`obj.myProperty == sen.my_package.MyEnum.first` is always false.
+
 ## Making your script fully sequential
 
 During testing, you might be in the need of performing fully sequential calls.
