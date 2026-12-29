@@ -227,8 +227,11 @@ Protected Member Functions</h2></td></tr>
 <tr class="memdesc:aea615965daadcf48ee9cc73f6458a22e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called by EventBuffer when emitting an event.  <br /></td></tr>
 <tr class="memitem:a7668489996d769ce974a848d8f221a23" id="r_a7668489996d769ce974a848d8f221a23"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7668489996d769ce974a848d8f221a23">addWorkToQueue</a> (<a class="el" href="namespacesen_1_1std__util.html#aaea089b38ac05157e62c53d1e4489f70">sen::std_util::move_only_function</a>&lt; void()&gt; &amp;&amp;call, bool forcePush) const</td></tr>
 <tr class="memdesc:a7668489996d769ce974a848d8f221a23"><td class="mdescLeft">&#160;</td><td class="mdescRight">Queues a function (no specific task) into the work queue.  <br /></td></tr>
+<tr class="memitem:ae38ba94b3ecf4a40a59e49077a536e54" id="r_ae38ba94b3ecf4a40a59e49077a536e54"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae38ba94b3ecf4a40a59e49077a536e54">senImplNoteNextValueSet</a> () noexcept</td></tr>
+<tr class="memdesc:ae38ba94b3ecf4a40a59e49077a536e54"><td class="mdescLeft">&#160;</td><td class="mdescRight">Notes that the next commit changes a value. Called under the writer lock.  <br /></td></tr>
 <tr class="memitem:aad2bdba5919a03a4a677ec67f7a9565f" id="r_aad2bdba5919a03a4a677ec67f7a9565f"><td class="memItemLeft">impl::SerializableEventQueue *&#160;</td><td class="memItemRight"><a class="el" href="#aad2bdba5919a03a4a677ec67f7a9565f">getOutputEventQueue</a> () noexcept</td></tr>
 <tr class="memitem:a7f7fdbf57f3bb3eba1540e1691bba679" id="r_a7f7fdbf57f3bb3eba1540e1691bba679"><td class="memItemLeft">std::lock_guard&lt; std::shared_mutex &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7f7fdbf57f3bb3eba1540e1691bba679">createWriterLock</a> () const</td></tr>
+<tr class="memdesc:a7f7fdbf57f3bb3eba1540e1691bba679"><td class="mdescLeft">&#160;</td><td class="mdescRight">Locks the object to set a value, and notes that the next commit changes one.  <br /></td></tr>
 <tr class="memitem:a36cf7f935b7d764fa393e1639dcee987" id="r_a36cf7f935b7d764fa393e1639dcee987"><td class="memItemLeft">std::shared_lock&lt; std::shared_mutex &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a36cf7f935b7d764fa393e1639dcee987">createReaderLock</a> () const</td></tr>
 <tr class="memitem:a38127dd558952753f13678ceb5d32773" id="r_a38127dd558952753f13678ceb5d32773"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_object.html#a38127dd558952753f13678ceb5d32773">senImplRemoveTypedConnection</a> (ConnId id)=0</td></tr>
 <tr class="memitem:a289c891eb13f712d62435c70d8ca08af" id="r_a289c891eb13f712d62435c70d8ca08af"><td class="memItemLeft">ObjectId&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_object.html#a289c891eb13f712d62435c70d8ca08af">senImplMakeId</a> (std::string_view objectName) const</td></tr>
@@ -262,6 +265,7 @@ Friends</h2></td></tr>
 <tr class="memitem:a0e44ac6ac84b84dda0c3cb32a117603f" id="r_a0e44ac6ac84b84dda0c3cb32a117603f"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#a0e44ac6ac84b84dda0c3cb32a117603f">kernel::impl::LocalParticipant</a></td></tr>
 <tr class="memitem:a0ed948a7fb3a736a7756acd657ebed4c" id="r_a0ed948a7fb3a736a7756acd657ebed4c"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#a0ed948a7fb3a736a7756acd657ebed4c">kernel::impl::Runner</a></td></tr>
 <tr class="memitem:acc0e43a93f949b089f70eb823a45bf84" id="r_acc0e43a93f949b089f70eb823a45bf84"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#acc0e43a93f949b089f70eb823a45bf84">kernel::impl::ObjectUpdate</a></td></tr>
+<tr class="memitem:acf6f27adae71ff57983d8d01ea080f19" id="r_acf6f27adae71ff57983d8d01ea080f19"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#acf6f27adae71ff57983d8d01ea080f19">NativeObjectTestAccess</a></td></tr>
 <tr class="memitem:adbd2813d3cb2a36fcaae5ee279fc062f" id="r_adbd2813d3cb2a36fcaae5ee279fc062f"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#adbd2813d3cb2a36fcaae5ee279fc062f">kernel::PipelineComponent</a></td></tr>
 <tr class="memitem:ad84936b122b2b1a60237bd72e1356d0b" id="r_ad84936b122b2b1a60237bd72e1356d0b"><td class="memItemLeft">impl::WorkQueue *&#160;</td><td class="memItemRight"><a class="el" href="#ad84936b122b2b1a60237bd72e1356d0b">impl::getWorkQueue</a> (<a class="el" href="#a304866b2e1aabc1d42cb87362dabe0ec">NativeObject</a> *object) noexcept</td></tr>
 </table>
@@ -1521,6 +1525,33 @@ template&lt;typename... T&gt; </div>
 
 </div>
 </div>
+<a id="ae38ba94b3ecf4a40a59e49077a536e54" name="ae38ba94b3ecf4a40a59e49077a536e54"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae38ba94b3ecf4a40a59e49077a536e54">&#9670;&#160;</a></span>senImplNoteNextValueSet()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::NativeObject::senImplNoteNextValueSet </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel protected">protected</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Notes that the next commit changes a value. Called under the writer lock. </p>
+
+</div>
+</div>
 <a id="aad2bdba5919a03a4a677ec67f7a9565f" name="aad2bdba5919a03a4a677ec67f7a9565f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aad2bdba5919a03a4a677ec67f7a9565f">&#9670;&#160;</a></span>getOutputEventQueue()</h2>
 
@@ -1568,6 +1599,8 @@ template&lt;typename... T&gt; </div>
   </tr>
 </table>
 </div><div class="memdoc">
+
+<p>Locks the object to set a value, and notes that the next commit changes one. </p>
 
 </div>
 </div>
@@ -2077,6 +2110,28 @@ template&lt;typename... T&gt; </div>
       <table class="memname">
         <tr>
           <td class="memname">friend class kernel::impl::ObjectUpdate</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel friend">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="acf6f27adae71ff57983d8d01ea080f19" name="acf6f27adae71ff57983d8d01ea080f19"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acf6f27adae71ff57983d8d01ea080f19">&#9670;&#160;</a></span>NativeObjectTestAccess</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">friend class NativeObjectTestAccess</td>
         </tr>
       </table>
   </td>

@@ -52,7 +52,7 @@ var searchData=
   ['postunloadcleanup_49',['postUnloadCleanup',['../classsen_1_1kernel_1_1_component.html#a151af4d3ca60b4ac669113581001b835',1,'sen::kernel::Component']]],
   ['precommit_50',['preCommit',['../classsen_1_1_native_object.html#a0acbf376b1a67249bed8e0a16127bb5f',1,'sen::NativeObject']]],
   ['predrain_51',['preDrain',['../classsen_1_1_native_object.html#a213fa87b1ac6fd440262c2d0c033ace0',1,'sen::NativeObject']]],
-  ['preload_52',['preload',['../classsen_1_1kernel_1_1_component.html#a3a8effa8491e5882725c3daf24a6edb4',1,'sen::kernel::Component']]],
+  ['preload_52',['preload',['../classsen_1_1kernel_1_1_component.html#a3a8effa8491e5882725c3daf24a6edb4',1,'sen::kernel::Component::preload()'],['../classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html#a1dd726d2ca6520274f1effb42ff32d3a',1,'sen::kernel::test::MemoryNetwork::Connector::preload()']]],
   ['preloadapi_53',['PreloadApi',['../classsen_1_1kernel_1_1_preload_api.html',1,'sen::kernel::PreloadApi'],['../classsen_1_1kernel_1_1_kernel.html#a70933dc6098adccd48fd6321535c132c',1,'sen::kernel::Kernel::PreloadApi()'],['../classsen_1_1kernel_1_1_preload_api.html#a0b62c17ef06303ca4216459692b2d8ff',1,'sen::kernel::PreloadApi::PreloadApi()']]],
   ['premult_54',['preMult',['../classsen_1_1util_1_1_mat3.html#a639d2c788688342fe786ed88bbb4f107',1,'sen::util::Mat3::preMult(const Mat3 &amp;other)'],['../classsen_1_1util_1_1_mat3.html#afed76c13a8a8bfef41821ed489361dd2',1,'sen::util::Mat3::preMult(const Vec3&lt; T &gt; &amp;vec) const noexcept']]],
   ['preparecurrentthreadforcrashreports_55',['prepareCurrentThreadForCrashReports',['../classsen_1_1kernel_1_1_kernel_api.html#a530c652b886f1b851ffdd5ee21b836fb',1,'sen::kernel::KernelApi']]],

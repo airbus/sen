@@ -1,0 +1,5 @@
+<map id="sen::kernel::test::MemoryNetwork::Connector" name="sen::kernel::test::MemoryNetwork::Connector">
+<area shape="rect" id="Node000001" title="Gives its kernel a transport on the network." alt="" coords="5,319,184,459"/>
+<area shape="rect" id="Node000002" href="$classsen_1_1kernel_1_1_component.html" title="Base class for implementing sen kernel components." alt="" coords="18,5,171,271"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="97,284,97,319,92,319,92,284"/>
+</map>

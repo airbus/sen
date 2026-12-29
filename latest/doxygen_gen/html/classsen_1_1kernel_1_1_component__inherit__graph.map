@@ -1,5 +1,7 @@
 <map id="sen::kernel::Component" name="sen::kernel::Component">
-<area shape="rect" id="Node000001" title="Base class for implementing sen kernel components." alt="" coords="18,5,171,271"/>
+<area shape="rect" id="Node000001" title="Base class for implementing sen kernel components." alt="" coords="119,5,273,271"/>
 <area shape="rect" id="Node000002" href="$classsen_1_1kernel_1_1_test_component.html" title="Convenience class for using lambdas instead of inheritance when defining test components." alt="" coords="5,319,184,524"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="97,285,97,319,92,319,92,285"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="146,285,134,319,129,318,141,283"/>
+<area shape="rect" id="Node000003" href="$classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network." alt="" coords="208,351,387,491"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="251,283,275,350,270,352,246,285"/>
 </map>

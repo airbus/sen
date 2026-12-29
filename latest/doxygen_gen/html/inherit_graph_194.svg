@@ -11,9 +11,9 @@
 <!-- Node0 -->
 <g id="Node000000" class="node">
 <title>Node0</title>
-<g id="a_Node000000"><a xlink:href="classsen_1_1_scope_guard.html" target="_top" xlink:title="Runs the function object F on destruction.">
+<g id="a_Node000000"><a xlink:href="classsen_1_1_result_3_01void_00_01_e_01_4.html" target="_top" xlink:title="Specialization for Results that just hold error data.">
 <polygon fill="white" stroke="#666666" points="116,-19 0,-19 0,0 116,0 116,-19"/>
-<text text-anchor="middle" x="58" y="-7" font-family="Helvetica,sans-Serif" font-size="10.00">sen::ScopeGuard&lt; F &gt;</text>
+<text text-anchor="middle" x="58" y="-7" font-family="Helvetica,sans-Serif" font-size="10.00">sen::Result&lt; void, E &gt;</text>
 </a>
 </g>
 </g>

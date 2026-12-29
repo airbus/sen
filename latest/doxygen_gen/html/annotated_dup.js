@@ -71,6 +71,9 @@ var annotated_dup =
         [ "TypstOptions", "namespacesen_1_1gen.html#structsen_1_1gen_1_1_typst_options", "namespacesen_1_1gen_structsen_1_1gen_1_1_typst_options_dup" ]
       ] ],
       [ "kernel", "namespacesen_1_1kernel.html", [
+        [ "test", "namespacesen_1_1kernel_1_1test.html", [
+          [ "MemoryNetwork", "classsen_1_1kernel_1_1test_1_1_memory_network.html", "classsen_1_1kernel_1_1test_1_1_memory_network" ]
+        ] ],
         [ "Bootloader", "classsen_1_1kernel_1_1_bootloader.html", "classsen_1_1kernel_1_1_bootloader" ],
         [ "BusId", "structsen_1_1kernel_1_1_bus_id.html", "structsen_1_1kernel_1_1_bus_id" ],
         [ "Component", "classsen_1_1kernel_1_1_component.html", "classsen_1_1kernel_1_1_component" ],
@@ -279,6 +282,7 @@ var annotated_dup =
       [ "MethodSpec", "structsen_1_1_method_spec.html", "structsen_1_1_method_spec" ],
       [ "MuxedProviderListener", "classsen_1_1_muxed_provider_listener.html", "classsen_1_1_muxed_provider_listener" ],
       [ "NativeObject", "classsen_1_1_native_object.html", "classsen_1_1_native_object" ],
+      [ "NativeObjectTestAccess", "classsen_1_1_native_object_test_access.html", null ],
       [ "NativeType", "classsen_1_1_native_type.html", "classsen_1_1_native_type" ],
       [ "NonPropertyRelated", "group__types.html#structsen_1_1_non_property_related", null ],
       [ "NumericType", "classsen_1_1_numeric_type.html", "classsen_1_1_numeric_type" ],

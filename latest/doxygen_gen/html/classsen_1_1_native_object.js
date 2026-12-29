@@ -39,6 +39,7 @@ var classsen_1_1_native_object =
     [ "senImplProduceEvent", "classsen_1_1_native_object.html#ab14591993936184e7e9e2191fe6abac0", null ],
     [ "senImplEventEmitted", "classsen_1_1_native_object.html#aea615965daadcf48ee9cc73f6458a22e", null ],
     [ "addWorkToQueue", "classsen_1_1_native_object.html#a7668489996d769ce974a848d8f221a23", null ],
+    [ "senImplNoteNextValueSet", "classsen_1_1_native_object.html#ae38ba94b3ecf4a40a59e49077a536e54", null ],
     [ "getOutputEventQueue", "classsen_1_1_native_object.html#aad2bdba5919a03a4a677ec67f7a9565f", null ],
     [ "createWriterLock", "classsen_1_1_native_object.html#a7f7fdbf57f3bb3eba1540e1691bba679", null ],
     [ "createReaderLock", "classsen_1_1_native_object.html#a36cf7f935b7d764fa393e1639dcee987", null ],
@@ -59,6 +60,7 @@ var classsen_1_1_native_object =
     [ "kernel::impl::LocalParticipant", "classsen_1_1_native_object.html#a0e44ac6ac84b84dda0c3cb32a117603f", null ],
     [ "kernel::impl::Runner", "classsen_1_1_native_object.html#a0ed948a7fb3a736a7756acd657ebed4c", null ],
     [ "kernel::impl::ObjectUpdate", "classsen_1_1_native_object.html#acc0e43a93f949b089f70eb823a45bf84", null ],
+    [ "NativeObjectTestAccess", "classsen_1_1_native_object.html#acf6f27adae71ff57983d8d01ea080f19", null ],
     [ "kernel::PipelineComponent", "classsen_1_1_native_object.html#adbd2813d3cb2a36fcaae5ee279fc062f", null ],
     [ "impl::getWorkQueue", "classsen_1_1_native_object.html#ad84936b122b2b1a60237bd72e1356d0b", null ]
 ];

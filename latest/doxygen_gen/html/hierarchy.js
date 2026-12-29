@@ -41,7 +41,8 @@ var hierarchy =
     [ "sen::lang::CodeLocation", "group__lang.html#structsen_1_1lang_1_1_code_location", null ],
     [ "sen::lang::VM::CompileError", "classsen_1_1lang_1_1_v_m.html#structsen_1_1lang_1_1_v_m_1_1_compile_error", null ],
     [ "sen::kernel::Component", "classsen_1_1kernel_1_1_component.html", [
-      [ "sen::kernel::TestComponent", "classsen_1_1kernel_1_1_test_component.html", null ]
+      [ "sen::kernel::TestComponent", "classsen_1_1kernel_1_1_test_component.html", null ],
+      [ "sen::kernel::test::MemoryNetwork::Connector", "classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html", null ]
     ] ],
     [ "sen::kernel::ComponentContext", "group__kernel.html#structsen_1_1kernel_1_1_component_context", null ],
     [ "sen::kernel::ComponentMonitoringInfo", "namespacesen_1_1kernel.html#structsen_1_1kernel_1_1_component_monitoring_info", null ],
@@ -204,6 +205,7 @@ var hierarchy =
       [ "sen::FixedMemoryBlock", "classsen_1_1_fixed_memory_block.html", null ],
       [ "sen::ResizableHeapBlock", "classsen_1_1_resizable_heap_block.html", null ]
     ] ],
+    [ "sen::kernel::test::MemoryNetwork", "classsen_1_1kernel_1_1test_1_1_memory_network.html", null ],
     [ "sen::MetaTypeTrait&lt; T &gt;", "group__traits.html#structsen_1_1_meta_type_trait", null ],
     [ "sen::MetaTypeTrait&lt; Duration &gt;", "structsen_1_1_meta_type_trait_3_01_duration_01_4.html", null ],
     [ "sen::MetaTypeTrait&lt; TimeStamp &gt;", "structsen_1_1_meta_type_trait_3_01_time_stamp_01_4.html", null ],
@@ -215,6 +217,7 @@ var hierarchy =
       [ "sen::std_util::detail::MoveOnlyFunctionImpl< ResultType(ArgTypes...) GENERATE_WITH_CV GENERATE_WITH_REF NOEXCEPT_SPECIFIER >", "classsen_1_1std__util_1_1detail_1_1_move_only_function_impl_3_01_result_type_07_arg_types_8_8_8_e1791c2d0ac6611c5c45d4bd5dec2ff0.html", null ]
     ] ],
     [ "sen::std_util::detail::MoveOnlyFunctionImpl&lt; Signature &gt;", "namespacesen_1_1std__util_1_1detail.html#classsen_1_1std__util_1_1detail_1_1_move_only_function_impl", null ],
+    [ "sen::NativeObjectTestAccess", "classsen_1_1_native_object_test_access.html", null ],
     [ "sen::gen::detail::Node", "classsen_1_1gen_1_1detail_1_1_node.html", null ],
     [ "sen::NonPropertyRelated", "group__types.html#structsen_1_1_non_property_related", null ],
     [ "sen::kernel::KernelConfig::ObjectConfig", "classsen_1_1kernel_1_1_kernel_config.html#structsen_1_1kernel_1_1_kernel_config_1_1_object_config", null ],
@@ -322,12 +325,6 @@ var hierarchy =
     ] ],
     [ "sen::StaticVectorBase&lt; T &gt;", "classsen_1_1_static_vector_base.html", [
       [ "sen::StaticVector< T, s >", "classsen_1_1_static_vector.html", null ]
-    ] ],
-    [ "sen::StaticVectorBase&lt; std::string &gt;", "classsen_1_1_static_vector_base.html", [
-      [ "sen::StaticVector< std::string, stackMax >", "classsen_1_1_static_vector.html", null ]
-    ] ],
-    [ "sen::StaticVectorBase&lt; Value &gt;", "classsen_1_1_static_vector_base.html", [
-      [ "sen::StaticVector< Value, stackMax >", "classsen_1_1_static_vector.html", null ]
     ] ],
     [ "sen::lang::StlArgStatement", "group__lang.html#structsen_1_1lang_1_1_stl_arg_statement", null ],
     [ "sen::lang::StlArrayStatement", "group__lang.html#structsen_1_1lang_1_1_stl_array_statement", null ],
