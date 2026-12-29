@@ -21,11 +21,15 @@
 #include "sen/core/obj/native_object.h"
 #include "sen/core/obj/object.h"
 
+// spdlog
+#include <spdlog/spdlog.h>
+
 // std
 #include <algorithm>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -197,7 +201,20 @@ void NativeObjectProxy::drainInputs()
 
 void NativeObjectProxy::sendWork(std::function<void()>&& work, bool forcePush) const
 {
-  owner_->addWorkToQueue(std::move(work), forcePush);
+  // The owner refuses a value with an exception on its own thread. It is logged here with the owner's name.
+  owner_->addWorkToQueue(
+    [owner = owner_, work = std::move(work)]()
+    {
+      try
+      {
+        work();
+      }
+      catch (const std::runtime_error& err)
+      {
+        spdlog::warn("object {} refused a value set by another component: {}", owner->getName(), err.what());
+      }
+    },
+    forcePush);
 }
 
 }  // namespace sen::impl

@@ -1,0 +1,9 @@
+{
+  "classes": {
+    "test.Checked": {
+      "checkedProperties": [
+        "level"
+      ]
+    }
+  }
+}

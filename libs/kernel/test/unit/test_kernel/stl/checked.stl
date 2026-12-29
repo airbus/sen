@@ -1,0 +1,7 @@
+package test;
+
+// a class whose owner decides on each value set from outside
+class Checked
+{
+  var level : i32 [writable, confirmed];
+}
