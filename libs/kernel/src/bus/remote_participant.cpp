@@ -1115,8 +1115,11 @@ void RemoteParticipant::remoteInterestStarted(InterestStarted& msg)
   {
     // The peer keeps waiting for objects that will never arrive, and the only trace is this line,
     // so it carries what identifies the interest on both sides.
-    logger_->error(
-      "RP {}: refused remote interest {} for query '{}': {}", getDebugName(), msg.id, msg.query, err.what());
+    logger_->error("RP {}: refused remote interest {} for query '{}': {}",
+                   getDebugName(),
+                   msg.id,
+                   shownInLog(msg.query),
+                   shownInLog(err.what()));
   }
 }
 

@@ -26,6 +26,7 @@
 #include <gtest/gtest.h>
 
 // std
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -340,6 +341,93 @@ TEST(Interest, make_ThrowsOnCompileError)
   const sen::CustomTypeRegistry types;
 
   EXPECT_ANY_THROW({ std::ignore = Interest::make("SELECT rpr.Aircraft FROM se.env WHERE 30 > ", types); });
+}
+
+/// @test
+/// A condition has a limit for its levels and one for its operators. One beyond them is refused, and one that people
+/// write is not.
+/// @requirements(SEN-363)
+TEST(Interest, make_ThrowsOnAConditionBeyondItsLimits)
+{
+  const sen::CustomTypeRegistry types;
+  const auto make = [&types](const std::string& condition)
+  { std::ignore = Interest::make("SELECT * FROM se.env WHERE " + condition, types); };
+  const auto repeat = [](const std::string& text, std::size_t times)
+  {
+    std::string result;
+    for (std::size_t i = 0U; i < times; ++i)
+    {
+      result += text;
+    }
+    return result;
+  };
+
+  EXPECT_NO_THROW(make("x > 1" + repeat(" AND x > 1", 100U)));
+  constexpr std::size_t mostLevels = 64U;
+  EXPECT_NO_THROW(make(repeat("(", mostLevels) + "x > 1" + repeat(")", mostLevels)));
+  EXPECT_ANY_THROW(make(repeat("(", mostLevels + 1U) + "x > 1" + repeat(")", mostLevels + 1U)));
+  EXPECT_NO_THROW(make(repeat("NOT ", mostLevels) + "x"));
+  EXPECT_ANY_THROW(make(repeat("NOT ", mostLevels + 1U) + "x"));
+
+  constexpr std::size_t mostOperators = 256U;
+  for (const std::string op: {" OR ", " AND ", " == ", " < ", " + ", " * "})
+  {
+    // the first one stands between two plain values and is not counted
+    EXPECT_NO_THROW(make("x" + repeat(op + "x", mostOperators + 1U))) << op;
+    EXPECT_ANY_THROW(make("x" + repeat(op + "x", mostOperators + 2U))) << op;
+  }
+
+  // as many names as a condition can have, each with a value of its own
+  std::string names = "name == \"0\"";
+  for (std::size_t i = 1U; i < 256U; ++i)
+  {
+    names += " OR name == \"" + std::to_string(i) + "\"";
+  }
+  EXPECT_NO_THROW(make(names));
+
+  constexpr std::size_t far = 1000U;
+  EXPECT_ANY_THROW(make(repeat("(", far)));
+  EXPECT_ANY_THROW(make(repeat("(", far) + "x > 1" + repeat(")", far)));
+  EXPECT_ANY_THROW(make(repeat("NOT ", far) + "x"));
+  EXPECT_ANY_THROW(make(repeat("- ", far) + "1 > x"));
+  EXPECT_ANY_THROW(make("x" + repeat(" AND x", far)));
+  EXPECT_ANY_THROW(make("x" + repeat(" OR x", far)));
+  EXPECT_ANY_THROW(make("x" + repeat(" + x", far) + " > 1"));
+  EXPECT_ANY_THROW(make("x" + repeat(" * x", far) + " > 1"));
+  EXPECT_ANY_THROW(make("x" + repeat(" == x", far)));
+}
+
+/// @test
+/// An error in a condition that is far longer than people write is printed with what stands around it, and the mark
+/// stands under the place.
+/// @requirements(SEN-363)
+TEST(Interest, make_PrintsOnlyWhatStandsAroundAnError)
+{
+  const sen::CustomTypeRegistry types;
+  const auto print = [&types](const std::string& condition)
+  {
+    testing::internal::CaptureStdout();
+    EXPECT_ANY_THROW({ std::ignore = Interest::make("SELECT * FROM se.env WHERE " + condition, types); });
+    return testing::internal::GetCapturedStdout();
+  };
+
+  const std::string name(100000U, 'y');
+  constexpr std::size_t enough = 2000U;
+  EXPECT_LT(print("x " + name).size(), enough);
+  EXPECT_LT(print(name + " > 1 x").size(), enough);
+
+  std::string condition;
+  for (int index = 0; index < 100; ++index)
+  {
+    condition += "x > 1 AND ";
+  }
+  const auto printed = print(std::string(condition).append("< 2 AND ").append(condition).append("x > 1"));
+  EXPECT_LT(printed.size(), enough);
+  const auto line = printed.find('\n') + 1U;
+  const auto marks = printed.find('\n', line) + 1U;
+  const auto mark = printed.find('^', marks);
+  ASSERT_NE(mark, std::string::npos) << printed;
+  EXPECT_EQ(printed.at(line + mark - marks), '<') << printed;
 }
 
 /// @test

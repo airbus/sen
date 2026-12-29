@@ -18,7 +18,9 @@
 
 // std
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace sen::kernel::impl
@@ -90,6 +92,18 @@ inline void writeEventToStream(OutputStream& out, const ::sen::impl::Serializabl
   out.writeUInt32(serializableEvent.serializedSize);
 
   serializableEvent.serializeFunc(out);
+}
+
+/// A query, or what is wrong with it, as a line of the log shows it: whole when people wrote it, cut when it is far
+/// longer.
+[[nodiscard]] inline std::string shownInLog(const std::string& text)
+{
+  constexpr std::size_t mostShown = 500U;
+  if (text.size() <= mostShown)
+  {
+    return text;
+  }
+  return text.substr(0U, mostShown) + "... (" + std::to_string(text.size()) + " characters)";
 }
 
 struct EventFromStream

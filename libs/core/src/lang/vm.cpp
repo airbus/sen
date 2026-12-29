@@ -216,41 +216,29 @@ public:
 
   void operator()(const StlInExpr& expr)
   {
+    // the left side is worked out once and stays below the answers until one of them decides
+    std::visit(*this, expr.lhs->value);
+
     std::vector<int> offsets;
     offsets.reserve(expr.set.size());
 
-    // The whole test leaves one value, which an operator around it takes.
-    const auto joinWithPrevious = [&](uint8_t op)
+    for (const auto& elem: expr.set)
     {
       if (!offsets.empty())
       {
-        emitByte(op);
+        emitByte(OpCode::opPop);
       }
-    };
-
-    for (const auto& elem: expr.set)
-    {
-      std::visit(*this, expr.lhs->value);
       std::visit(*this, elem->value);
 
-      if (expr.notIn)
-      {
-        emitByte(OpCode::opNotEqual);
-        joinWithPrevious(OpCode::opAnd);
-        offsets.push_back(emitJump(OpCode::opJumpIfFalse));
-      }
-      else
-      {
-        emitByte(OpCode::opEqual);
-        joinWithPrevious(OpCode::opOr);
-        offsets.push_back(emitJump(OpCode::opJumpIfTrue));
-      }
+      emitByte(expr.notIn ? OpCode::opNotEqualToBelow : OpCode::opEqualToBelow);
+      offsets.push_back(emitJump(expr.notIn ? OpCode::opJumpIfFalse : OpCode::opJumpIfTrue));
     }
 
     for (auto offset: offsets)
     {
       patchJump(offset);
     }
+    emitByte(OpCode::opPopBelow);
   }
 
 private:
@@ -430,7 +418,16 @@ bool compare(const Value& a, const Value& b, C op)  // NOLINT
 
 const uint8_t* Chunk::code() const noexcept { return code_.data(); }
 
-void Chunk::addCode(uint8_t byte) { code_.push_back(byte); }
+void Chunk::addCode(uint8_t byte)
+{
+  // no jump reaches further
+  constexpr std::size_t maxCode = std::numeric_limits<uint16_t>::max();
+  if (code_.size() >= maxCode)
+  {
+    sen::throwRuntimeError("The condition is too long");
+  }
+  code_.push_back(byte);
+}
 
 void Chunk::patch(std::size_t offset, uint8_t byte) { code_.at(offset) = byte; }
 
@@ -498,6 +495,14 @@ std::size_t Chunk::disassembleInstruction(std::size_t offset) const
       return printVariableInstruction(offset);
     case OpCode::opBetween:
       return printSimpleInstruction("between", offset);
+    case OpCode::opEqualToBelow:
+      return printSimpleInstruction("equal_to_below", offset);
+    case OpCode::opNotEqualToBelow:
+      return printSimpleInstruction("not_equal_to_below", offset);
+    case OpCode::opPop:
+      return printSimpleInstruction("pop", offset);
+    case OpCode::opPopBelow:
+      return printSimpleInstruction("pop_below", offset);
 
     default:
       printf("Unknown opcode %d\n", instruction);  // NOLINT
@@ -749,6 +754,22 @@ Result<Value, VM::RuntimeError> VM::run()
         between();
         break;
 
+      case OpCode::opEqualToBelow:
+        equalToBelow();
+        break;
+
+      case OpCode::opNotEqualToBelow:
+        notEqualToBelow();
+        break;
+
+      case OpCode::opPop:
+        std::ignore = pop();
+        break;
+
+      case OpCode::opPopBelow:
+        popBelow();
+        break;
+
       default:
         return Err(RuntimeError {"invalid instruction"});
     }
@@ -964,6 +985,24 @@ void VM::between()
   push(compare(val, min, std::greater_equal {}) && compare(val, max, std::less_equal {}));
 }
 
+void VM::equalToBelow()
+{
+  const auto b = pop();
+  comparisonOperation(stack_.top(), b, std::equal_to<>());
+}
+
+void VM::notEqualToBelow()
+{
+  const auto b = pop();
+  comparisonOperation(stack_.top(), b, std::not_equal_to<>());
+}
+
+void VM::popBelow()
+{
+  auto top = pop();
+  stack_.top() = std::move(top);
+}
+
 void VM::push(Value value)
 {
   // push_back on a full StaticVector reports by returning, and std::stack::push discards that, so
@@ -978,7 +1017,7 @@ void VM::push(Value value)
 
 Value VM::pop()
 {
-  auto top = stack_.top();
+  auto top = std::move(stack_.top());
   stack_.pop();
   return top;
 }

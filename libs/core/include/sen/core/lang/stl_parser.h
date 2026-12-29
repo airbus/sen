@@ -14,6 +14,7 @@
 #include "sen/core/lang/stl_token.h"
 
 // std
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -94,6 +95,17 @@ private:  // utility
   [[nodiscard]] ParseError error(const StlToken& token, const std::string& message) const;
   void checkNotReserved(const StlToken& token);
 
+private:  // the limits of a condition
+  static constexpr std::size_t maxOperators = 256U;
+  static constexpr std::size_t maxNesting = 64U;
+
+  /// One between two plain values makes no condition deeper and is not counted, so a condition can still ask for as
+  /// many names as it can hold.
+  void countOperator(const StlExpr& lhs, const StlExpr& rhs);
+
+  /// Parses a part inside another one.
+  [[nodiscard]] std::shared_ptr<StlExpr> nested(std::shared_ptr<StlExpr> (StlParser::*part)());
+
 private:  // others
   void classOrInterfaceMembers(StlInterfaceStatement& statement);
   void classParents(StlClassStatement& statement);
@@ -107,6 +119,8 @@ private:  // others
 private:
   const StlTokenList& tokens_;
   std::size_t current_ = 0U;
+  std::size_t operators_ = 0U;
+  std::size_t nesting_ = 0U;
   std::vector<StlToken> previousComment_;
 };
 

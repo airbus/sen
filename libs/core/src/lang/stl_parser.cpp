@@ -1068,6 +1068,28 @@ BusNameStatement StlParser::busNameStatement()
 
 std::shared_ptr<StlExpr> StlParser::expression() { return logicOr(); }
 
+void StlParser::countOperator(const StlExpr& lhs, const StlExpr& rhs)
+{
+  const auto isPlain = [](const StlExpr& expr)
+  { return std::holds_alternative<StlVariableExpr>(expr.value) || std::holds_alternative<StlLiteralExpr>(expr.value); };
+
+  if (!(isPlain(lhs) && isPlain(rhs)) && ++operators_ > maxOperators)
+  {
+    throw error(peek(), "The condition has too many operators");
+  }
+}
+
+std::shared_ptr<StlExpr> StlParser::nested(std::shared_ptr<StlExpr> (StlParser::*part)())
+{
+  if (++nesting_ > maxNesting)
+  {
+    throw error(peek(), "The condition is nested too deep");
+  }
+  auto expr = (this->*part)();
+  --nesting_;
+  return expr;
+}
+
 std::shared_ptr<StlExpr> StlParser::logicOr()
 {
   auto expr = logicAnd();
@@ -1075,6 +1097,7 @@ std::shared_ptr<StlExpr> StlParser::logicOr()
   while (match({StlTokenType::keywordOr}))
   {
     auto rhs = logicAnd();
+    countOperator(*expr, *rhs);
     expr = std::make_shared<StlExpr>(StlExpr {StlExprVal {StlLogicalExpr {expr, StlLogicalOperator::logicalOr, rhs}}});
   }
 
@@ -1088,6 +1111,7 @@ std::shared_ptr<StlExpr> StlParser::logicAnd()
   while (match({StlTokenType::keywordAnd}))
   {
     auto rhs = equality();
+    countOperator(*expr, *rhs);
     expr = std::make_shared<StlExpr>(StlExpr {StlExprVal {StlLogicalExpr {expr, StlLogicalOperator::logicalAnd, rhs}}});
   }
 
@@ -1103,6 +1127,7 @@ std::shared_ptr<StlExpr> StlParser::equality()
   {
     auto op = previous().type() == StlTokenType::bangEqual ? StlBinaryOperator::ne : StlBinaryOperator::eq;
     auto rhs = comparison();
+    countOperator(*expr, *rhs);
     expr = std::make_shared<StlExpr>(StlExpr {StlExprVal {StlBinaryExpr {expr, op, rhs}}});
   }
 
@@ -1199,6 +1224,7 @@ std::shared_ptr<StlExpr> StlParser::comparison()
       }
 
       auto rhs = term();
+      countOperator(*expr, *rhs);
       expr = std::make_shared<StlExpr>(StlExpr {StlExprVal {StlBinaryExpr {expr, op, rhs}}});
     }
   }
@@ -1214,6 +1240,7 @@ std::shared_ptr<StlExpr> StlParser::term()
   {
     auto op = previous().type() == StlTokenType::minus ? StlBinaryOperator::subtract : StlBinaryOperator::add;
     auto rhs = factor();
+    countOperator(*expr, *rhs);
     expr = std::make_shared<StlExpr>(StlExpr {StlExprVal {StlBinaryExpr {expr, op, rhs}}});
   }
 
@@ -1228,6 +1255,7 @@ std::shared_ptr<StlExpr> StlParser::factor()
   {
     auto op = previous().type() == StlTokenType::slash ? StlBinaryOperator::divide : StlBinaryOperator::multiply;
     auto rhs = unary();
+    countOperator(*expr, *rhs);
     expr = std::make_shared<StlExpr>(StlExpr {StlExprVal {StlBinaryExpr {expr, op, rhs}}});
   }
 
@@ -1239,7 +1267,7 @@ std::shared_ptr<StlExpr> StlParser::unary()
   if (match({StlTokenType::bang, StlTokenType::minus, StlTokenType::keywordNot}))
   {
     auto op = previous().type() == StlTokenType::minus ? StlUnaryOperator::negate : StlUnaryOperator::logicalNot;
-    auto rhs = unary();
+    auto rhs = nested(&StlParser::unary);
     return std::make_shared<StlExpr>(StlExpr {StlExprVal {StlUnaryExpr {op, rhs}}});
   }
 
@@ -1264,7 +1292,7 @@ std::shared_ptr<StlExpr> StlParser::primary()
 
   if (match({StlTokenType::leftParen}))
   {
-    auto expr = expression();
+    auto expr = nested(&StlParser::expression);
     std::ignore = consume(StlTokenType::rightParen, {"expecting ')' after expression."});
     return std::make_shared<StlExpr>(StlExpr {StlExprVal {StlGroupingExpr {expr}}});
   }
