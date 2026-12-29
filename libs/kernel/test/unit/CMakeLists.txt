@@ -11,6 +11,7 @@ add_sen_unit_test_suite(
   bus/event_delivery_test.cpp
   bus/object_name_test.cpp
   bus/pending_object_test.cpp
+  bus/proxy_manager_test.cpp
   bus/remote_call_test.cpp
   bus/remote_interest_handler_test.cpp
   bus/session_start_test.cpp
@@ -71,7 +72,7 @@ target_include_directories(
   PRIVATE ${spdlog_SOURCE_DIR}/include
 )
 
-target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue)
+target_link_libraries(kernel_test PRIVATE concurrentqueue::concurrentqueue xenium::xenium)
 
 # test_kernel_test.cpp loads this package by its name.
 add_dependencies(kernel_test my_package)

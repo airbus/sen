@@ -182,13 +182,12 @@ void ProxyManager::processPendingActions()
         },
         [this](const ObjectRemoval& removal)
         {
-          // try to find a proxy, and remove it if present
-          presentProxiesList_.erase(removal.objectid);
-
-          // remove it from presentObjects_
+          // only its owner removes an object
           if (const auto presentObjectsItr = presentObjects_.find(removal.objectid);
-              presentObjectsItr != presentObjects_.end())
+              presentObjectsItr != presentObjects_.end() &&
+              getObjectOwnerId(presentObjectsItr->second) == removal.ownerId)
           {
+            presentProxiesList_.erase(removal.objectid);
             additionsToDelete_.insert(*presentObjectsItr);
             presentObjects_.erase(presentObjectsItr);
 

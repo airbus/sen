@@ -1234,6 +1234,7 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
       ObjectRemoval removal;
       removal.interestId = interestId;
       removal.objectid = ObjectId(elem);
+      removal.ownerId = ownerAddress_.id;
       removals.push_back(removal);
     }
 
