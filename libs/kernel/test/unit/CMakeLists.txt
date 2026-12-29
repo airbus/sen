@@ -16,6 +16,7 @@ add_sen_unit_test_suite(
   precision_sleeper_test.cpp
   runner_schedule_test.cpp
   runtime_pacing_test.cpp
+  shared_library_name_test.cpp
   step_duration_test.cpp
   type_specs_utils_test.cpp
   test_kernel/test_kernel_test.cpp
