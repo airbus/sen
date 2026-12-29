@@ -325,6 +325,12 @@ void BusHandler::readMessage()
 
   auto cb = [us = shared_from_this(), buffer = std::move(nextBuffer)](const auto& err, auto bytesReceived) mutable
   {
+    // the bus was left while this message waited
+    if (!us->socket_.is_open())
+    {
+      return;
+    }
+
     if (err)
     {
       // log only if we get a strange error

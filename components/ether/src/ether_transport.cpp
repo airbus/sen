@@ -36,6 +36,7 @@
 #include <asio/io_context.hpp>
 #include <asio/ip/basic_endpoint.hpp>
 #include <asio/ip/tcp.hpp>
+#include <asio/post.hpp>
 
 // std
 #include <algorithm>
@@ -709,6 +710,10 @@ void EtherTransport::localParticipantLeftBus(ObjectOwnerId participant, kernel::
       if (busItr->second.multicastHandler)
       {
         runtimeFootprintState_->removeBus(runtimeFootprintTransportId_, bus.get());
+
+        // The pending read keeps the handler, and with it the socket, alive. The socket is closed on
+        // the transport's own thread, which runs every other operation on it.
+        asio::post(*io_, [handler = std::move(busItr->second.multicastHandler)]() { handler->stop(); });
       }
       localBuses_.erase(busItr);
     }

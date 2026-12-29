@@ -576,6 +576,232 @@ TEST_F(EtherTransportSendTest, ABestEffortMessageIsOneDatagramUpToTheIpv4Limit)
   EXPECT_EQ(next(), busHeaderSize + kernelHeaderSize + smallData);
 }
 
+namespace
+{
+
+/// Counts the broadcasts that reach it. They arrive on the transport's own thread.
+class CountingListener final: public kernel::TransportListener
+{
+public:
+  ByteBufferManager& getBufferManager() override { return bufferManager_; }
+
+  void remoteProcessLost(kernel::ProcessId /*who*/) override {}
+
+  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
+                                  const kernel::ProcessInfo& /*processInfo*/,
+                                  kernel::BusId /*bus*/,
+                                  std::string /*busName*/) override
+  {
+  }
+
+  void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
+                                kernel::BusId /*bus*/,
+                                std::string /*busName*/) override
+  {
+  }
+
+  void remoteBroadcastMessageReceived(kernel::BusId /*busId*/,
+                                      Span<const uint8_t> /*msg*/,
+                                      ByteBufferHandle /*buffer*/) override
+  {
+    heard_.fetch_add(1U);
+  }
+
+  void remoteMessageReceived(ObjectOwnerId /*to*/,
+                             kernel::BusId /*busId*/,
+                             Span<const uint8_t> /*msg*/,
+                             ByteBufferHandle /*buffer*/,
+                             bool /*ensureNotDropped*/) override
+  {
+  }
+
+  [[nodiscard]] std::size_t heard() const noexcept { return heard_.load(); }
+
+private:
+  ByteBufferManager bufferManager_;
+  std::atomic<std::size_t> heard_ {0U};
+};
+
+/// A transport of a session whose buses use multicast, and a socket that speaks on their group as
+/// another program on this machine would. The range holds one address, so every bus has it.
+class EtherTransportBusTest: public testing::Test
+{
+protected:
+  static constexpr const char* busGroup = "239.255.0.47";
+
+  EtherTransportBusTest()
+    : discovery_(DiscoverySystem::make(config_, discoveryIo_))
+    , runtimeFootprint_(std::make_shared<RuntimeNetworkFootprintState>(config_, exclusions_))
+  {
+  }
+
+  void SetUp() override
+  {
+    transport_ = std::make_unique<EtherTransport>(config_,
+                                                  "etherTransportBusTest",
+                                                  "etherTransportBusTest",
+                                                  discovery_,
+                                                  kernel::getDefaultTracerFactory()("etherTransportBusTest"),
+                                                  exclusions_,
+                                                  runtimeFootprint_);
+    transport_->start(&listener_);
+    speaker_.open(asio::ip::udp::v4());
+  }
+
+  void TearDown() override { transport_->stop(); }
+
+  void join() { transport_->localParticipantJoinedBus(ObjectOwnerId {2U}, bus_, "demo"); }
+  void leave() { transport_->localParticipantLeftBus(ObjectOwnerId {2U}, bus_, "demo"); }
+
+  /// Sends what the bus handler of another program would send: its process, the size of what
+  /// follows, and that.
+  void speak(std::size_t times)
+  {
+    std::vector<uint8_t> datagram;
+    ResizableBufferWriter writer(datagram);
+    OutputStream out(writer);
+    out.writeUInt32(transport_->getOwnInfo().processId + 1U);
+    out.writeUInt32(4U);
+    out.writeUInt32(0U);
+
+    const asio::ip::udp::endpoint group(asio::ip::make_address_v4(busGroup), busPort_);
+    for (std::size_t i = 0U; i < times; ++i)
+    {
+      speaker_.send_to(asio::buffer(datagram), group);
+    }
+  }
+
+  /// Speaks until something more is heard, ten seconds at most.
+  [[nodiscard]] bool isHeard()
+  {
+    const auto before = listener_.heard();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+      speak(1U);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      if (listener_.heard() > before)
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Speaks so many times, each time when the one before has been heard, and returns how often it was heard in all.
+  [[nodiscard]] std::size_t hearEach(std::size_t times)
+  {
+    const auto before = heardWhenQuiet();
+    for (std::size_t i = 0U; i < times; ++i)
+    {
+      const auto last = listener_.heard();
+      speak(1U);
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+      while (listener_.heard() == last && std::chrono::steady_clock::now() < deadline)
+      {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      }
+    }
+    return heardWhenQuiet() - before;
+  }
+
+  /// Speaks until nothing of it is heard, ten seconds at most.
+  [[nodiscard]] bool isNotHeardAnyMore()
+  {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+      const auto before = heardWhenQuiet();
+      speak(20U);
+      if (heardWhenQuiet() == before)
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// What has been heard once nothing more comes for a while.
+  [[nodiscard]] std::size_t heardWhenQuiet() const
+  {
+    auto heard = listener_.heard();
+    for (auto last = heard + 1U; last != heard;)
+    {
+      last = heard;
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+      heard = listener_.heard();
+    }
+    return heard;
+  }
+
+  /// A port that is free on this machine: tests that run side by side must not hear each other.
+  [[nodiscard]] static uint16_t pickFreeUdpPort()
+  {
+    asio::io_context io;
+    const asio::ip::udp::socket socket(io, asio::ip::udp::endpoint(asio::ip::udp::v4(), 0U));
+    return socket.local_endpoint().port();
+  }
+
+  [[nodiscard]] static Configuration makeConfiguration(uint16_t busPort)
+  {
+    Configuration config {};
+    config.discovery = TcpDiscovery {};
+    config.busConfig.multicastDisabled = false;
+    config.busConfig.multicastPort = busPort;
+    const auto group = asio::ip::make_address_v4(busGroup).to_bytes();
+    for (std::size_t i = 0U; i < group.size(); ++i)
+    {
+      config.busConfig.multicastRange.at(i) = ByteRange {group.at(i), group.at(i)};
+    }
+    return config;
+  }
+
+private:
+  kernel::BusId bus_ {7U};
+  uint16_t busPort_ = pickFreeUdpPort();
+  Configuration config_ = makeConfiguration(busPort_);
+  NetworkExclusions exclusions_;
+  asio::io_context discoveryIo_;
+  std::shared_ptr<DiscoverySystem> discovery_;
+  std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprint_;
+  CountingListener listener_;
+  std::unique_ptr<EtherTransport> transport_;
+  asio::io_context speakerIo_;
+  asio::ip::udp::socket speaker_ {speakerIo_};
+};
+
+}  // namespace
+
+/// @test
+/// A program that leaves a bus and joins it again hears each broadcast on it once.
+/// @requirements(SEN-365, SEN-908)
+TEST_F(EtherTransportBusTest, IsHeardOnceAfterLeavingAndJoiningAgain)
+{
+  constexpr std::size_t times = 20U;
+  join();
+  ASSERT_TRUE(isHeard());
+  for (int again = 0; again < 3; ++again)
+  {
+    leave();
+    join();
+  }
+  ASSERT_TRUE(isHeard());
+
+  EXPECT_EQ(hearEach(times), times);
+}
+
+/// @test
+/// A program that has left a bus hears nothing of it any more.
+/// @requirements(SEN-365, SEN-908)
+TEST_F(EtherTransportBusTest, IsNotHeardAfterLeaving)
+{
+  join();
+  ASSERT_TRUE(isHeard());
+  leave();
+
+  EXPECT_TRUE(isNotHeardAnyMore());
+}
+
 #ifdef __linux__
 
 /// @test
