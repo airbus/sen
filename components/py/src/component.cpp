@@ -32,6 +32,8 @@
 #include <pybind11/pytypes.h>
 
 // std
+#include <algorithm>
+#include <chrono>
 #include <exception>
 #include <functional>
 #include <map>
@@ -124,7 +126,11 @@ public:
         return Err(kernel::ExecError {kernel::ErrorCategory::expectationsNotMet, err.what()});
       }
 
-      RunApi apiWrapper(&api, config_.freqHz, packageManager_.get(), functions);
+      // A wait checks its condition at the component's rate, but at least once a millisecond: a whole period at
+      // a low rate would hold every synchronous call that long.
+      const auto waitPause = std::min(Duration::fromHertz(config_.freqHz).toChrono(),
+                                      std::chrono::nanoseconds {std::chrono::milliseconds {1}});
+      RunApi apiWrapper(&api, Duration(waitPause), packageManager_.get(), functions);
       senModule.pyModule.attr("api") = apiWrapper;
 
       auto runFunction = getFunctionIfExists(userModule, "run");

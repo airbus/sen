@@ -154,6 +154,28 @@ add_sen_integration_test(
 )
 
 add_sen_integration_test(
+  py_wait_pace_test
+  DESCRIPTION
+  "Pauses between the checks of a wait from Python, at most a thousand checks a second."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/wait_pace.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run
+)
+
+add_sen_integration_test(
+  py_sync_call_pace_test
+  DESCRIPTION
+  "Returns from a synchronous call from Python well within a cycle at the default rate."
+  COMMAND
+  ./cli_run
+  ${CMAKE_CURRENT_SOURCE_DIR}/config/sync_call_pace.yaml
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+  REQ_DEPS cli_run py_test_package
+)
+
+add_sen_integration_test(
   py_object_errors_test
   DESCRIPTION
   "Refuses an unknown member, an unwritable property, a callback registration with the wrong number of arguments, and a method given too few arguments."
@@ -309,6 +331,12 @@ append_test_env_modification(
 )
 
 append_test_env_modification(py_late_answer_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(py_wait_pace_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+append_test_env_modification(
+  py_sync_call_pace_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 
 append_test_env_modification(py_test_event_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src")
 
