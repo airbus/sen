@@ -25,6 +25,7 @@ add_sen_unit_test_suite(
   multicast_beam_tracker_test.cpp
   multicast_socket_test.cpp
   send_task_test.cpp
+  socket_room_test.cpp
   LINK_DEPS
   sen::core
   sen::kernel

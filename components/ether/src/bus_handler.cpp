@@ -245,6 +245,7 @@ BusHandler::BusHandler(uint32_t sessionId,
 
   endpoint_ = asio::ip::udp::endpoint(group, config.busConfig.multicastPort);
   configureMulticastSocket(socket_, endpoint_, config.networkDevice, config, logger_.get());
+  askForSocketRoom(socket_, logger_.get());
 
   // start reading
   readBuffer_.resize(kernel::maxBestEffortMessageSize);
