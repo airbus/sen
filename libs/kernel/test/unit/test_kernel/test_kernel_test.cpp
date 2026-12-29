@@ -41,6 +41,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <future>
 #include <iterator>
@@ -294,6 +296,32 @@ std::vector<std::string> namesSeenOnTheBus(std::size_t cycles,
 /// Creates a virtual-time kernel from an empty yaml string without throwing.
 /// @requirements(SEN-361)
 TEST(TestKernel, emptyConfig) { EXPECT_NO_THROW(auto kernel = sen::kernel::TestKernel::fromYamlString("")); }
+
+/// @test
+/// A configuration that is not valid YAML is refused with an error, in one line that names the file and the line.
+TEST(TestKernel, invalidYamlIsAnError)
+{
+  const auto path = std::filesystem::temp_directory_path() / "sen_invalid_yaml_test.yaml";
+  {
+    std::ofstream file(path);
+    file << "kernel:\n  sleepMin: 1\nload:\n  - name: first\n   group: [3, 4\n";
+  }
+
+  std::string error;
+  try
+  {
+    auto kernel = sen::kernel::TestKernel::fromYamlFile(path);
+  }
+  catch (const std::runtime_error& err)
+  {
+    error = err.what();
+  }
+  std::filesystem::remove(path);
+
+  EXPECT_NE(error.find("invalid YAML in '" + path.generic_string() + "' at line 5: "), std::string::npos) << error;
+  EXPECT_EQ(error.find('\n'), std::string::npos) << error;
+  EXPECT_EQ(error.find("ERROR"), std::string::npos) << error;
+}
 
 // Distinct from std::abort so the check below cannot pass by the two being folded together.
 volatile int terminateHandlerCalls = 0;

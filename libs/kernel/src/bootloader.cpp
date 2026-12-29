@@ -27,6 +27,7 @@
 #include "c4/std/string.hpp"
 #include "c4/substr.hpp"
 #include "c4/substr_fwd.hpp"
+#include "c4/yml/common.hpp"
 #include "c4/yml/node.hpp"
 #include "c4/yml/parse.hpp"
 #include "c4/yml/tree.hpp"
@@ -36,6 +37,7 @@
 #include <spdlog/spdlog.h>
 
 // std
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -92,6 +94,69 @@ void readFile(const std::filesystem::path& fileName, std::string& contents)
 
   // read contents
   contents.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+[[nodiscard]] std::string_view trimmed(std::string_view text)
+{
+  constexpr std::string_view blanks = " \t\r";
+  const auto first = text.find_first_not_of(blanks);
+  if (first == std::string_view::npos)
+  {
+    return {};
+  }
+  return text.substr(first, text.find_last_not_of(blanks) - first + 1U);
+}
+
+// The YAML library's message begins with "ERROR:" and can go on over more lines that show the text in question.
+[[nodiscard]] std::string_view firstLineThatSaysSomething(std::string_view message)
+{
+  constexpr std::string_view label = "ERROR:";
+  while (!message.empty())
+  {
+    const auto end = message.find('\n');
+    auto line = trimmed(message.substr(0U, end));
+    message = (end == std::string_view::npos) ? std::string_view {} : message.substr(end + 1U);
+    if (line.substr(0U, label.size()) == label)
+    {
+      line = trimmed(line.substr(label.size()));
+    }
+    if (!line.empty())
+    {
+      return line;
+    }
+  }
+  return {};
+}
+
+// Turns an error of the YAML library into an exception.
+[[noreturn]] void throwYamlError(const char* msg, std::size_t length, c4::yml::Location location, void* /*userData*/)
+{
+  std::string err;
+  err.append("invalid YAML");
+  if (!location.name.empty())
+  {
+    err.append(" in '");
+    err.append(location.name.str, location.name.len);
+    err.append("'");
+  }
+  if (location.line != 0U)
+  {
+    err.append(" at line ");
+    err.append(std::to_string(location.line));
+  }
+  if (const auto what = firstLineThatSaysSomething({msg, length}); !what.empty())
+  {
+    err.append(": ");
+    err.append(what);
+  }
+  throwRuntimeError(err);
+}
+
+[[nodiscard]] c4::yml::Parser makeYamlParser()
+{
+  c4::yml::Callbacks callbacks = c4::yml::get_callbacks();
+  callbacks.m_error = &throwYamlError;
+  return {callbacks};
 }
 
 template <typename T>
@@ -197,8 +262,9 @@ void importYaml(c4::yml::Tree& into, c4::yml::ConstNodeRef from, const std::file
   std::string fileString;
   c4::from_chars(from.val(), &fileString);
 
+  const std::string fileName = (path.parent_path() / fileString).generic_string();
   std::string fileContents;
-  readFile(path.parent_path() / fileString, fileContents);
+  readFile(fileName, fileContents);
 
   // An included file gets the same expansion as the top-level one. Without it a
   // pattern here reached the tree as literal text and an unset variable passed
@@ -207,7 +273,7 @@ void importYaml(c4::yml::Tree& into, c4::yml::ConstNodeRef from, const std::file
 
   c4::substr fileData = into.alloc_arena(expandedContents.size());
   fileData.copy_from(c4::to_csubstr(expandedContents));
-  c4::yml::Tree fileTree = c4::yml::parse_in_place(fileData);
+  c4::yml::Tree fileTree = makeYamlParser().parse_in_place(c4::to_csubstr(fileName), fileData);
 
   into.merge_with(&fileTree, fileTree.root_id(), into.root_id());
 
@@ -350,7 +416,8 @@ void rewriteLegacyShellInYaml(c4::yml::NodeRef root)
 [[nodiscard]] c4::yml::Tree loadYamlFromString(const std::string& content, const std::filesystem::path& path)
 {
   const std::string expandedContent = impl::replaceEnvPattern(content);
-  c4::yml::Tree root = c4::yml::parse_in_arena(c4::to_csubstr(expandedContent));
+  const std::string fileName = path.generic_string();
+  c4::yml::Tree root = makeYamlParser().parse_in_arena(c4::to_csubstr(fileName), c4::to_csubstr(expandedContent));
 
   bool hasIncludes = false;
   if (auto rootNode = root.crootref(); rootNode.is_map())

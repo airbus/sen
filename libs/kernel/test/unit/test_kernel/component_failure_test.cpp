@@ -133,12 +133,13 @@ private:
 
 /// Runs a kernel holding one failing component and returns what run() returned. A startup failure
 /// leaves by throwing, so the callers that expect one catch it instead.
-int runToCompletion(Where where, How how)
+int runToCompletion(Where where, How how, uint32_t stackSize = 0U)
 {
   FailingComponent component {where, how};
 
   sen::kernel::KernelConfig::ComponentToLoad toLoad;
   toLoad.config.group = 2;
+  toLoad.config.stackSize = stackSize;
   toLoad.component.instance = &component;
   toLoad.component.config.group = 2;
   toLoad.component.info.name = failingComponentName;
@@ -158,11 +159,11 @@ int runToCompletion(Where where, How how)
 }
 
 /// The message of whatever escaped the kernel, or an empty string if nothing did.
-std::string whatEscaped(Where where, How how)
+std::string whatEscaped(Where where, How how, uint32_t stackSize = 0U)
 {
   try
   {
-    std::ignore = runToCompletion(where, how);
+    std::ignore = runToCompletion(where, how, stackSize);
   }
   catch (const std::exception& err)
   {
@@ -214,6 +215,21 @@ TEST(ComponentFailure, AStartupThrowReachesTheCallerUnchanged)
     EXPECT_FALSE(message.empty()) << "a startup throw should leave the kernel";
     EXPECT_TRUE(mentions(message, "deliberate failure")) << "should be the component's own: " << message;
   }
+}
+
+/// @test
+/// A component whose thread cannot be made is named in the error that leaves the kernel. Windows
+/// takes any stack size, so there the test is skipped.
+TEST(ComponentFailure, AThreadThatCannotBeMadeNamesItsComponent)
+{
+#ifdef _WIN32
+  GTEST_SKIP() << "Windows takes any stack size";
+#else
+  const std::string message = whatEscaped(Where::nowhere, How::returningError, 1U);
+
+  EXPECT_TRUE(mentions(message, std::string("error creating thread for component '") + failingComponentName + "'"))
+    << message;
+#endif
 }
 
 /// @test

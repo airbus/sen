@@ -422,6 +422,7 @@ FuncResult Runner::run()
   {
     std::string msg;
     msg.append("error creating thread for component '");
+    msg.append(component_.info.name);
     msg.append("': ");
     msg.append(StringConversionTraits<ThreadCreateErr>::toString(threadCreationResult.getError()));
 
