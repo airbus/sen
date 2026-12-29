@@ -151,7 +151,8 @@ from it.
 **Symptom:** You instantiate two objects but only one appears, or behavior is inconsistent.
 
 **Cause:** Object names must be unique within a bus. If two objects share a name, one will be
-rejected.
+rejected. Rarely, two objects of one process draw the same numeric id; the second is rejected too,
+with an error naming both. Create it again to give it a new id.
 
 **Fix:** Ensure each object has a distinct `name` in the YAML config:
 

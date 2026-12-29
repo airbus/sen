@@ -236,6 +236,7 @@ private:  // access to the kernel and generated proxies
   friend class kernel::impl::LocalParticipant;
   friend class kernel::impl::Runner;
   friend class kernel::impl::ObjectUpdate;
+  friend class NativeObjectTestAccess;
   friend class kernel::PipelineComponent;
   friend impl::WorkQueue* impl::getWorkQueue(NativeObject* object) noexcept;
 
