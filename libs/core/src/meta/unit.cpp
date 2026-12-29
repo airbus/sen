@@ -25,6 +25,27 @@
 namespace sen
 {
 
+namespace
+{
+
+/// With another hash, programs built before would not know the classes that use these two units.
+/// So it is still made from the inverse factor that the units have there.
+[[nodiscard]] MemberHash computeHash(UnitSpec spec) noexcept
+{
+  constexpr float64_t pi = 3.14159265358979323846264338327950288419716939937510;
+  if (spec.abbreviation == "deg_per_s")
+  {
+    spec.f = 180.0 / pi;  // NOLINT(readability-magic-numbers)
+  }
+  else if (spec.abbreviation == "rpm")
+  {
+    spec.f = 60.0 / (2.0 * pi);  // NOLINT(readability-magic-numbers)
+  }
+  return impl::hash<UnitSpec>()(spec);
+}
+
+}  // namespace
+
 Result<float64_t, std::string> Unit::fromString(const std::string& str) const noexcept
 {
   try
@@ -123,7 +144,7 @@ MemberHash Unit::getHash() const noexcept { return hash_; }
 
 std::unique_ptr<Unit> Unit::make(UnitSpec spec) { return std::make_unique<Unit>(std::move(spec), Unit::Private()); }
 
-Unit::Unit(UnitSpec spec, Private notUsable) noexcept: spec_(std::move(spec)), hash_ {impl::hash<UnitSpec>()(spec_)}
+Unit::Unit(UnitSpec spec, Private notUsable) noexcept: spec_(std::move(spec)), hash_ {computeHash(spec_)}
 {
   std::ignore = notUsable;
 }
