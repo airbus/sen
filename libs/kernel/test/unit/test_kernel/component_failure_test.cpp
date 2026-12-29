@@ -19,11 +19,25 @@
 // google test
 #include <gtest/gtest.h>
 
+// spdlog
+#include <spdlog/details/log_msg.h>
+#include <spdlog/details/null_mutex.h>
+#include <spdlog/sinks/base_sink.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
+
 // std
+#include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <exception>
+#include <future>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -210,6 +224,133 @@ TEST(ComponentFailure, AnErrorWhileRunningStopsTheKernelWithANonZeroExitCode)
 {
   EXPECT_EQ(runToCompletion(Where::run, How::returningError), componentFailureExitCode);
 }
+
+// Linux only, as is the check that an affinity which cannot be applied is reported: the test
+// holds the start at that report.
+#if defined(__linux__)
+
+namespace
+{
+
+/// Keeps its promise when it is destroyed. Made thread-local, it is destroyed when its thread ends.
+class KeepsItsPromiseAtThreadEnd
+{
+  SEN_NOCOPY_NOMOVE(KeepsItsPromiseAtThreadEnd)
+
+public:
+  explicit KeepsItsPromiseAtThreadEnd(std::promise<void>* promise): promise_ {promise} {}
+  ~KeepsItsPromiseAtThreadEnd() { promise_->set_value(); }
+
+private:
+  std::promise<void>* promise_;
+};
+
+/// Reports an error at the very start of its run. Its thread ends right after, once the runner has
+/// taken the error in.
+class FailsAtOnce: public sen::kernel::Component
+{
+  SEN_NOCOPY_NOMOVE(FailsAtOnce)
+
+public:
+  FailsAtOnce() = default;
+  ~FailsAtOnce() override = default;
+
+  [[nodiscard]] std::shared_future<void> threadEnded() { return threadEnded_.get_future().share(); }
+
+  sen::kernel::FuncResult run(sen::kernel::RunApi& /*api*/) override
+  {
+    thread_local const KeepsItsPromiseAtThreadEnd keeper {&threadEnded_};
+    return sen::Err(sen::kernel::ExecError {sen::kernel::ErrorCategory::runtimeError, "deliberate failure at once"});
+  }
+
+private:
+  std::promise<void> threadEnded_;
+};
+
+/// Holds the thread that warns that a component runs unpinned until the component's own thread has
+/// ended, five seconds at most. The runner warns after it has made the thread and before it records
+/// that the component runs.
+class HoldsTheStart: public spdlog::sinks::base_sink<spdlog::details::null_mutex>
+{
+public:
+  explicit HoldsTheStart(std::shared_future<void> threadEnded): threadEnded_ {std::move(threadEnded)} {}
+
+  [[nodiscard]] bool held() const noexcept { return held_.load(); }
+
+protected:
+  void sink_it_(const spdlog::details::log_msg& msg) override
+  {
+    const std::string_view text {msg.payload.data(), msg.payload.size()};
+    if (text.find("runs unpinned") != std::string_view::npos)
+    {
+      held_ = threadEnded_.wait_for(std::chrono::seconds(5)) == std::future_status::ready;
+    }
+  }
+
+  void flush_() override {}
+
+private:
+  std::shared_future<void> threadEnded_;
+  std::atomic<bool> held_ {false};
+};
+
+}  // namespace
+
+/// @test
+/// An error reported at the very start of a run stops the kernel with a non-zero exit code, also
+/// when the component's thread reports it before the runner records that the component runs.
+/// @requirements(SEN-362)
+TEST(ComponentFailure, AnErrorAtTheStartOfARunStopsTheKernel)
+{
+  // The runner warns between making the thread and recording that the component runs only when the
+  // affinity cannot be applied. An affinity of the 64th cpu alone cannot be on a machine with fewer.
+  if (std::thread::hardware_concurrency() >= 64U)
+  {
+    GTEST_SKIP() << "this machine has a 64th cpu, so nothing warns where the start would be held";
+  }
+
+  FailsAtOnce component;
+  const auto holder = std::make_shared<HoldsTheStart>(component.threadEnded());
+
+  auto kernelLogger = spdlog::get("kernel");
+  if (!kernelLogger)
+  {
+    kernelLogger = spdlog::stdout_color_mt("kernel");
+  }
+  kernelLogger->sinks().push_back(holder);
+
+  sen::kernel::KernelConfig::ComponentToLoad toLoad;
+  toLoad.config.group = 2;
+  toLoad.config.cpuAffinity = uint64_t {1} << 63U;
+  toLoad.component.instance = &component;
+  toLoad.component.info.name = failingComponentName;
+
+  sen::kernel::KernelConfig config;
+  config.addToLoad(toLoad);
+  auto params = config.getParams();
+  params.bus = "local.kernel";
+  config.setParams(params);
+
+  sen::kernel::Kernel kernel(config);
+  auto exitCode = std::async(std::launch::async, [&kernel] { return kernel.run(); });
+
+  // Stopped from here if it does not stop by itself, so that the test fails instead of hanging.
+  const bool stoppedByItself = exitCode.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+  if (!stoppedByItself)
+  {
+    kernel.requestStop(0);
+  }
+  const int code = exitCode.get();
+
+  auto& sinks = kernelLogger->sinks();
+  sinks.erase(std::remove(sinks.begin(), sinks.end(), holder), sinks.end());
+
+  EXPECT_TRUE(holder->held()) << "the start was not held, so this run is not the case under test";
+  EXPECT_TRUE(stoppedByItself) << "the kernel went on running after the component's error";
+  EXPECT_EQ(code, componentFailureExitCode);
+}
+
+#endif  // __linux__
 
 // A throw out of `run` ends the process with the exception in flight. This suite does not assert
 // that. It needs a second process, and a death test forks one out of a binary holding live kernel
