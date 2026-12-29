@@ -8,7 +8,9 @@
 // sen
 #include "message_dispatcher.h"
 #include "sen/core/base/compiler_macros.h"
+#include "sen/core/base/duration.h"
 #include "sen/core/base/timestamp.h"
+#include "sen/core/obj/callback.h"
 #include "sen/core/obj/interest.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
@@ -41,6 +43,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -59,6 +62,16 @@ public:
 
   using MyClassBase::somethingHappened;
 };
+
+/// A callback that notes the second its event or change was sent at.
+[[nodiscard]] auto noteSecondIn(std::vector<int64_t>& seconds)
+{
+  return [&seconds](const sen::EventInfo& info)
+  {
+    seconds.push_back(
+      std::chrono::duration_cast<std::chrono::seconds>(info.creationTime.sinceEpoch().toChrono()).count());
+  };
+}
 
 void runKernelStepAndDestroy(sen::kernel::TestComponent& component)
 {
@@ -419,6 +432,86 @@ TEST(TestKernel, commitWithoutATimeStampsTheKernelsOwn)
   ASSERT_EQ(std::future_status::ready, cycleDone.wait_for(std::chrono::seconds {10}));
 
   EXPECT_EQ(object->getLastCommitTime(), senTime);
+}
+
+/// @test
+/// An event has the time that was given to the commit that sends it, as the changes of that commit
+/// do, also when it is the first commit of its component.
+/// @requirements(TODO)
+TEST(TestKernel, commitStampsTheEventsWithTheTimeGiven)
+{
+  auto object = std::make_shared<MyClassImpl>("myObject", sen::VarMap {});
+
+  SelfDrivenComponent component;
+  std::vector<int64_t> eventSeconds;
+  std::vector<int64_t> changeSeconds;
+  std::promise<void> cyclesRan;
+  auto cyclesDone = cyclesRan.get_future();
+  component.onRun(
+    [&](auto& api)
+    {
+      auto source = api.getSource("local.test");
+      source->add(object);
+      object->onSomethingHappened({api.getWorkQueue(), noteSecondIn(eventSeconds)}).keep();
+      object->onPropChanged({api.getWorkQueue(), noteSecondIn(changeSeconds)}).keep();
+      for (const int64_t second: {1000, 1200, 1100})
+      {
+        object->somethingHappened();
+        object->setNextProp(object->getProp() + 1);
+        api.commit(sen::TimeStamp {sen::Duration {std::chrono::seconds {second}}});
+        api.drainInputs();
+      }
+      source.reset();
+      cyclesRan.set_value();
+      return sen::kernel::done();
+    });
+
+  sen::kernel::TestKernel kernel(&component);
+  ASSERT_EQ(std::future_status::ready, cyclesDone.wait_for(std::chrono::seconds {10}));
+
+  EXPECT_EQ(eventSeconds, (std::vector<int64_t> {1000, 1200, 1100}));
+  EXPECT_EQ(eventSeconds, changeSeconds);
+}
+
+/// @test
+/// In a stepped run an event has the time of the cycle that sent it, as the changes of that cycle do.
+/// @requirements(TODO)
+TEST(TestKernel, eventsHaveTheTimeOfTheirCycle)
+{
+  auto object = std::make_shared<MyClassImpl>("myObject", sen::VarMap {});
+
+  sen::kernel::TestComponent component;
+  std::shared_ptr<sen::ObjectSource> source;
+  component.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      source = api.getSource("local.test");
+      source->add(object);
+      return sen::kernel::done();
+    });
+
+  std::vector<int64_t> eventSeconds;
+  std::vector<int64_t> changeSeconds;
+  component.onRun(
+    [&](auto& api)
+    {
+      object->onSomethingHappened({api.getWorkQueue(), noteSecondIn(eventSeconds)}).keep();
+      object->onPropChanged({api.getWorkQueue(), noteSecondIn(changeSeconds)}).keep();
+      return api.execLoop(std::chrono::seconds(1),
+                          [&]()
+                          {
+                            object->somethingHappened();
+                            object->setNextProp(object->getProp() + 1);
+                          });
+    });
+
+  sen::kernel::TestKernel kernel(&component);
+  kernel.step(4);
+
+  // what a cycle sends is told in the next one
+  EXPECT_EQ(eventSeconds, (std::vector<int64_t> {0, 1, 2}));
+  EXPECT_EQ(eventSeconds, changeSeconds);
+  source.reset();
 }
 
 /// @test

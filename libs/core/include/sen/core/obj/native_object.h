@@ -520,7 +520,7 @@ void NativeObject::senImplProduceEvent(impl::EventBuffer<T...>& eventBuffer,
 {
   eventBuffer.produce(emissionMode,
                       eventId,
-                      lastCommitTime_,
+                      &lastCommitTime_,
                       id_,
                       transportMode,
                       addToTransportQueue,
