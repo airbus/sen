@@ -404,10 +404,11 @@ void UpdatesBufferStorage::applyStateAndStopMonitoring(sen::impl::RemoteObject& 
     const auto& dynamicStateTime = itr->second.dynamicState.timestamp;
     proxy.initializeState(itr->second.dynamicState.state.asVector(), dynamicStateTime);
 
-    // apply updates newer than the requested state
+    // Apply the updates that are not older than the requested state. One of the same time counts: a component can
+    // commit more than once in a cycle, and all those commits have one time.
     for (const auto& update: itr->second.updates)
     {
-      if (update.time > dynamicStateTime)
+      if (update.time >= dynamicStateTime)
       {
         proxy.initializeState(update.buffer, update.time);
       }
