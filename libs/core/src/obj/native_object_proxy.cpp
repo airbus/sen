@@ -122,13 +122,15 @@ void NativeObjectProxy::senImplEventEmitted(MemberHash id, std::function<VarList
     if (!propertyData.list.empty())
     {
       const auto args = argsGetter();
+      const auto us = weak_from_this().lock();
       for (const auto& elem: propertyData.list)
       {
         if (auto callbackLock = elem.callback->lock(); callbackLock.isValid())
         {
           // Capture the shared_ptr by value: the entry may be erased before the workQueue
-          // drains, and Callback::invoke is a no-op on an invalidated CallbackData.
-          callbackLock.pushAnswer([args, info, callback = elem.callback]() { callback->invoke(info, args); },
+          // drains, and Callback::invoke is a no-op on an invalidated CallbackData. The proxy is held too:
+          // the callback reads it, and its last holder can let go before the workQueue drains.
+          callbackLock.pushAnswer([us, args, info, callback = elem.callback]() { callback->invoke(info, args); },
                                   impl::cannotBeDropped(propertyData.transportMode));
         }
       }
