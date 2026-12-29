@@ -19,6 +19,7 @@
 #include "sen/core/obj/object.h"
 
 // std
+#include <limits>
 #include <optional>
 #include <string>
 
@@ -175,7 +176,7 @@ EditablePrinterFunc QuantityVisitor::boundedScalarFieldWithUnit(const ImGuiDataT
     if (varChanged)
     {
       ScalarType actualMin =
-        min.has_value() ? static_cast<ScalarType>(min.value()) : std::numeric_limits<ScalarType>::min();
+        min.has_value() ? static_cast<ScalarType>(min.value()) : std::numeric_limits<ScalarType>::lowest();
       ScalarType actualMax =
         max.has_value() ? static_cast<ScalarType>(max.value()) : std::numeric_limits<ScalarType>::max();
 
