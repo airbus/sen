@@ -97,7 +97,9 @@ A repeated object `name` within a component is a hard error, as it is for compon
 `my.tutorial.extra` and a bare `tutorial` both fail at startup with `invalid bus address`.
 
 Every other key sets a property's initial value. Static properties **must** be given one here,
-because they cannot be assigned later.
+because they cannot be assigned later. A whole-number property given a value it cannot hold, such as
+`2.5`, `1e9`, or `300` for a `u8`, logs a warning that names the object, the property, the value
+written and the value it gets.
 
 ```yaml
 objects:
