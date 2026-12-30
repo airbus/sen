@@ -99,7 +99,7 @@ public:
   SEN_NOCOPY_NOMOVE(RemoteObjectFilter)
 
 public:
-  explicit RemoteObjectFilter(RemoteParticipant* owner);
+  RemoteObjectFilter(RemoteParticipant* owner, std::recursive_mutex& usageMutex);
   ~RemoteObjectFilter() override;
 
 public:
@@ -130,6 +130,9 @@ public:
 
 private:
   RemoteParticipant* owner_;
+  std::recursive_mutex& usageMutex_;
+
+  /// Used by the threads of all components of the program. Guarded by usageMutex_.
   std::unordered_map<InterestId, std::unique_ptr<RemoteProvider>> providers_;
 };
 

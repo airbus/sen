@@ -21,6 +21,7 @@
 // std
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -79,7 +80,8 @@ private:
 /// @requirements(SEN-363)
 TEST(RemoteObjectFilter, ObjectsReachTheListenersOfTheirQuery)
 {
-  RemoteObjectFilter filter(nullptr);
+  std::recursive_mutex usageMutex;
+  RemoteObjectFilter filter(nullptr, usageMutex);
   const auto first = makeInterest("SELECT * FROM net.test WHERE prop > 1");
   const auto firstAgain = makeInterest("SELECT * FROM net.test WHERE prop > 1");
   const auto second = makeInterest("SELECT * FROM net.test WHERE prop > 2");
@@ -113,7 +115,8 @@ TEST(RemoteObjectFilter, ObjectsReachTheListenersOfTheirQuery)
 /// @requirements(SEN-363)
 TEST(RemoteObjectFilter, ListenersOfTwoQueriesWithTheSameIdAreRemoved)
 {
-  RemoteObjectFilter filter(nullptr);
+  std::recursive_mutex usageMutex;
+  RemoteObjectFilter filter(nullptr, usageMutex);
 
   // Two texts with the same hash. A compiler may take them for one if they are written out as literals.
   const auto makeQuery = [](const std::string& value)
