@@ -585,10 +585,15 @@ void LocalParticipant::localSubscriberAdded(const std::shared_ptr<Interest>& int
   newProxyManager->addListener(listener, notifyAboutExisting);
 
   std::lock_guard participantLock(participantsMutex_);
-  // make other participants notify us when it is the case
+  // Make other participants notify us when it is the case. All are listened to before the first is asked: one question
+  // reaches every participant of the other program, and an answer that nobody listens to is dropped.
   for (auto* participant: participants_)
   {
     newProxyManager->startListeningToParticipant(participant, notifyAboutExisting);
+  }
+  for (auto* participant: participants_)
+  {
+    newProxyManager->askParticipant(participant);
   }
 }
 
@@ -786,6 +791,7 @@ void LocalParticipant::remoteParticipantAdded(RemoteParticipant* other, bool not
   for (const auto& proxyManager: interestsOnOthers_)
   {
     proxyManager->startListeningToParticipant(other, notifyAboutExisting);
+    proxyManager->askParticipant(other);
   }
   participants_.push_back(other);
 

@@ -220,10 +220,10 @@ void RemoteObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
   // add the listener
   provider->addListener(listener, notifyAboutExisting);
 
-  // notify the other process, so that it starts sending us the objects that satisfy the interest
-  if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
+  // The first objects can arrive before the question to this participant leaves. They are held from now on.
+  if (listener->isLocalParticipant() != nullptr)
   {
-    owner_->localInterestStarted(*localParticipant, interest);
+    owner_->heldObjects_.try_emplace(interest->getId());
   }
 }
 
@@ -497,10 +497,9 @@ void RemoteParticipant::leaveBus() noexcept
   bus_->remoteParticipantRemoved(this);
 }
 
-void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std::shared_ptr<Interest> interest)
+void RemoteParticipant::localInterestStarted(const LocalParticipant& source, const std::shared_ptr<Interest>& interest)
 {
   Lock usageLock(usageMutex_);
-  heldObjects_.try_emplace(interest->getId());
 
   InterestStarted msg {interest->getQueryString(), interest->getId().get()};
 
