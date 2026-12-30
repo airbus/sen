@@ -107,6 +107,7 @@ std::shared_ptr<::sen::impl::ProxyObject> ProxyManager::getOrCreateProxy(const O
       return existing;
     }
 
+    // a proxy whose connection is gone is not given out again
     if (auto participant = remote->getParticipant().lock())
     {
       participant->finishObjectResolution(id);
@@ -114,8 +115,8 @@ std::shared_ptr<::sen::impl::ProxyObject> ProxyManager::getOrCreateProxy(const O
       // show the values that it has just received
       const std::lock_guard lock(*existing);
       existing->drainInputs();
+      return existing;
     }
-    return existing;
   }
 
   ProxyMaker maker(&workQueue_, proxiesPrefix_, owner_.getId());

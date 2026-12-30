@@ -115,6 +115,17 @@ public:
       });
   }
 
+  /// Tells each end that the program at the other is gone. What was still under way is lost.
+  void disconnect()
+  {
+    for (std::size_t end = 0U; end < ends_.size(); ++end)
+    {
+      ends_.at(end).listener->remoteProcessLost(sen::kernel::ProcessId(static_cast<uint32_t>(2U - end)));
+    }
+    const std::scoped_lock lock(mutex_);
+    messages_.clear();
+  }
+
   /// Delivers the messages and their answers, until none is left.
   void deliverAll()
   {
@@ -362,6 +373,18 @@ protected:
     link_->deliverAll();
   }
 
+  /// The programs lose each other, and the reader sees that the object is gone. Then they connect again.
+  void loseAndConnectAgain()
+  {
+    link_->disconnect();
+    ownerKernel_->step(2U);
+    readerKernel_->step(2U);
+    link_->connect();
+    link_->deliverAll();
+    stepOwner();
+    readerKernel_->step(2U);
+  }
+
   [[nodiscard]] MyClassImpl& getObject() noexcept { return *object_; }
   [[nodiscard]] sen::impl::WorkQueue* getReaderQueue() const noexcept { return readerQueue_; }
   void stepReader() { readerKernel_->step(); }
@@ -572,6 +595,25 @@ TEST_F(RemoteProxy, AnObjectThatComesBackShowsWhatChangedWhileItWasAway)
   stepReader();
   ASSERT_EQ(reader.list.getObjects().size(), 1U);
   EXPECT_EQ((*reader.list.getObjects().begin())->getProp(), 8);
+}
+
+/// @test
+/// An object of a program that was lost and is back shows its changes, also when the reader has kept the object that it
+/// had before.
+TEST_F(RemoteProxy, AnObjectOfAProgramThatIsBackShowsItsChanges)
+{
+  Reader reader;
+  subscribe(reader, "SELECT test.MyClass FROM net.test");
+  ASSERT_EQ(reader.list.getUntypedObjects().size(), 1U);
+  const auto kept = reader.list.getUntypedObjects().front();
+
+  loseAndConnectAgain();
+  ASSERT_EQ(reader.list.getObjects().size(), 1U);
+
+  getObject().setNextProp(9);
+  stepOwner();
+  stepReader();
+  EXPECT_EQ((*reader.list.getObjects().begin())->getProp(), 9);
 }
 
 /// @test
