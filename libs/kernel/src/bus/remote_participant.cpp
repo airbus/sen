@@ -619,7 +619,14 @@ const RemoteParticipant::PropertyCount& RemoteParticipant::getOrComputePropertyC
 void RemoteParticipant::localInterestStopped(const LocalParticipant& source, InterestId interestId)
 {
   Lock usageLock(usageMutex_);
-  heldObjects_.erase(interestId);
+  if (const auto held = heldObjects_.find(interestId); held != heldObjects_.end())
+  {
+    while (!held->second.empty())
+    {
+      letGo(held->second, *held->second.begin());
+    }
+    heldObjects_.erase(held);
+  }
   const auto interestIdVal = interestId.get();
 
   logger_->debug(
@@ -920,11 +927,26 @@ void RemoteParticipant::rcvObjectUpdate(const ObjectUpdateMessage& message)
   }
 }
 
-bool RemoteParticipant::isHeld(ObjectId objectId) const
+bool RemoteParticipant::isHeld(ObjectId objectId) const { return holders_.count(objectId) != 0U; }
+
+void RemoteParticipant::hold(std::unordered_set<ObjectId>& objects, ObjectId objectId)
 {
-  return std::any_of(heldObjects_.begin(),
-                     heldObjects_.end(),
-                     [objectId](const auto& entry) { return entry.second.count(objectId) != 0U; });
+  if (objects.insert(objectId).second)
+  {
+    ++holders_[objectId];
+  }
+}
+
+void RemoteParticipant::letGo(std::unordered_set<ObjectId>& objects, ObjectId objectId)
+{
+  if (objects.erase(objectId) == 0U)
+  {
+    return;
+  }
+  if (const auto itr = holders_.find(objectId); --itr->second == 0U)
+  {
+    holders_.erase(itr);
+  }
 }
 
 void RemoteParticipant::finishObjectResolution(ObjectId objectId)
@@ -1336,7 +1358,7 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
 
       if (held != heldObjects_.end())
       {
-        held->second.erase(removal.objectid);
+        letGo(held->second, removal.objectid);
       }
 
       if (!unreadableObjects_.empty() && !isHeld(removal.objectid))
@@ -1608,7 +1630,7 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
       // the owner stops sending the object for all our interests
       for (auto& [interest, objects]: us->heldObjects_)
       {
-        objects.erase(id);
+        us->letGo(objects, id);
       }
 
       // send object rejection (reason: timeout)
@@ -1693,7 +1715,7 @@ void RemoteParticipant::objectsStateResponse(const ObjectsStateResponse& msg)
     {
       for (const auto& addition: additions)
       {
-        held->second.insert(getObjectId(addition));
+        hold(held->second, getObjectId(addition));
       }
     }
 
