@@ -178,11 +178,7 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
   const auto sent = sendCall(mode, info_.ownerId, info_.id, method->getId(), std::move(argsBuffer), std::ref(noteCall));
   if (sent.isError())
   {
-    // we have a failed call, notify the user, if there's a callback
-    if (auto callbackLock = onDone.lock(); callbackLock.isValid())
-    {
-      onDone.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(sent.getError()))));
-    }
+    refuseCall(*method, std::move(onDone), sent.getError() + ".");
   }
 }
 
@@ -475,8 +471,8 @@ void RemoteObject::warnOfReceivedValue(MemberHash id, const Type& type, const st
   }
 
   SPDLOG_WARN(
-    "A value received from object {} cannot be converted to {}, its default is shown. Reason: {}. This is said once for "
-    "each property or event of an object.",
+    "A value received from object {} cannot be converted to {}, its default is shown. Reason: {}. This is said once "
+    "for each property or event of an object.",
     getName(),
     type.getName(),
     why);

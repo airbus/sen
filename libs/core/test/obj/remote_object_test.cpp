@@ -784,15 +784,15 @@ TEST(RemoteObject, ACallByNameIsAdaptedToTheClassOfTheOtherProgram)
   const auto meta = example_class::ExampleClassInterface::meta();
 
   float32_t sent = 0.0F;
-  auto setterInfo =
-    createTestInfo(&queue,
-                   [&sent](TransportMode, sen::ObjectOwnerId, sen::ObjectId, MemberHash, sen::MemBlockPtr&& args)
-                     -> sen::Result<CallId, std::string>
-                   {
-                     sen::InputStream in(sen::makeConstSpan(args->data(), args->size()));
-                     in.readFloat32(sent);
-                     return sen::Ok(CallId {1U});
-                   });
+  auto setterInfo = createTestInfo(
+    &queue,
+    [&sent](TransportMode, sen::ObjectOwnerId, sen::ObjectId, MemberHash, sen::MemBlockPtr&& args, const NoteCallFunc&)
+      -> sen::Result<CallId, std::string>
+    {
+      sen::InputStream in(sen::makeConstSpan(args->data(), args->size()));
+      in.readFloat32(sent);
+      return sen::Ok(CallId {1U});
+    });
   setterInfo.writerSchema = makeOtherVersion("setNextProp2", {{"prop2", {}, sen::Float32Type::get()}});
   const auto setter = std::make_shared<TestRemoteObject>(std::move(setterInfo));
   setter->invokeUntyped(meta->searchMethodByName("setNextProp2"), {Var(5U)}, {});
@@ -906,18 +906,18 @@ TEST(RemoteObject, ACallByNameFindsARenamedArgumentByItsPlace)
   const auto call = [&](const std::vector<sen::Arg>& argumentsThere)
   {
     sent.clear();
-    auto info =
-      createTestInfo(&queue,
-                     [&](TransportMode, sen::ObjectOwnerId, sen::ObjectId, MemberHash, sen::MemBlockPtr&& args)
-                       -> sen::Result<CallId, std::string>
-                     {
-                       sen::InputStream in(sen::makeConstSpan(args->data(), args->size()));
-                       while (!in.atEnd())
-                       {
-                         in.readUInt32(sent.emplace_back());
-                       }
-                       return sen::Ok(CallId {1U});
-                     });
+    auto info = createTestInfo(
+      &queue,
+      [&](TransportMode, sen::ObjectOwnerId, sen::ObjectId, MemberHash, sen::MemBlockPtr&& args, const NoteCallFunc&)
+        -> sen::Result<CallId, std::string>
+      {
+        sen::InputStream in(sen::makeConstSpan(args->data(), args->size()));
+        while (!in.atEnd())
+        {
+          in.readUInt32(sent.emplace_back());
+        }
+        return sen::Ok(CallId {1U});
+      });
     info.writerSchema = makeOtherVersion("mix", argumentsThere);
     std::make_shared<TestRemoteObject>(std::move(info))
       ->invokeUntyped(here->searchMethodByName("mix"), {Var(1U), Var(2U), Var(3U)}, {});
@@ -927,6 +927,45 @@ TEST(RemoteObject, ACallByNameFindsARenamedArgumentByItsPlace)
   EXPECT_EQ(call({{"red", {}, number}, {"lime", {}, number}, {"blue", {}, number}}), (std::vector<uint32_t> {1, 2, 3}));
   EXPECT_EQ(call({{"blue", {}, number}, {"red", {}, number}}), (std::vector<uint32_t> {3, 1}));
   EXPECT_TRUE(call({{"green", {}, number}, {"lime", {}, number}}).empty());
+}
+
+/// @test
+/// A call made in the error callback of a lost connection ends with an error too, by name or not, and its callback runs
+/// from the queue.
+/// @requirements(SEN-351)
+TEST(RemoteObject, ACallRepeatedAfterTheLossIsAnError)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+  const auto* method = example_class::ExampleClassInterface::meta()->searchMethodByName("setNextProp2");
+  auto info = createTestInfo(&queue);
+  info.writerSchema = makeOtherVersion("setNextProp2", {{"prop2", {}, sen::UInt64Type::get()}});
+  const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+
+  int errors = 0;
+  const auto count = [&errors](const auto&, const auto& result) { errors += result.isError() ? 1 : 0; };
+  obj->adaptAndMakeRemoteCall<void>(
+    method->getId(),
+    method,
+    TransportMode::confirmed,
+    MethodCallback<void>(
+      &queue,
+      [&](const auto&, const auto& result)
+      {
+        errors += result.isError() ? 1 : 0;
+        obj->adaptAndMakeRemoteCall<void>(
+          method->getId(), method, TransportMode::confirmed, MethodCallback<void>(&queue, count), uint32_t {5U});
+        obj->invokeUntyped(method, {Var(5U)}, MethodCallback<Var>(&queue, count));
+        EXPECT_EQ(errors, 1);
+      }),
+    uint32_t {5U});
+  obj->invalidateTransport();
+  EXPECT_EQ(errors, 0);
+
+  while (queue.executeAll())
+  {
+  }
+  EXPECT_EQ(errors, 3);
 }
 
 /// @test
@@ -1402,7 +1441,7 @@ TEST(RemoteObject, AReceivedTextThatIsNoNumberIsTheDefault)
     methodSpec, sen::StringType::get(), sen::Constness::nonConstant, sen::NonPropertyRelated {});
   const auto writerSchema = sen::ClassType::make(spec);
 
-  auto info = createTestInfo(&queue, [](auto...) -> sen::Result<CallId, std::string> { return sen::Ok(CallId {42U}); });
+  auto info = createTestInfo(&queue, takeCallsAs(42U));
   info.writerSchema = writerSchema;
   const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
 

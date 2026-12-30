@@ -511,13 +511,7 @@ inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
   const auto sent = sendCall(transportMode, info_.ownerId, info_.id, id, std::move(argsBuffer), std::ref(noteCall));
   if (sent.isError())
   {
-    // if no callback, dismiss the response
-    if (auto cbLock = callback.lock(); cbLock.isValid())
-    {
-      auto work = [cb = std::move(callback), err = sent.getError()]() mutable
-      { cb.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(err)))); };
-      cbLock.pushAnswer(std::move(work), impl::cannotBeDropped(transportMode));
-    }
+    refuseCall(*readerMethod, std::move(callback), sent.getError() + ".");
   }
 }
 
