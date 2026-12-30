@@ -38,6 +38,7 @@
 #include <asio/ip/basic_endpoint.hpp>
 #include <asio/ip/tcp.hpp>
 #include <asio/ip/udp.hpp>
+#include <asio/post.hpp>
 #include <asio/read.hpp>  // NOLINT(unused-includes): used by async_read
 #include <asio/socket_base.hpp>
 #include <asio/system_error.hpp>
