@@ -13,7 +13,7 @@
 
 // extra cstd
 // NOLINTNEXTLINE(hicpp-deprecated-headers,modernize-deprecated-headers)
-#include "time.h"  // gmtime_r and localtime_r are not part of <ctime>
+#include "time.h"  // gmtime_r, localtime_r and timegm are not part of <ctime>
 
 // std
 #include <cctype>
@@ -178,14 +178,18 @@ Result<TimeStamp, std::string> TimeStamp::make(const std::string_view iso8601Tim
     return makeError();
   }
 
+  // the fields are UTC, so the computer's time zone has no part in this
 #ifdef _WIN32
-  _tzset();
-  long timezone {0};
-  _get_timezone(&timezone);
+  const auto wholeSeconds = _mkgmtime(&t);
+  if (wholeSeconds == -1)  // elsewhere -1 is a time, the second before 1970
+  {
+    return Err("the timestamp '" + std::string(iso8601Time) + "' is outside the times that Windows can convert");
+  }
+#else
+  const auto wholeSeconds = timegm(&t);
 #endif
 
-  const auto wholeSeconds = std::chrono::system_clock::from_time_t(std::mktime(&t) - timezone).time_since_epoch();
-  const auto whole = Duration(wholeSeconds);
+  const auto whole = Duration(std::chrono::system_clock::from_time_t(wholeSeconds).time_since_epoch());
   return Ok(TimeStamp(whole + Duration(std::chrono::microseconds(micros))));
 }
 
