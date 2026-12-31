@@ -60,6 +60,15 @@ public:
   }
 
 public:
+  /// From now on every send of this process takes this long, so an answer can be back before its call has been sent.
+  void slowDownSending(uint32_t processId, std::chrono::milliseconds duration)
+  {
+    const std::lock_guard lock(mutex_);
+    slowProcess_ = processId;
+    sendDuration_ = duration;
+  }
+
+public:
   /// Gives its kernel a transport on the network.
   class Connector final: public Component
   {
@@ -215,7 +224,7 @@ private:
         bytes.insert(bytes.end(), part.begin(), part.end());
       }
 
-      const std::lock_guard lock(network_.mutex_);
+      std::unique_lock lock(network_.mutex_);
       forEachOther(
         [&](Node& other)
         {
@@ -234,6 +243,11 @@ private:
                           });
           }
         });
+
+      const auto duration =
+        info_.processId == network_.slowProcess_ ? network_.sendDuration_ : std::chrono::milliseconds::zero();
+      lock.unlock();
+      std::this_thread::sleep_for(duration);
     }
 
   private:
@@ -294,6 +308,8 @@ private:
   std::condition_variable wakeUp_;
   std::vector<Node*> nodes_;
   std::deque<std::pair<Node*, Call>> calls_;
+  uint32_t slowProcess_ = 0U;
+  std::chrono::milliseconds sendDuration_ {0};
   bool done_ = false;
   std::thread thread_;
 };

@@ -480,7 +480,8 @@ void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std
                                            ObjectOwnerId ownerId,
                                            ObjectId objectId,
                                            MemberHash methodId,
-                                           auto&& argsBuffer) -> Result<sen::impl::CallId, std::string>
+                                           auto&& argsBuffer,
+                                           const auto& noteCall) -> Result<sen::impl::CallId, std::string>
   {
     // send a method call request
     auto argsSpan = argsBuffer->getConstSpan();
@@ -491,6 +492,7 @@ void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std
 
       auto remoteAddress = us->getRemoteAddress(ownerId);
 
+      noteCall(currentCallId);
       us->sendToBus(
         remoteAddress,
         mode,
