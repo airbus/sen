@@ -353,8 +353,7 @@ TEST(RemoteObject, AnAnswerThatDoesNotFitIsAnErrorForTheCaller)
   WorkQueue queue(50, false);
   queue.enable();
 
-  auto info = createTestInfo(&queue, [](auto...) -> sen::Result<CallId, std::string> { return sen::Ok(CallId {7U}); });
-  const auto obj = std::make_shared<TestRemoteObject>(std::move(info));
+  const auto obj = std::make_shared<TestRemoteObject>(createTestInfo(&queue));
 
   auto expectError = [&](const RemoteCallResult code, std::vector<uint8_t> value)
   {
@@ -369,7 +368,7 @@ TEST(RemoteObject, AnAnswerThatDoesNotFitIsAnErrorForTheCaller)
     obj->makeRemoteCall<sen::Duration>(MemberHash {123U}, TransportMode::confirmed, std::move(cb));
 
     MethodResponseData resp;
-    resp.callId = 7U;
+    resp.callId = 1U;
     resp.result = code;
     resp.returnValBuffer = std::make_shared<std::vector<uint8_t>>(std::move(value));
 
