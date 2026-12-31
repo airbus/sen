@@ -15,6 +15,7 @@
 #  include "./win32_api.h"
 
 #  include <list>
+#  include <string>
 
 namespace sen::kernel
 {
@@ -37,6 +38,9 @@ public:
   [[nodiscard]] bool detachThread(Thread& thread) noexcept final;
 
 private:
+  /// The full path of the library called `name`, looked for in Windows's order but for its own folders; empty where
+  /// only Windows has one, or nobody.
+  [[nodiscard]] std::string findLibrary(const std::string& name) const;
   void destroyThread(Thread& thread) noexcept;
 
 private:

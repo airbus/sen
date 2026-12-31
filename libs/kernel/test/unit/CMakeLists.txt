@@ -19,6 +19,7 @@ add_sen_unit_test_suite(
   runner_schedule_test.cpp
   runtime_pacing_test.cpp
   shared_library_name_test.cpp
+  shared_library_needs_test.cpp
   step_duration_test.cpp
   type_specs_utils_test.cpp
   test_kernel/test_kernel_test.cpp
@@ -71,3 +72,37 @@ add_dependencies(kernel_test my_package)
 set_target_properties(
   kernel_test PROPERTIES FOLDER "test" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
 )
+
+# a library that needs the one beside it, whose name Windows gives to one of its own
+add_library(kernel_test_energy SHARED libraries/energy.cpp)
+add_library(kernel_test_needs_energy SHARED libraries/needs_energy.cpp)
+target_link_libraries(kernel_test_needs_energy PRIVATE kernel_test_energy)
+# and one that needs a library beside the program
+add_library(kernel_test_beside_program SHARED libraries/energy.cpp)
+add_library(kernel_test_needs_beside_program SHARED libraries/needs_energy.cpp)
+target_link_libraries(kernel_test_needs_beside_program PRIVATE kernel_test_beside_program)
+foreach(
+  library
+  energy
+  needs_energy
+  beside_program
+  needs_beside_program
+)
+  sen_configure_target(kernel_test_${library})
+  target_include_directories(
+    kernel_test_${library} PRIVATE $<TARGET_PROPERTY:sen::core,INTERFACE_INCLUDE_DIRECTORIES>
+  )
+  set_target_properties(
+    kernel_test_${library}
+    PROPERTIES FOLDER "test"
+               OUTPUT_NAME ${library}
+               RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/libraries>"
+               LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/libraries>"
+  )
+endforeach()
+target_compile_definitions(kernel_test PRIVATE NEEDING_LIBRARIES_DIR="${CMAKE_CURRENT_BINARY_DIR}/libraries")
+set_target_properties(
+  kernel_test_beside_program PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin>"
+                                        LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin>"
+)
+add_dependencies(kernel_test kernel_test_needs_energy kernel_test_needs_beside_program)
