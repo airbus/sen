@@ -252,6 +252,24 @@ add_sen_integration_test(
   REQ_DEPS cli_run py_test_package
 )
 
+# asks the C library of Linux for the buffer
+if(NOT WIN32)
+  add_sen_integration_test(
+    py_output_buffer_test
+    DESCRIPTION
+    "Starts Python without taking away the buffer of the output, which other threads are using."
+    COMMAND
+    ./cli_run
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/output_buffer.yaml
+    WORKING_DIRECTORY $<TARGET_FILE_DIR:sen::cli_run>
+    REQ_DEPS cli_run py_test_package
+  )
+  append_test_env_modification(
+    py_output_buffer_test "PYTHONPATH=path_list_append:${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "PYTHONUNBUFFERED=set:1"
+  )
+endif()
+
 # these scripts start the other program by a path that Windows does not have
 if(NOT WIN32)
   add_sen_integration_test(
