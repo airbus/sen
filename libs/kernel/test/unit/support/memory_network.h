@@ -60,15 +60,6 @@ public:
   }
 
 public:
-  /// From now on every send of this process takes this long, so an answer can be back before its call has been sent.
-  void slowDownSending(uint32_t processId, std::chrono::milliseconds duration)
-  {
-    const std::lock_guard lock(mutex_);
-    slowProcess_ = processId;
-    sendDuration_ = duration;
-  }
-
-public:
   /// Gives its kernel a transport on the network.
   class Connector final: public Component
   {
@@ -95,6 +86,15 @@ public:
     MemoryNetwork& network_;
     uint32_t processId_;
   };
+
+public:
+  /// From now on every send of this process takes this long, so an answer can be back before its call has been sent.
+  void slowDownSending(uint32_t processId, std::chrono::milliseconds duration)
+  {
+    const std::lock_guard lock(mutex_);
+    slowProcess_ = processId;
+    sendDuration_ = duration;
+  }
 
 private:
   using Call = std::function<void(TransportListener&)>;
@@ -133,11 +133,13 @@ private:
     void sendTo(ParticipantAddr& to, BusId& busId, TransportMode mode, MemBlockPtr data) override
     {
       send(to, busId, mode, {data->getConstSpan()});
+      network_.finishSending(info_.processId);
     }
 
     void sendTo(ParticipantAddr& to, BusId& busId, TransportMode mode, MemBlockPtr data1, MemBlockPtr data2) override
     {
       send(to, busId, mode, {data1->getConstSpan(), data2->getConstSpan()});
+      network_.finishSending(info_.processId);
     }
 
     void localParticipantJoinedBus(ObjectOwnerId participant, BusId bus, const std::string& busName) override
@@ -224,7 +226,7 @@ private:
         bytes.insert(bytes.end(), part.begin(), part.end());
       }
 
-      std::unique_lock lock(network_.mutex_);
+      const std::lock_guard lock(network_.mutex_);
       forEachOther(
         [&](Node& other)
         {
@@ -243,11 +245,6 @@ private:
                           });
           }
         });
-
-      const auto duration =
-        info_.processId == network_.slowProcess_ ? network_.sendDuration_ : std::chrono::milliseconds::zero();
-      lock.unlock();
-      std::this_thread::sleep_for(duration);
     }
 
   private:
@@ -274,6 +271,15 @@ private:
       const auto message = makeConstSpan(buffer->data(), buffer->size());
       listener.remoteBroadcastMessageReceived(bus, message, std::move(buffer));
     };
+  }
+
+  /// Returns once a send of this process is over.
+  void finishSending(uint32_t processId)
+  {
+    std::unique_lock lock(mutex_);
+    const auto duration = processId == slowProcess_ ? sendDuration_ : std::chrono::milliseconds::zero();
+    lock.unlock();
+    std::this_thread::sleep_for(duration);
   }
 
   /// Needs the lock.
@@ -306,10 +312,10 @@ private:
 private:
   std::mutex mutex_;
   std::condition_variable wakeUp_;
-  std::vector<Node*> nodes_;
-  std::deque<std::pair<Node*, Call>> calls_;
   uint32_t slowProcess_ = 0U;
   std::chrono::milliseconds sendDuration_ {0};
+  std::vector<Node*> nodes_;
+  std::deque<std::pair<Node*, Call>> calls_;
   bool done_ = false;
   std::thread thread_;
 };
