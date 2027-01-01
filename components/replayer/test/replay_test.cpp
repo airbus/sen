@@ -659,6 +659,67 @@ TEST(ReplayTest, StoppingAStoppedReplayTakesItsObjectsOut)
   EXPECT_FALSE(hasObjectNamed(objects.list, "obj1"));
 }
 
+/// @test
+/// A stop after a seek takes the objects out, also while the replay is stopped already, and leaves nothing of the seek:
+/// what is replayed next begins with the first values again, in the cycle of the stop too.
+/// @requirements(SEN-364)
+TEST(ReplayTest, AStopAfterASeekLeavesNothingOfIt)
+{
+  ReplaySetup setup("test_stop_after_seek", populateChangesArchive);
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+  const auto start = replay.getNextPlaybackTime();
+
+  replay.advanceDirect(std::chrono::seconds(3));
+  setup.step();
+  const auto firstValue = valueOf<float64_t>(objects.list, "dummy", "testProp");
+  ASSERT_NE(firstValue, 45.6);
+
+  const auto expectTheLaterValues = [&]
+  {
+    ASSERT_EQ(replay.getStatus(), ReplayStatus::stopped);
+    ASSERT_DOUBLE_EQ(valueOf<float64_t>(objects.list, "dummy", "testProp"), 45.6);
+    ASSERT_EQ(valueOf<int32_t>(objects.list, "dummy", "i32Prop"), 7);
+  };
+  const auto expectTheFirstValues = [&]
+  {
+    EXPECT_DOUBLE_EQ(valueOf<float64_t>(objects.list, "dummy", "testProp"), firstValue);
+    EXPECT_EQ(valueOf<int32_t>(objects.list, "dummy", "i32Prop"), 0);
+  };
+
+  replay.seekDirect(makeTime(15));
+  setup.step();
+  ASSERT_NO_FATAL_FAILURE(expectTheLaterValues());
+
+  replay.stopDirect();
+  setup.step();
+  EXPECT_FALSE(hasObjectNamed(objects.list, "dummy"));
+  EXPECT_EQ(replay.getNextPlaybackTime(), start);
+
+  replay.advanceDirect(std::chrono::seconds(3));
+  setup.step();
+  ASSERT_TRUE(hasObjectNamed(objects.list, "dummy"));
+  expectTheFirstValues();
+
+  // a stop and an advance in one cycle
+  replay.seekDirect(makeTime(15));
+  setup.step();
+  ASSERT_NO_FATAL_FAILURE(expectTheLaterValues());
+  replay.stopDirect();
+  replay.advanceDirect(std::chrono::seconds(3));
+  setup.step(2);
+  ASSERT_TRUE(hasObjectNamed(objects.list, "dummy"));
+  expectTheFirstValues();
+
+  // a seek and a stop in one cycle
+  replay.seekDirect(makeTime(15));
+  replay.stopDirect();
+  setup.step(2);
+  EXPECT_FALSE(hasObjectNamed(objects.list, "dummy"));
+  EXPECT_EQ(replay.getNextPlaybackTime(), start);
+}
+
 /// Closes a replay whose archive was moved while it was open, and expects that its object goes.
 void closeWithoutTheArchive(ReplayStatus status, const std::function<void(TestReplayImpl&)>& play)
 {
