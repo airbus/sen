@@ -253,7 +253,7 @@ add_sen_integration_test(
 )
 
 # asks the C library of Linux for the buffer
-if(NOT WIN32)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_sen_integration_test(
     py_output_buffer_test
     DESCRIPTION
