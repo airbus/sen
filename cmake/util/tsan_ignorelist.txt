@@ -10,9 +10,6 @@ thread:sen::components::ether::EtherTransport::start*
 # TODO(SEN-1507):  fix race
 race:sen::test::TesterRemoteProxy::getReady*
 
-# TODO(SEN-1508):  fix race
-race:sen::kernel::impl::LocalParticipant::localSubscriberAdded
-
 # TODO(SEN-1509):  fix race
 race:sen::ObjectProvider::notifyObjectsAdded
 
