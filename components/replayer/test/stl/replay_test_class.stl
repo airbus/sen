@@ -23,10 +23,16 @@ enum TestEnum: u8
   e1
 }
 
+optional<i32> MaybeI32;
 quantity<f32, m> TestDistance;
 sequence<i32> IntSequence;
 
 struct EmptyStruct {}
+
+struct MarkedStruct
+{
+  mark : TestEnum
+}
 
 // Dummy class to inject properties
 class DummyReplayObj
@@ -48,6 +54,8 @@ class DummyReplayObj
   var distProp        : TestDistance [confirmed];
   var seqProp         : IntSequence [confirmed];
   var emptyStructProp : EmptyStruct [confirmed];
+  var maybeProp       : MaybeI32 [confirmed];
+  var markedProp      : MarkedStruct [confirmed];
 
   var structProp  : TestStruct;
   var variantProp : TestVariant [confirmed];
