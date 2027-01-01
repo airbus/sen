@@ -428,6 +428,54 @@ TEST_F(EtherTransportTest, TimerOperationsRemainSafeDuringShutdown)
   EXPECT_LE(callbacks, timerCount);
 }
 
+constexpr std::size_t largestIpv4Datagram = 65507U;
+
+/// Another reader of the group 239.255.0.50.
+class GroupReader
+{
+public:
+  explicit GroupReader(uint16_t port)
+  {
+    const auto group = asio::ip::make_address_v4("239.255.0.50");
+    socket_.open(asio::ip::udp::v4());
+    socket_.set_option(asio::ip::udp::socket::reuse_address(true));
+#ifdef _WIN32
+    socket_.bind(asio::ip::udp::endpoint(asio::ip::address_v4::any(), port));
+#else
+    socket_.bind(asio::ip::udp::endpoint(group, port));
+#endif
+    socket_.set_option(asio::ip::multicast::join_group(group));
+  }
+
+  /// The size of the next datagram, or 0 when none arrives within five seconds.
+  [[nodiscard]] std::size_t next()
+  {
+    std::size_t received = 0U;
+    socket_.async_receive(asio::buffer(datagram_),
+                          [&received](const asio::error_code& error, std::size_t size)
+                          {
+                            if (!error)
+                            {
+                              received = size;
+                            }
+                          });
+    io_.restart();
+    io_.run_for(std::chrono::seconds(5));
+    if (received == 0U)
+    {
+      socket_.cancel();
+      io_.restart();
+      io_.run();
+    }
+    return received;
+  }
+
+private:
+  asio::io_context io_;
+  asio::ip::udp::socket socket_ {io_};
+  std::vector<uint8_t> datagram_ = std::vector<uint8_t>(largestIpv4Datagram + 1U);
+};
+
 /// A transport that has joined bus 7, whose group is 239.255.0.50, port 50997.
 class EtherTransportSendTest: public ::testing::Test
 {
@@ -452,10 +500,21 @@ protected:
                                                   exclusions_,
                                                   footprint_);
     transport_->start(&listener_);
-    transport_->localParticipantJoinedBus(ObjectOwnerId {1U}, bus_, "demo");
+    join();
   }
 
   void TearDown() override { transport_->stop(); }
+
+  void join() { transport_->localParticipantJoinedBus(ObjectOwnerId {1U}, kernel::BusId {7U}, "demo"); }
+
+  /// Leaves the bus, and returns once its socket is closed.
+  void leave()
+  {
+    transport_->localParticipantLeftBus(ObjectOwnerId {1U}, kernel::BusId {7U}, "demo");
+    std::promise<void> done;
+    std::ignore = transport_->startTimer(std::chrono::milliseconds(0), [&done]() { done.set_value(); });
+    done.get_future().wait();
+  }
 
   /// Sends a best-effort message to the bus as the kernel does: its header, and its data in a pooled block.
   std::shared_ptr<FixedMemoryBlock> send(std::size_t dataSize)
@@ -528,52 +587,36 @@ TEST_F(EtherTransportSendTest, ABestEffortMessageIsOneDatagramUpToTheIpv4Limit)
 #ifdef __APPLE__
   GTEST_SKIP() << "macOS gives a UDP socket room to send 9,216 bytes, so no datagram near the limit leaves";
 #endif
-  constexpr std::size_t largestIpv4Datagram = 65507U;
   const auto largestData = largestIpv4Datagram - busHeaderSize - kernelHeaderSize;
-
-  asio::io_context io;
-  asio::ip::udp::socket reader(io);
-  const auto group = asio::ip::make_address_v4("239.255.0.50");
-  reader.open(asio::ip::udp::v4());
-  reader.set_option(asio::ip::udp::socket::reuse_address(true));
-#ifdef _WIN32
-  reader.bind(asio::ip::udp::endpoint(asio::ip::address_v4::any(), port));
-#else
-  reader.bind(asio::ip::udp::endpoint(group, port));
-#endif
-  reader.set_option(asio::ip::multicast::join_group(group));
-
-  std::vector<uint8_t> datagram(largestIpv4Datagram + 1U);
-  auto next = [&]() -> std::size_t
-  {
-    std::size_t received = 0U;
-    reader.async_receive(asio::buffer(datagram),
-                         [&received](const asio::error_code& error, std::size_t size)
-                         {
-                           if (!error)
-                           {
-                             received = size;
-                           }
-                         });
-    io.restart();
-    io.run_for(std::chrono::seconds(5));
-    if (received == 0U)
-    {
-      reader.cancel();
-      io.restart();
-      io.run();
-    }
-    return received;
-  };
+  GroupReader reader(port);
 
   std::ignore = send(largestData);
-  EXPECT_EQ(next(), largestIpv4Datagram);
+  EXPECT_EQ(reader.next(), largestIpv4Datagram);
 
   // One byte more is lost on the way out, so the next datagram to arrive is the small one sent after it.
   constexpr std::size_t smallData = 10U;
   std::ignore = send(largestData + 1U);
   std::ignore = send(smallData);
-  EXPECT_EQ(next(), busHeaderSize + kernelHeaderSize + smallData);
+  EXPECT_EQ(reader.next(), busHeaderSize + kernelHeaderSize + smallData);
+}
+
+/// @test
+/// A best-effort message on a bus that was left goes nowhere, and one on a bus that was joined again arrives.
+/// @requirements(SEN-365, SEN-908)
+TEST_F(EtherTransportSendTest, ABusThatIsJoinedAgainIsSentTo)
+{
+  constexpr std::size_t whileAway = 20U;
+  constexpr std::size_t afterwards = 30U;
+  GroupReader reader(port);
+
+  std::ignore = send(10U);
+  ASSERT_EQ(reader.next(), busHeaderSize + kernelHeaderSize + 10U);
+
+  leave();
+  std::ignore = send(whileAway);
+  join();
+  std::ignore = send(afterwards);
+  EXPECT_EQ(reader.next(), busHeaderSize + kernelHeaderSize + afterwards);
 }
 
 namespace
