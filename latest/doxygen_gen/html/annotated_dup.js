@@ -8,10 +8,11 @@ var annotated_dup =
     [ "sen", "namespacesen.html", [
       [ "db", "namespacesen_1_1db.html", [
         [ "test", "namespacesen_1_1db_1_1test.html", [
-          [ "TestObjImpl", "classsen_1_1db_1_1test_1_1_test_obj_impl.html", "classsen_1_1db_1_1test_1_1_test_obj_impl" ],
-          [ "SingleClassSetup", "structsen_1_1db_1_1test_1_1_single_class_setup.html", "structsen_1_1db_1_1test_1_1_single_class_setup" ],
+          [ "DualClassSetup", "structsen_1_1db_1_1test_1_1_dual_class_setup.html", "structsen_1_1db_1_1test_1_1_dual_class_setup" ],
           [ "OtherObjImpl", "classsen_1_1db_1_1test_1_1_other_obj_impl.html", "classsen_1_1db_1_1test_1_1_other_obj_impl" ],
-          [ "DualClassSetup", "structsen_1_1db_1_1test_1_1_dual_class_setup.html", "structsen_1_1db_1_1test_1_1_dual_class_setup" ]
+          [ "RequestedBytes", "classsen_1_1db_1_1test_1_1_requested_bytes.html", "classsen_1_1db_1_1test_1_1_requested_bytes" ],
+          [ "SingleClassSetup", "structsen_1_1db_1_1test_1_1_single_class_setup.html", "structsen_1_1db_1_1test_1_1_single_class_setup" ],
+          [ "TestObjImpl", "classsen_1_1db_1_1test_1_1_test_obj_impl.html", "classsen_1_1db_1_1test_1_1_test_obj_impl" ]
         ] ],
         [ "Annotation", "classsen_1_1db_1_1_annotation.html", "classsen_1_1db_1_1_annotation" ],
         [ "Creation", "classsen_1_1db_1_1_creation.html", "classsen_1_1db_1_1_creation" ],

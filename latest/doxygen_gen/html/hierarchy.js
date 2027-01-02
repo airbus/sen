@@ -291,6 +291,7 @@ var hierarchy =
     [ "sen::std_util::ReportPolicyLog", "structsen_1_1std__util_1_1_report_policy_log.html", null ],
     [ "sen::std_util::ReportPolicyThrow", "structsen_1_1std__util_1_1_report_policy_throw.html", null ],
     [ "sen::std_util::ReportPolicyTrace", "structsen_1_1std__util_1_1_report_policy_trace.html", null ],
+    [ "sen::db::test::RequestedBytes", "classsen_1_1db_1_1test_1_1_requested_bytes.html", null ],
     [ "sen::gen::test::ResolvedModel", "classsen_1_1gen_1_1test_1_1_resolved_model.html", null ],
     [ "sen::lang::ResolverContext", "group__lang.html#structsen_1_1lang_1_1_resolver_context", null ],
     [ "sen::Result&lt; T, E &gt;", "classsen_1_1_result.html", null ],

@@ -46,6 +46,7 @@ var namespacesen_1_1db =
     [ "writeToCompressedBuffer", "namespacesen_1_1db.html#ac6c0cf97a19aae2ce3007cc8d1bd7afd", null ],
     [ "uncompressBuffer", "namespacesen_1_1db.html#a379dd686ff2456fda1ba2aea7005129d", null ],
     [ "openFile", "namespacesen_1_1db.html#a655a32f9ac062ad2c211e2553c8c6095", null ],
+    [ "readBytes", "namespacesen_1_1db.html#a237f44e2d94949d1282e79579ba11613", null ],
     [ "searchOwner", "namespacesen_1_1db.html#a2df88d8740b1b0ba009646df3a2da80b", null ],
     [ "searchOwner", "namespacesen_1_1db.html#a7355622c6e4db343d9e4fec7a54e3142", null ],
     [ "computePlatformDependentPropertyId", "namespacesen_1_1db.html#afe41aeda8f864e40b1c832be59cc4ef8", null ],

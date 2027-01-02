@@ -355,6 +355,11 @@ Enumerations</h2></td></tr>
 &#160;&#160;<a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4eda0e47106af27708423421a6a2e5a8462f">sen::lang::opJumpIfFalse</a> = 16
 , <a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4edafb0dfd39c955c22b80e2c8ad2ec1fc57">sen::lang::opFetchVariable</a> = 17
 , <a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4edac02a2d6fafcbb4be8e4e1881d34c387f">sen::lang::opBetween</a> = 18
+, <a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4eda937660f64bd4633f79c6c9cfa809c16b">sen::lang::opEqualToBelow</a> = 19
+, <br />
+&#160;&#160;<a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4eda2602f1cb4727872f422bfc2e75dcfa9f">sen::lang::opNotEqualToBelow</a> = 20
+, <a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4edaa3da22748dfcd319f0c349f15766a988">sen::lang::opPop</a> = 21
+, <a class="el" href="#gga5e453be867105964bd4d0c8a48f0d4eda7843ab916110e811a032b4a8ad9e0938">sen::lang::opPopBelow</a> = 22
 <br />
  }</td></tr>
 <tr class="memdesc:ga5e453be867105964bd4d0c8a48f0d4ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Instructions that can be executed by the virtual machine.  <a href="#ga5e453be867105964bd4d0c8a48f0d4ed">More...</a><br /></td></tr>
@@ -1800,7 +1805,7 @@ condition</td>
 <div class="line">                          int16_t,</div>
 <div class="line">                          uint16_t,</div>
 <div class="line">                          <a class="code hl_struct" href="#structsen_1_1lang_1_1_variant_access_error">VariantAccessError</a>&gt;</div>
-<div class="ttc" id="agroup__lang_html_structsen_1_1lang_1_1_variant_access_error"><div class="ttname"><a href="#structsen_1_1lang_1_1_variant_access_error">sen::lang::VariantAccessError</a></div><div class="ttdoc">Represents a variant that could not be accessed.</div><div class="ttdef"><b>Definition</b> vm.h:60</div></div>
+<div class="ttc" id="agroup__lang_html_structsen_1_1lang_1_1_variant_access_error"><div class="ttname"><a href="#structsen_1_1lang_1_1_variant_access_error">sen::lang::VariantAccessError</a></div><div class="ttdoc">Represents a variant that could not be accessed.</div><div class="ttdef"><b>Definition</b> vm.h:64</div></div>
 <div class="ttc" id="agroup__util_html_ga3068631062aaf7da4cc0371da9e7a377"><div class="ttname"><a href="group__util.html#ga3068631062aaf7da4cc0371da9e7a377">float32_t</a></div><div class="ttdeci">float float32_t</div><div class="ttdef"><b>Definition</b> numbers.h:16</div></div>
 <div class="ttc" id="agroup__util_html_ga5e9a37eab818d71cd4a6a9344e776c7b"><div class="ttname"><a href="group__util.html#ga5e9a37eab818d71cd4a6a9344e776c7b">float64_t</a></div><div class="ttdeci">double float64_t</div><div class="ttdef"><b>Definition</b> numbers.h:17</div></div>
 </div><!-- fragment -->
@@ -2068,6 +2073,14 @@ condition</td>
 <tr><td class="fieldname"><a id="gga5e453be867105964bd4d0c8a48f0d4edafb0dfd39c955c22b80e2c8ad2ec1fc57" name="gga5e453be867105964bd4d0c8a48f0d4edafb0dfd39c955c22b80e2c8ad2ec1fc57"></a>opFetchVariable&#160;</td><td class="fielddoc"><p>Fetches a variable in a given index and pushes the value. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="gga5e453be867105964bd4d0c8a48f0d4edac02a2d6fafcbb4be8e4e1881d34c387f" name="gga5e453be867105964bd4d0c8a48f0d4edac02a2d6fafcbb4be8e4e1881d34c387f"></a>opBetween&#160;</td><td class="fielddoc"><p>Checks that the top and second values are &lt;= and &gt;= to the third value. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="gga5e453be867105964bd4d0c8a48f0d4eda937660f64bd4633f79c6c9cfa809c16b" name="gga5e453be867105964bd4d0c8a48f0d4eda937660f64bd4633f79c6c9cfa809c16b"></a>opEqualToBelow&#160;</td><td class="fielddoc"><p>Replaces the top-most value by whether the one below, which stays, equals it. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="gga5e453be867105964bd4d0c8a48f0d4eda2602f1cb4727872f422bfc2e75dcfa9f" name="gga5e453be867105964bd4d0c8a48f0d4eda2602f1cb4727872f422bfc2e75dcfa9f"></a>opNotEqualToBelow&#160;</td><td class="fielddoc"><p>Replaces the top-most value by whether the one below, which stays, does not equal it. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="gga5e453be867105964bd4d0c8a48f0d4edaa3da22748dfcd319f0c349f15766a988" name="gga5e453be867105964bd4d0c8a48f0d4edaa3da22748dfcd319f0c349f15766a988"></a>opPop&#160;</td><td class="fielddoc"><p>Removes the top-most value. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="gga5e453be867105964bd4d0c8a48f0d4eda7843ab916110e811a032b4a8ad9e0938" name="gga5e453be867105964bd4d0c8a48f0d4eda7843ab916110e811a032b4a8ad9e0938"></a>opPopBelow&#160;</td><td class="fielddoc"><p>Removes the value below the top-most one. </p>
 </td></tr>
 </table>
 

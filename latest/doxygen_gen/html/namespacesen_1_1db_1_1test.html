@@ -137,11 +137,144 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('namespacesen_1
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
-<tr class="memitem:TestObjImpl" id="r_TestObjImpl"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1db_1_1test_1_1_test_obj_impl.html">TestObjImpl</a></td></tr>
-<tr class="memitem:SingleClassSetup" id="r_SingleClassSetup"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structsen_1_1db_1_1test_1_1_single_class_setup.html">SingleClassSetup</a></td></tr>
-<tr class="memitem:OtherObjImpl" id="r_OtherObjImpl"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1db_1_1test_1_1_other_obj_impl.html">OtherObjImpl</a></td></tr>
 <tr class="memitem:DualClassSetup" id="r_DualClassSetup"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structsen_1_1db_1_1test_1_1_dual_class_setup.html">DualClassSetup</a></td></tr>
+<tr class="memitem:OtherObjImpl" id="r_OtherObjImpl"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1db_1_1test_1_1_other_obj_impl.html">OtherObjImpl</a></td></tr>
+<tr class="memitem:RequestedBytes" id="r_RequestedBytes"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1db_1_1test_1_1_requested_bytes.html">RequestedBytes</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Counts the bytes that the calling thread asks for while this object lives. One at a time in each thread.  <a href="classsen_1_1db_1_1test_1_1_requested_bytes.html#details">More...</a><br /></td></tr>
+<tr class="memitem:SingleClassSetup" id="r_SingleClassSetup"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structsen_1_1db_1_1test_1_1_single_class_setup.html">SingleClassSetup</a></td></tr>
+<tr class="memitem:TestObjImpl" id="r_TestObjImpl"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1db_1_1test_1_1_test_obj_impl.html">TestObjImpl</a></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a3e6c8455c19bbe2587bd2c3189a30840" id="r_a3e6c8455c19bbe2587bd2c3189a30840"><td class="memItemLeft">uint32_t&#160;</td><td class="memItemRight"><a class="el" href="#a3e6c8455c19bbe2587bd2c3189a30840">readUInt32At</a> (const std::filesystem::path &amp;filePath, std::streamoff offset)</td></tr>
+<tr class="memdesc:a3e6c8455c19bbe2587bd2c3189a30840"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the number that an archive file holds at some place.  <br /></td></tr>
+<tr class="memitem:a8370cafe40234d5e135c8ac577df5da4" id="r_a8370cafe40234d5e135c8ac577df5da4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8370cafe40234d5e135c8ac577df5da4">writeUInt32At</a> (const std::filesystem::path &amp;filePath, std::streamoff offset, uint32_t value)</td></tr>
+<tr class="memdesc:a8370cafe40234d5e135c8ac577df5da4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Damages an archive file: replaces the number that it holds at some place.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a0ffe505cbb93d33060a7f593ca9339cc" id="r_a0ffe505cbb93d33060a7f593ca9339cc"><td class="memItemLeft">constexpr std::streamoff&#160;</td><td class="memItemRight"><a class="el" href="#a0ffe505cbb93d33060a7f593ca9339cc">firstEntryOffset</a> = 9</td></tr>
+<tr class="memdesc:a0ffe505cbb93d33060a7f593ca9339cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the first entry of an archive file starts: behind the magic number, the version and the kind of the file.  <br /></td></tr>
+<tr class="memitem:a7c9b891fbedaa2cb95f51957b840ff3f" id="r_a7c9b891fbedaa2cb95f51957b840ff3f"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a7c9b891fbedaa2cb95f51957b840ff3f">requestBound</a> = 2U * 1024U * 1024U</td></tr>
+<tr class="memdesc:a7c9b891fbedaa2cb95f51957b840ff3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A bound for a single request while a test reads an archive.  <br /></td></tr>
 </table>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a3e6c8455c19bbe2587bd2c3189a30840" name="a3e6c8455c19bbe2587bd2c3189a30840"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3e6c8455c19bbe2587bd2c3189a30840">&#9670;&#160;</a></span>readUInt32At()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint32_t sen::db::test::readUInt32At </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>filePath</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::streamoff</td>          <td class="paramname"><span class="paramname"><em>offset</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reads the number that an archive file holds at some place. </p>
+
+</div>
+</div>
+<a id="a8370cafe40234d5e135c8ac577df5da4" name="a8370cafe40234d5e135c8ac577df5da4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8370cafe40234d5e135c8ac577df5da4">&#9670;&#160;</a></span>writeUInt32At()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::db::test::writeUInt32At </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>filePath</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::streamoff</td>          <td class="paramname"><span class="paramname"><em>offset</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>value</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Damages an archive file: replaces the number that it holds at some place. </p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a0ffe505cbb93d33060a7f593ca9339cc" name="a0ffe505cbb93d33060a7f593ca9339cc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0ffe505cbb93d33060a7f593ca9339cc">&#9670;&#160;</a></span>firstEntryOffset</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::streamoff sen::db::test::firstEntryOffset = 9</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Where the first entry of an archive file starts: behind the magic number, the version and the kind of the file. </p>
+
+</div>
+</div>
+<a id="a7c9b891fbedaa2cb95f51957b840ff3f" name="a7c9b891fbedaa2cb95f51957b840ff3f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7c9b891fbedaa2cb95f51957b840ff3f">&#9670;&#160;</a></span>requestBound</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t sen::db::test::requestBound = 2U * 1024U * 1024U</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A bound for a single request while a test reads an archive. </p>
+
+</div>
+</div>
 </div><!-- contents -->
 </div><!-- doc-content -->
 <div id="page-nav" class="page-nav-panel">

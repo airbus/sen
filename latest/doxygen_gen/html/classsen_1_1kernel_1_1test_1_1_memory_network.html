@@ -135,7 +135,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('classsen_1_1ke
 </div><!--header-->
 <div class="contents">
 
-<p>Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost, and timers never expire.  
+<p>Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost unless a filter says so, and timers expire only when the test says so.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="memory__network_8h_source.html">memory_network.h</a>&gt;</code></p>
@@ -145,14 +145,42 @@ Classes</h2></td></tr>
 <tr class="memitem:Connector" id="r_Connector"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html">Connector</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gives its kernel a transport on the network.  <a href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
+Public Types</h2></td></tr>
+<tr class="memitem:a38c258d8511ee334535f433c619f6c51" id="r_a38c258d8511ee334535f433c619f6c51"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a38c258d8511ee334535f433c619f6c51">Filter</a> = std::function&lt;bool(uint32_t, const std::vector&lt;uint8_t&gt;&amp;)&gt;</td></tr>
+<tr class="memdesc:a38c258d8511ee334535f433c619f6c51"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes the process id of the sender and the bytes of a message, and returns true if the message is lost.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a546640f39e76722f1eb2985b2dab0c38" id="r_a546640f39e76722f1eb2985b2dab0c38"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a546640f39e76722f1eb2985b2dab0c38">MemoryNetwork</a> ()</td></tr>
 <tr class="memitem:a8763b3942c6dba392991e4959c34d137" id="r_a8763b3942c6dba392991e4959c34d137"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a8763b3942c6dba392991e4959c34d137">~MemoryNetwork</a> ()</td></tr>
+<tr class="memitem:a495e5b0e9fb998a7f17ac2b25e6c6876" id="r_a495e5b0e9fb998a7f17ac2b25e6c6876"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a495e5b0e9fb998a7f17ac2b25e6c6876">broadcast</a> (const std::string &amp;busName, const std::vector&lt; uint8_t &gt; &amp;bytes)</td></tr>
+<tr class="memdesc:a495e5b0e9fb998a7f17ac2b25e6c6876"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands these bytes to every kernel on the bus, as if another program had sent them.  <br /></td></tr>
+<tr class="memitem:a69f888a5394251138f9122df2f9a5973" id="r_a69f888a5394251138f9122df2f9a5973"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a69f888a5394251138f9122df2f9a5973">expireTimers</a> ()</td></tr>
+<tr class="memdesc:a69f888a5394251138f9122df2f9a5973"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs the callbacks of all the timers that have not been cancelled, on the calling thread.  <br /></td></tr>
+<tr class="memitem:a2d7a038ebfe8b30310efbd36e7a99fff" id="r_a2d7a038ebfe8b30310efbd36e7a99fff"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2d7a038ebfe8b30310efbd36e7a99fff">setFilter</a> (<a class="el" href="#a38c258d8511ee334535f433c619f6c51">Filter</a> filter)</td></tr>
+<tr class="memdesc:a2d7a038ebfe8b30310efbd36e7a99fff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows every message between kernels to the filter before it is handed over.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost, and timers never expire. </p>
-</div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
+<div class="textblock"><p>Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost unless a filter says so, and timers expire only when the test says so. </p>
+</div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
+<a id="a38c258d8511ee334535f433c619f6c51" name="a38c258d8511ee334535f433c619f6c51"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a38c258d8511ee334535f433c619f6c51">&#9670;&#160;</a></span>Filter</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a38c258d8511ee334535f433c619f6c51">sen::kernel::test::MemoryNetwork::Filter</a> = std::function&lt;bool(uint32_t, const std::vector&lt;uint8_t&gt;&amp;)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Takes the process id of the sender and the bytes of a message, and returns true if the message is lost. </p>
+
+</div>
+</div>
+<a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a546640f39e76722f1eb2985b2dab0c38" name="a546640f39e76722f1eb2985b2dab0c38"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a546640f39e76722f1eb2985b2dab0c38">&#9670;&#160;</a></span>MemoryNetwork()</h2>
 
@@ -200,6 +228,92 @@ Public Member Functions</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a495e5b0e9fb998a7f17ac2b25e6c6876" name="a495e5b0e9fb998a7f17ac2b25e6c6876"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a495e5b0e9fb998a7f17ac2b25e6c6876">&#9670;&#160;</a></span>broadcast()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::kernel::test::MemoryNetwork::broadcast </td>
+          <td>(</td>
+          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>busName</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; uint8_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>bytes</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Hands these bytes to every kernel on the bus, as if another program had sent them. </p>
+
+</div>
+</div>
+<a id="a69f888a5394251138f9122df2f9a5973" name="a69f888a5394251138f9122df2f9a5973"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69f888a5394251138f9122df2f9a5973">&#9670;&#160;</a></span>expireTimers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::kernel::test::MemoryNetwork::expireTimers </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Runs the callbacks of all the timers that have not been cancelled, on the calling thread. </p>
+
+</div>
+</div>
+<a id="a2d7a038ebfe8b30310efbd36e7a99fff" name="a2d7a038ebfe8b30310efbd36e7a99fff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d7a038ebfe8b30310efbd36e7a99fff">&#9670;&#160;</a></span>setFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::kernel::test::MemoryNetwork::setFilter </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a38c258d8511ee334535f433c619f6c51">Filter</a></td>          <td class="paramname"><span class="paramname"><em>filter</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Shows every message between kernels to the filter before it is handed over. </p>
 
 </div>
 </div>

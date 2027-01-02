@@ -8,8 +8,9 @@ var searchData=
   ['block_5',['Block',['../classsen_1_1_fixed_memory_block_pool_1_1_block.html#a0ba94f0ed65fc118e5dde6bb113cabd9',1,'sen::FixedMemoryBlockPool::Block']]],
   ['bodytoned_6',['bodyToNed',['../group__dr.html#gacd7fedcbefbff2a1a86f818f0195aab5',1,'sen::util::impl::bodyToNed(const Velocity &amp;value, const Orientation &amp;orientationNed) noexcept'],['../group__dr.html#gafebe7c3140c2af69a72d9704db0895ea',1,'sen::util::impl::bodyToNed(const AngularVelocity &amp;value, const Orientation &amp;orientationNed) noexcept'],['../group__dr.html#gafd4e297e04859ec906f0347676b17932',1,'sen::util::impl::bodyToNed(const AngularAcceleration &amp;value, const Orientation &amp;orientationNed) noexcept'],['../group__dr.html#ga17f5b548e2a9ff11222811ec3738a5f1',1,'sen::util::impl::bodyToNed(const Acceleration &amp;value, const Orientation &amp;orientationNed) noexcept'],['../namespacesen_1_1util.html#a389bd13aa755eaf5354f5a4a4be6ab0d',1,'sen::util::bodyToNed(const Vec3d &amp;value, const Orientation &amp;orientationNed) noexcept']]],
   ['bodytoworld_7',['bodyToWorld',['../namespacesen_1_1util.html#a6cc25c968f83350a1ef525b05259e936',1,'sen::util']]],
-  ['bufferedtestreader_8',['BufferedTestReader',['../classsen_1_1test_1_1_buffered_test_reader.html#a1452513cacac1db7d86d8fcce7bc427e',1,'sen::test::BufferedTestReader']]],
-  ['bufferwriter_9',['BufferWriter',['../classsen_1_1_buffer_writer.html#a92c55a7dcb238ea40301b4c767565321',1,'sen::BufferWriter']]],
-  ['buildnonnativetype_10',['buildNonNativeType',['../group__kernel.html#gaf1edbd1327904c8cb1ba7867180ba4b5',1,'sen::kernel']]],
-  ['bytes_11',['bytes',['../group__util.html#ga523f6fb26fd411fffa7b52c309b94457',1,'sen::Uuid']]]
+  ['broadcast_8',['broadcast',['../classsen_1_1kernel_1_1test_1_1_memory_network.html#a495e5b0e9fb998a7f17ac2b25e6c6876',1,'sen::kernel::test::MemoryNetwork']]],
+  ['bufferedtestreader_9',['BufferedTestReader',['../classsen_1_1test_1_1_buffered_test_reader.html#a1452513cacac1db7d86d8fcce7bc427e',1,'sen::test::BufferedTestReader']]],
+  ['bufferwriter_10',['BufferWriter',['../classsen_1_1_buffer_writer.html#a92c55a7dcb238ea40301b4c767565321',1,'sen::BufferWriter']]],
+  ['buildnonnativetype_11',['buildNonNativeType',['../group__kernel.html#gaf1edbd1327904c8cb1ba7867180ba4b5',1,'sen::kernel']]],
+  ['bytes_12',['bytes',['../group__util.html#ga523f6fb26fd411fffa7b52c309b94457',1,'sen::Uuid']]]
 ];

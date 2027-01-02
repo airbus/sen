@@ -140,8 +140,15 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('db__test__help
 <code>#include &quot;<a class="el" href="component__api_8h_source.html">sen/kernel/component_api.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="test__kernel_8h_source.html">sen/kernel/test_kernel.h</a>&quot;</code><br />
 <code>#include &quot;stl/db_test_class.stl.h&quot;</code><br />
+<code>#include &lt;array&gt;</code><br />
 <code>#include &lt;chrono&gt;</code><br />
+<code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;filesystem&gt;</code><br />
+<code>#include &lt;fstream&gt;</code><br />
+<code>#include &lt;ios&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;stdexcept&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 </div>
 <p><a href="db__test__helpers_8h_source.html">Go to the source code of this file.</a></p>
@@ -158,6 +165,20 @@ Namespaces</h2></td></tr>
 <tr class="memitem:sen" id="r_sen"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacesen.html">sen</a></td></tr>
 <tr class="memitem:sen_3A_3Adb" id="r_sen_3A_3Adb"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacesen_1_1db.html">sen::db</a></td></tr>
 <tr class="memitem:sen_3A_3Adb_3A_3Atest" id="r_sen_3A_3Adb_3A_3Atest"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacesen_1_1db_1_1test.html">sen::db::test</a></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a3e6c8455c19bbe2587bd2c3189a30840" id="r_a3e6c8455c19bbe2587bd2c3189a30840"><td class="memItemLeft">uint32_t&#160;</td><td class="memItemRight"><a class="el" href="namespacesen_1_1db_1_1test.html#a3e6c8455c19bbe2587bd2c3189a30840">sen::db::test::readUInt32At</a> (const std::filesystem::path &amp;filePath, std::streamoff offset)</td></tr>
+<tr class="memdesc:a3e6c8455c19bbe2587bd2c3189a30840"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the number that an archive file holds at some place.  <br /></td></tr>
+<tr class="memitem:a8370cafe40234d5e135c8ac577df5da4" id="r_a8370cafe40234d5e135c8ac577df5da4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="namespacesen_1_1db_1_1test.html#a8370cafe40234d5e135c8ac577df5da4">sen::db::test::writeUInt32At</a> (const std::filesystem::path &amp;filePath, std::streamoff offset, uint32_t value)</td></tr>
+<tr class="memdesc:a8370cafe40234d5e135c8ac577df5da4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Damages an archive file: replaces the number that it holds at some place.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a0ffe505cbb93d33060a7f593ca9339cc" id="r_a0ffe505cbb93d33060a7f593ca9339cc"><td class="memItemLeft">constexpr std::streamoff&#160;</td><td class="memItemRight"><a class="el" href="namespacesen_1_1db_1_1test.html#a0ffe505cbb93d33060a7f593ca9339cc">sen::db::test::firstEntryOffset</a> = 9</td></tr>
+<tr class="memdesc:a0ffe505cbb93d33060a7f593ca9339cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the first entry of an archive file starts: behind the magic number, the version and the kind of the file.  <br /></td></tr>
+<tr class="memitem:a7c9b891fbedaa2cb95f51957b840ff3f" id="r_a7c9b891fbedaa2cb95f51957b840ff3f"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="namespacesen_1_1db_1_1test.html#a7c9b891fbedaa2cb95f51957b840ff3f">sen::db::test::requestBound</a> = 2U * 1024U * 1024U</td></tr>
+<tr class="memdesc:a7c9b891fbedaa2cb95f51957b840ff3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A bound for a single request while a test reads an archive.  <br /></td></tr>
 </table>
 </div><!-- contents -->
 </div><!-- doc-content -->

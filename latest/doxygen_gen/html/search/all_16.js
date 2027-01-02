@@ -26,6 +26,7 @@ var searchData=
   ['writeuchar_23',['writeUChar',['../classsen_1_1_output_stream_template.html#a53ae75e8606f02406528b45e111fb975',1,'sen::OutputStreamTemplate']]],
   ['writeuint16_24',['writeUInt16',['../classsen_1_1_output_stream_template.html#a3a42cab9f1b2c507b9e4180ff9ac4b06',1,'sen::OutputStreamTemplate']]],
   ['writeuint32_25',['writeUInt32',['../classsen_1_1_output_stream_template.html#a1c5a180dbbafaee903df5a65cd60748e',1,'sen::OutputStreamTemplate']]],
-  ['writeuint64_26',['writeUInt64',['../classsen_1_1_output_stream_template.html#ad938ab9146797da1d1bb3d1fbde4399a',1,'sen::OutputStreamTemplate']]],
-  ['writeuint8_27',['writeUInt8',['../classsen_1_1_output_stream_template.html#a2e3445472f7645d0ce540d6708345d99',1,'sen::OutputStreamTemplate']]]
+  ['writeuint32at_26',['writeUInt32At',['../namespacesen_1_1db_1_1test.html#a8370cafe40234d5e135c8ac577df5da4',1,'sen::db::test']]],
+  ['writeuint64_27',['writeUInt64',['../classsen_1_1_output_stream_template.html#ad938ab9146797da1d1bb3d1fbde4399a',1,'sen::OutputStreamTemplate']]],
+  ['writeuint8_28',['writeUInt8',['../classsen_1_1_output_stream_template.html#a2e3445472f7645d0ce540d6708345d99',1,'sen::OutputStreamTemplate']]]
 ];

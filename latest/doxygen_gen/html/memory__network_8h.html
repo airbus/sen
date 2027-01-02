@@ -136,10 +136,13 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('memory__networ
 <div class="contents">
 <div class="textblock"><code>#include &quot;<a class="el" href="compiler__macros_8h_source.html">sen/core/base/compiler_macros.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="memory__block_8h_source.html">sen/core/base/memory_block.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="result_8h_source.html">sen/core/base/result.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="span_8h_source.html">sen/core/base/span.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="type_8h_source.html">sen/core/meta/type.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="object__provider_8h_source.html">sen/core/obj/object_provider.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="component_8h_source.html">sen/kernel/component.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="component__api_8h_source.html">sen/kernel/component_api.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="tracer_8h_source.html">sen/kernel/tracer.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="include_2sen_2kernel_2transport_8h_source.html">sen/kernel/transport.h</a>&quot;</code><br />
 <code>#include &quot;stl/sen/kernel/basic_types.stl.h&quot;</code><br />
 <code>#include &lt;algorithm&gt;</code><br />
@@ -148,6 +151,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('memory__networ
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;deque&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;mutex&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
@@ -160,7 +164,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('memory__networ
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:sen_3A_3Akernel_3A_3Atest_3A_3AMemoryNetwork" id="r_sen_3A_3Akernel_3A_3Atest_3A_3AMemoryNetwork"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network.html">sen::kernel::test::MemoryNetwork</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost, and timers never expire.  <a href="classsen_1_1kernel_1_1test_1_1_memory_network.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost unless a filter says so, and timers expire only when the test says so.  <a href="classsen_1_1kernel_1_1test_1_1_memory_network.html#details">More...</a><br /></td></tr>
 <tr class="memitem:sen_3A_3Akernel_3A_3Atest_3A_3AMemoryNetwork_3A_3AConnector" id="r_sen_3A_3Akernel_3A_3Atest_3A_3AMemoryNetwork_3A_3AConnector"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html">sen::kernel::test::MemoryNetwork::Connector</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gives its kernel a transport on the network.  <a href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">

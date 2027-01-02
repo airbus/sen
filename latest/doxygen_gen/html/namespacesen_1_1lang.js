@@ -154,7 +154,11 @@ var namespacesen_1_1lang =
       [ "opJumpIfTrue", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4eda0c8ca1f871fb57eb1bf1f7f12672a9d4", null ],
       [ "opJumpIfFalse", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4eda0e47106af27708423421a6a2e5a8462f", null ],
       [ "opFetchVariable", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4edafb0dfd39c955c22b80e2c8ad2ec1fc57", null ],
-      [ "opBetween", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4edac02a2d6fafcbb4be8e4e1881d34c387f", null ]
+      [ "opBetween", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4edac02a2d6fafcbb4be8e4e1881d34c387f", null ],
+      [ "opEqualToBelow", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4eda937660f64bd4633f79c6c9cfa809c16b", null ],
+      [ "opNotEqualToBelow", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4eda2602f1cb4727872f422bfc2e75dcfa9f", null ],
+      [ "opPop", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4edaa3da22748dfcd319f0c349f15766a988", null ],
+      [ "opPopBelow", "group__lang.html#gga5e453be867105964bd4d0c8a48f0d4eda7843ab916110e811a032b4a8ad9e0938", null ]
     ] ],
     [ "parseFomDocuments", "group__lang.html#gafb48dfc603a31ef4999586b8e979c200", null ],
     [ "readTypesFile", "group__lang.html#gae0d63c4e041503eb3ec72d8ff2512032", null ],
