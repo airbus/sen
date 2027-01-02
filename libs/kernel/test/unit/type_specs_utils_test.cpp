@@ -17,6 +17,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -430,7 +431,7 @@ TEST(RuntimeCompatibility, HandlesQuantities)
 
 /// @test
 /// getRuntimeDifferences reports what changed between two versions of a struct, sequence, enum,
-/// variant, optional and alias, which the kernel logs when it decides to adapt them. Only the
+/// variant, optional, alias and strong type, which the kernel logs when it decides to adapt them. Only the
 /// class case had a test before this one.
 TEST(RuntimeDifferences, ReportsEveryKindOfChange)
 {
@@ -468,11 +469,13 @@ TEST(RuntimeDifferences, ReportsEveryKindOfChange)
                       variantOf({VariantField {7, "", wide}, VariantField {9, "", wide}})))
     << "an alternative the other side does not have";
 
-  // optional and alias are transparent wrappers
+  // optional, alias and strong type are transparent wrappers
   EXPECT_TRUE(differs(OptionalType::make({"O", "ns.O", "", wide}), OptionalType::make({"O", "ns.O", "", narrow})))
     << "optional value";
   EXPECT_TRUE(differs(AliasType::make({"A", "ns.A", "", wide}), AliasType::make({"A", "ns.A", "", narrow})))
     << "aliased type";
+  EXPECT_TRUE(differs(sen::StrongTypeType::make({"I", "ns.I", "", wide}), AliasType::make({"I", "ns.I", "", narrow})))
+    << "wrapped type";
 }
 
 /// @test
@@ -516,6 +519,46 @@ TEST(TypeSpecs, RoundTripsEveryKindOfType)
   EXPECT_TRUE(roundTrips(classHolding(sen::UInt32Type::get()))) << "class with a property";
   EXPECT_TRUE(roundTrips(classEmitting(sen::UInt32Type::get()))) << "class with an event";
   EXPECT_TRUE(roundTrips(classCalling(sen::UInt32Type::get(), sen::UInt8Type::get()))) << "class with a method";
+}
+
+/// @test
+/// A strong type crosses the bus as a plain alias: the remote side rebuilds an AliasType with the
+/// same hash, which it accepts without having to adapt anything, and a property holding it fares
+/// the same.
+TEST(TypeSpecs, StrongTypeArrivesAsAnAlias)
+{
+  const sen::CustomTypeRegistry natives;
+  sen::CustomTypeRegistry remote;
+
+  const auto strong = sen::StrongTypeType::make({"Id", "ns.Id", "", sen::UInt32Type::get()});
+  const auto rebuilt = sen::kernel::buildNonNativeType(sen::kernel::makeCustomTypeSpec(strong.type()), natives, remote);
+
+  ASSERT_TRUE(rebuilt->isAliasType());
+  EXPECT_FALSE(rebuilt->isStrongTypeType());
+  EXPECT_EQ(rebuilt->getHash(), strong->getHash());
+  EXPECT_TRUE(sen::kernel::equivalent(strong.type(), rebuilt.type()));
+  EXPECT_TRUE(sen::kernel::runtimeCompatible(strong.type(), rebuilt.type()).empty());
+  EXPECT_TRUE(sen::kernel::getRuntimeDifferences(strong.type(), rebuilt.type()).empty());
+
+  remote.add(rebuilt);
+  const auto local = classHolding(strong);
+  const auto rebuiltClass =
+    sen::kernel::buildNonNativeType(sen::kernel::makeCustomTypeSpec(local.type()), natives, remote);
+  EXPECT_EQ(rebuiltClass->getHash(), local->getHash());
+}
+
+/// @test
+/// A strong type is graded as an alias of the type it wraps, which is what other participants
+/// see: accepted against the bare type, and lossy where that type would be.
+TEST(RuntimeCompatibility, AStrongTypeIsGradedAsAnAliasOfTheTypeItWraps)
+{
+  const auto strongOf = [](const ConstTypeHandle<>& wrapped)
+  { return sen::StrongTypeType::make({"Id", "ns.Id", "", wrapped}); };
+
+  EXPECT_TRUE(
+    sen::kernel::runtimeCompatible(strongOf(sen::UInt32Type::get()).type(), sen::UInt32Type::get().type()).empty());
+  EXPECT_FALSE(lossyReading(sen::UInt32Type::get(), strongOf(sen::UInt8Type::get())).empty()) << "narrowing";
+  EXPECT_TRUE(lossyReading(sen::UInt8Type::get(), strongOf(sen::UInt32Type::get())).empty()) << "widening";
 }
 
 /// @test

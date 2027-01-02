@@ -1,0 +1,23 @@
+
+namespace {{ namespace }}
+{
+
+{{ blockComment(description, 0) }}
+SEN_STRONG_TYPE({{ name }}, {{ qualElementType }})
+
+{% if publicSymbols %}SEN_EXPORT {% endif %}std::ostream& operator<<(std::ostream& out, const {{ name }}& val);
+
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+// {{ name }} type traits
+//----------------------------------------------------------------------------------------------------------------------
+
+namespace sen
+{
+
+SEN_IMPL_GEN_STRONG_TYPE_TRAITS({{ qualType }}, {% if publicSymbols %}true{% else %}false{% endif %})
+
+}
+
+SEN_STRONG_TYPE_HASHABLE({{ qualType }})

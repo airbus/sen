@@ -6,7 +6,7 @@ Syntax highlighting, indentation, bracket matching, and snippets for Sen STL
 ## Features
 
 - Highlighting for all STL constructs (`class`, `struct`, `enum`, `variant`,
-  `interface`, `sequence`, `array`, `optional`, `quantity`, `alias`), their
+  `interface`, `sequence`, `array`, `optional`, `quantity`, `alias`, `strong_type`), their
   members (`var`, `fn`, `event`), and their attribute vocabulary
   (`static`, `writable`, `confirmed`, `bestEffort`, `const`, `local`, etc.).
 - Highlighting for the query-language keywords (`SELECT`, `FROM`, `WHERE`, ...)

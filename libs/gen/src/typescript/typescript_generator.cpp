@@ -22,6 +22,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
@@ -70,6 +71,7 @@ protected:
   void apply(const sen::VariantType& type) override { compute(type, templates_.variantTemplate); }
   void apply(const sen::SequenceType& type) override { compute(type, templates_.sequenceTemplate); }
   void apply(const sen::AliasType& type) override { compute(type, templates_.aliasTemplate); }
+  void apply(const sen::StrongTypeType& type) override { compute(type, templates_.strongTypeTemplate); }
   void apply(const sen::OptionalType& type) override { compute(type, templates_.optionalTemplate); }
   void apply(const sen::QuantityType& type) override { compute(type, templates_.quantityTemplate); }
   void apply(const sen::ClassType& type) override { compute(type, templates_.classTemplate); }
@@ -140,6 +142,10 @@ void forEachReferencedCustomType(const sen::Type& type, F&& visit)
   else if (type.isAliasType())
   {
     consider(*type.asAliasType()->getAliasedType());
+  }
+  else if (type.isStrongTypeType())
+  {
+    consider(*type.asStrongTypeType()->getWrappedType());
   }
   else if (type.isClassType())
   {

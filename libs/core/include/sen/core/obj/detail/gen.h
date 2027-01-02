@@ -15,6 +15,7 @@
 #include "sen/core/base/quantity.h"
 #include "sen/core/base/span.h"
 #include "sen/core/base/static_vector.h"
+#include "sen/core/base/strong_type.h"
 #include "sen/core/io/util.h"
 #include "sen/core/lang/vm.h"
 #include "sen/core/meta/class_type.h"
@@ -26,6 +27,8 @@
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_traits.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_traits.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_traits.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
@@ -626,6 +629,29 @@ private:
                                                                                                                        \
     [[nodiscard]] static ::std::optional<const sen::Unit*> unit() noexcept;                                            \
     [[nodiscard]] static const sen::Unit& unit(sen::Unit::EnsureTag);                                                  \
+  };
+
+/// Used by the code generator NOLINTNEXTLINE
+#define SEN_IMPL_GEN_STRONG_TYPE_TRAITS(classname, doExport)                                                           \
+  template <>                                                                                                          \
+  struct MetaTypeTrait<classname>                                                                                      \
+  {                                                                                                                    \
+    [[nodiscard]] SEN_MAYBE_EXPORT(doExport) static ConstTypeHandle<StrongTypeType> meta();                            \
+  };                                                                                                                   \
+  template <>                                                                                                          \
+  struct VariantTraits<classname>: private StrongTypeTraitsBase<classname>                                             \
+  {                                                                                                                    \
+    using StrongTypeTraitsBase<classname>::valueToVariant;                                                             \
+    using StrongTypeTraitsBase<classname>::variantToValue;                                                             \
+  };                                                                                                                   \
+  template <>                                                                                                          \
+  struct SerializationTraits<classname>: private StrongTypeTraitsBase<classname>                                       \
+  {                                                                                                                    \
+    using StrongTypeTraitsBase<classname>::write;                                                                      \
+    using StrongTypeTraitsBase<classname>::read;                                                                       \
+    using StrongTypeTraitsBase<classname>::serializedSize;                                                             \
+    using StrongTypeTraitsBase<classname>::toJsonString;                                                               \
+    using StrongTypeTraitsBase<classname>::fromJsonString;                                                             \
   };
 
 #endif  // SEN_CORE_OBJ_DETAIL_GEN_H

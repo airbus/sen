@@ -344,8 +344,8 @@ TEST_F(ATypstGenerator, rendersEveryKindTheModelCanHold)
 // A wrapper type is defined by what it wraps. Emitting the heading alone puts a page
 // number against a name and tells the reader nothing they did not have from the index.
 /// @test
-/// An optional, sequence, array, alias and quantity are each written as the declaration that says
-/// what they wrap.
+/// An optional, sequence, array, alias, strong type and quantity are each written as the declaration
+/// that says what they wrap.
 TEST_F(ATypstGenerator, saysWhatAWrapperTypeWraps)
 {
   generate(everyKindStl);
@@ -353,7 +353,8 @@ TEST_F(ATypstGenerator, saysWhatAWrapperTypeWraps)
   const auto& reference = file("reference.typ");
   // Each is written as the line of the language that declares it, which says what it is
   // and what it wraps at once.
-  for (const auto* declared: {"#kw[optional]", "#kw[sequence]", "#kw[array]", "#kw[alias]", "#kw[quantity]"})
+  for (const auto* declared:
+       {"#kw[optional]", "#kw[sequence]", "#kw[array]", "#kw[alias]", "#kw[strong_type]", "#kw[quantity]"})
   {
     EXPECT_NE(reference.find(declared), std::string::npos) << "nothing is declared as: " << declared;
   }

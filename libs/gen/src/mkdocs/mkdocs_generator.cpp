@@ -28,6 +28,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
@@ -204,6 +205,12 @@ protected:
   {
     compute(type, templates_.aliasTemplate, result_.aliasesDoc);
     result_.groups.aliasTypes.push_back(&type);
+  }
+
+  void apply(const sen::StrongTypeType& type) override
+  {
+    compute(type, templates_.strongTypeTemplate, result_.strongTypesDoc);
+    result_.groups.strongTypes.push_back(&type);
   }
 
   void apply(const sen::OptionalType& type) override
@@ -502,6 +509,7 @@ void append(const std::vector<T>& src, std::vector<T>& target)
   std::string quantitiesDoc;
   std::string structuresDoc;
   std::string aliasesDoc;
+  std::string strongTypesDoc;
   std::string optionalsDoc;
 
   std::map<std::string, detail::TypeGroups> typesPerPackage;
@@ -534,6 +542,7 @@ void append(const std::vector<T>& src, std::vector<T>& target)
       append(result.groups.quantityTypes, packageData.quantityTypes);
       append(result.groups.structTypes, packageData.structTypes);
       append(result.groups.aliasTypes, packageData.aliasTypes);
+      append(result.groups.strongTypes, packageData.strongTypes);
       append(result.groups.optionalTypes, packageData.optionalTypes);
     }
 
@@ -544,6 +553,7 @@ void append(const std::vector<T>& src, std::vector<T>& target)
     quantitiesDoc.append(result.quantitiesDoc);
     structuresDoc.append(result.structuresDoc);
     aliasesDoc.append(result.aliasesDoc);
+    strongTypesDoc.append(result.strongTypesDoc);
     optionalsDoc.append(result.optionalsDoc);
   }
 
@@ -559,6 +569,7 @@ void append(const std::vector<T>& src, std::vector<T>& target)
     packageData["quantityTable"] = printTable(types.quantityTypes);
     packageData["enumTable"] = printTable(types.enumTypes);
     packageData["aliasTable"] = printTable(types.aliasTypes);
+    packageData["strongTypeTable"] = printTable(types.strongTypes);
     packageData["optionalTable"] = printTable(types.optionalTypes);
 
     packages.push_back(packageData);
@@ -574,6 +585,7 @@ void append(const std::vector<T>& src, std::vector<T>& target)
   fileData["quantities"] = quantitiesDoc;
   fileData["structures"] = structuresDoc;
   fileData["aliases"] = aliasesDoc;
+  fileData["strongTypes"] = strongTypesDoc;
   fileData["optionals"] = optionalsDoc;
   fileData["packages"] = packages;
   fileData["classHierarchy"] = makeClassHierarchy(&rootNode, env);

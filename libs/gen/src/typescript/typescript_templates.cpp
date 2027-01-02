@@ -15,6 +15,7 @@
 #include "typescript_templates/optional_decl.h"
 #include "typescript_templates/quantity_decl.h"
 #include "typescript_templates/sequence_decl.h"
+#include "typescript_templates/strong_type_decl.h"
 #include "typescript_templates/struct_decl.h"
 #include "typescript_templates/variant_decl.h"
 
@@ -37,6 +38,7 @@ TypeScriptTemplateSet makeTypeScriptTypeTemplates(inja::Environment& env)
   result.classTemplate = env.parse(sen::decompressSymbolToString(class_decl, class_declSize));
   result.sequenceTemplate = env.parse(sen::decompressSymbolToString(sequence_decl, sequence_declSize));
   result.aliasTemplate = env.parse(sen::decompressSymbolToString(alias_decl, alias_declSize));
+  result.strongTypeTemplate = env.parse(sen::decompressSymbolToString(strong_type_decl, strong_type_declSize));
   result.quantityTemplate = env.parse(sen::decompressSymbolToString(quantity_decl, quantity_declSize));
   return result;
 }

@@ -45,7 +45,7 @@ If you prefer not to enable TextMate:
    - **Description:** `Sen Type Language`
    - **Line comment:** `//`
    - **Keywords 1** (bold):
-     `class struct enum variant interface sequence array optional quantity alias`
+     `class struct enum variant interface sequence array optional quantity alias strong_type`
    - **Keywords 2**:
      `var fn event`
    - **Keywords 3**:

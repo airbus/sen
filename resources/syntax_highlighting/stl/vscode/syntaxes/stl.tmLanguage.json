@@ -249,7 +249,7 @@
     "keywords": {
       "patterns": [
         {
-          "match": "\\b(class|struct|enum|variant|interface|sequence|array|optional|quantity|alias)\\b",
+          "match": "\\b(class|struct|enum|variant|interface|sequence|array|optional|quantity|alias|strong_type)\\b",
           "name": "storage.type.stl"
         },
         {

@@ -15,6 +15,7 @@
   variants:     rgb("#c2185b"),
   quantities:   rgb("#4a7c1f"),
   aliases:      rgb("#5a6b75"),
+  strongtypes:  rgb("#795548"),
   optionals:    rgb("#4553a8"),
 )
 #let kind-of(k) = KIND-COLOUR.at(k, default: luma(90))

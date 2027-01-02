@@ -205,7 +205,7 @@ TEST_F(AnHtmlGenerator, resolvesEveryReferenceItEmits)
     }
     // The facts too. Leaving them out is why an enum's storage type and the kernel's own
     // Duration and TimeStamp sat unresolved in every generated page.
-    for (const auto* key: {"element", "optional", "aliased", "representation"})
+    for (const auto* key: {"element", "optional", "aliased", "wrapped", "representation"})
     {
       if (entry["facts"].contains(key))
       {
@@ -327,7 +327,7 @@ TEST_F(AnHtmlGenerator, generatesForAModelThatDeclaresNothing)
 // one hides a type in plain sight.
 /// @test
 /// Each type carries the kind that decides its group and its filter: quantity, enumeration,
-/// structure, variant, sequence, optional, alias, class or builtin.
+/// structure, variant, sequence, optional, alias, strong type, class or builtin.
 TEST_F(AnHtmlGenerator, namesTheKindOfEveryTypeItEmits)
 {
   generate(everyKindStl);
@@ -341,6 +341,7 @@ TEST_F(AnHtmlGenerator, namesTheKindOfEveryTypeItEmits)
   EXPECT_EQ(types["k.deep.Triple"]["kind"], "sequences");
   EXPECT_EQ(types["k.deep.MaybeColour"]["kind"], "optionals");
   EXPECT_EQ(types["k.deep.Distance"]["kind"], "aliases");
+  EXPECT_EQ(types["k.deep.Paint"]["kind"], "strongtypes");
   EXPECT_EQ(types["k.deep.Derived"]["kind"], "classes");
   EXPECT_EQ(types["f32"]["kind"], "builtins");
 }
@@ -349,7 +350,8 @@ TEST_F(AnHtmlGenerator, namesTheKindOfEveryTypeItEmits)
 // back: a sequence once reached the page as "sequence<?>".
 /// @test
 /// A type with no members states what defines it as fields: the representation and unit of a
-/// quantity, what an optional or alias wraps, and a sequence's element, bound and fixed size.
+/// quantity, what an optional, alias or strong type wraps, and a sequence's element, bound and fixed
+/// size.
 TEST_F(AnHtmlGenerator, statesWhatDefinesATypeWithNoMembers)
 {
   generate(everyKindStl);
@@ -361,6 +363,7 @@ TEST_F(AnHtmlGenerator, statesWhatDefinesATypeWithNoMembers)
   EXPECT_EQ(types["k.deep.Colour"]["facts"]["representation"], "u8");
   EXPECT_EQ(types["k.deep.MaybeColour"]["facts"]["optional"], "k.deep.Colour");
   EXPECT_EQ(types["k.deep.Distance"]["facts"]["aliased"], "k.deep.Metres");
+  EXPECT_EQ(types["k.deep.Paint"]["facts"]["wrapped"], "k.deep.Colour");
 
   const auto bounded = types["k.deep.Track"]["facts"];
   EXPECT_EQ(bounded["element"], "k.deep.Point");
@@ -429,7 +432,8 @@ TEST_F(AnHtmlGenerator, emitsMethodsAndEventsWithTheirArguments)
 // alternative, a return type or an argument. Walking only members undercounted it badly.
 /// @test
 /// A use is counted from a member type, a sequence element, a fixed-size element, an optional,
-/// an alias, a variant alternative, a return type and an argument. Nothing counts itself.
+/// an alias, a strong type, a variant alternative, a return type and an argument. Nothing counts
+/// itself.
 TEST_F(AnHtmlGenerator, countsAReferenceFromEveryPlaceOneCanAppear)
 {
   generate(everyKindStl);
@@ -446,6 +450,7 @@ TEST_F(AnHtmlGenerator, countsAReferenceFromEveryPlaceOneCanAppear)
   EXPECT_TRUE(uses("k.deep.Metres", "k.deep.Triple")) << "a fixed-size sequence element";
   EXPECT_TRUE(uses("k.deep.Colour", "k.deep.MaybeColour")) << "what an optional wraps";
   EXPECT_TRUE(uses("k.deep.Metres", "k.deep.Distance")) << "what an alias stands for";
+  EXPECT_TRUE(uses("k.deep.Colour", "k.deep.Paint")) << "what a strong type wraps";
   EXPECT_TRUE(uses("k.deep.Point", "k.deep.Figure")) << "a variant alternative";
   EXPECT_TRUE(uses("k.deep.Metres", "k.deep.Derived")) << "a method's return type";
   EXPECT_TRUE(uses("k.deep.Point", "k.deep.Derived")) << "a method or event argument";

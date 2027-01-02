@@ -36,6 +36,7 @@ struct MkDocsTemplates
   inja::Template structTemplate;
   inja::Template variantTemplate;
   inja::Template optionalTemplate;
+  inja::Template strongTypeTemplate;
 };
 
 struct TypeGroups
@@ -46,6 +47,7 @@ struct TypeGroups
   std::vector<const sen::Type*> sequenceTypes;
   std::vector<const sen::Type*> quantityTypes;
   std::vector<const sen::Type*> aliasTypes;
+  std::vector<const sen::Type*> strongTypes;
   std::vector<const sen::Type*> variantTypes;
   std::vector<const sen::Type*> optionalTypes;
 };
@@ -58,6 +60,7 @@ struct TemplateVisitorResult
   std::string sequencesDoc;
   std::string quantitiesDoc;
   std::string aliasesDoc;
+  std::string strongTypesDoc;
   std::string classesDoc;
   std::string optionalsDoc;
 

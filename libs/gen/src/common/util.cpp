@@ -17,6 +17,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
@@ -224,6 +225,7 @@ protected:
   void apply(const sen::VariantType& /*type*/) override { kind_ = "variants"; }
   void apply(const sen::SequenceType& /*type*/) override { kind_ = "sequences"; }
   void apply(const sen::AliasType& /*type*/) override { kind_ = "aliases"; }
+  void apply(const sen::StrongTypeType& /*type*/) override { kind_ = "strongtypes"; }
   void apply(const sen::OptionalType& /*type*/) override { kind_ = "optionals"; }
   void apply(const sen::QuantityType& /*type*/) override { kind_ = "quantities"; }
   void apply(const sen::ClassType& /*type*/) override { kind_ = "classes"; }

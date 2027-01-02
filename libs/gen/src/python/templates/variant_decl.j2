@@ -6,7 +6,7 @@ class {{ name }}():
 
     def __init__(self, val):
 ## for field in fields
-      {% if loop.is_first %}if{%else%}elif{% endif %} isinstance(val, {{ field.pyAnnotationType }}):
+      {% if loop.is_first %}if{%else%}elif{% endif %} isinstance(val, {{ field.pyAnnotationType }}{% if field.isStrongType %}.__supertype__{% endif %}):
         self.type = "{{field.senQual}}"
 ## endfor
       else:

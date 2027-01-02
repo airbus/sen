@@ -84,6 +84,7 @@ enum class StlTokenType : uint8_t
   keywordArray,
   keywordQuantity,
   keywordAlias,
+  keywordStrongType,
   keywordSelect,
   keywordWhere,
   keywordFrom,

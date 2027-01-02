@@ -22,9 +22,9 @@ class StrongTypeBase
 {
 public:  // requirements
   static_assert(std::is_nothrow_default_constructible_v<T>);
-  static_assert(std::is_nothrow_copy_constructible_v<T>);
+  static_assert(std::is_copy_constructible_v<T>);
   static_assert(std::is_nothrow_move_constructible_v<T>);
-  static_assert(std::is_nothrow_copy_assignable_v<T>);
+  static_assert(std::is_copy_assignable_v<T>);
   static_assert(std::is_nothrow_move_assignable_v<T>);
 
 public:
@@ -108,23 +108,27 @@ public:  // comparison operators, when available
   }
 
 public:  // increment and decrement, when available
-  constexpr std::enable_if_t<HasOperator<T>::inc, D&> operator++()
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::inc, D&> operator++()
   {
     StrongTypeBase<T>::val()++;
     return *static_cast<D*>(this);
   }
-  constexpr std::enable_if_t<HasOperator<T>::dec, D&> operator--()
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::dec, D&> operator--()
   {
     StrongTypeBase<T>::val()--;
     return *static_cast<D*>(this);
   }
-  constexpr std::enable_if_t<HasOperator<T>::inc, D> operator++(int) &  // NOLINT(cert-dcl21-cpp)
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::inc, D> operator++(int) &  // NOLINT(cert-dcl21-cpp)
   {
     D temp(StrongTypeBase<T>::val());
     ++(*this);
     return temp;
   }
-  constexpr std::enable_if_t<HasOperator<T>::dec, D> operator--(int) &  // NOLINT(cert-dcl21-cpp)
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::dec, D> operator--(int) &  // NOLINT(cert-dcl21-cpp)
   {
     D temp(StrongTypeBase<T>::val());
     --(*this);
@@ -132,31 +136,41 @@ public:  // increment and decrement, when available
   }
 
 public:  // arithmetic operators, when available
-  constexpr std::enable_if_t<HasOperator<T>::inc, D&> operator+=(const D& other) noexcept
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::inc, D&> operator+=(const D& other) noexcept
   {
     StrongTypeBase<T>::val() += other.val();
     return *static_cast<D*>(this);
   }
-  constexpr std::enable_if_t<HasOperator<T>::dec, D> operator+(const D& other) const noexcept
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::dec, D> operator+(const D& other) const noexcept
   {
     return D(StrongTypeBase<T>::val() + other.val());
   }
-  constexpr std::enable_if_t<HasOperator<T>::dec, D&> operator-=(const D& other) noexcept
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::dec, D&> operator-=(const D& other) noexcept
   {
     StrongTypeBase<T>::val() -= other.val();
     return *static_cast<D*>(this);
   }
-  constexpr std::enable_if_t<HasOperator<T>::dec, D> operator-(const D& other) const noexcept
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::dec, D> operator-(const D& other) const noexcept
   {
     return D(StrongTypeBase<T>::val() - other.val());
   }
-  constexpr std::enable_if_t<HasOperator<T>::dec, D> operator-() const noexcept { return D(-StrongTypeBase<T>::val()); }
-  constexpr std::enable_if_t<HasOperator<T>::mul, D> operator*=(const D& other) noexcept
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::dec, D> operator-() const noexcept
+  {
+    return D(-StrongTypeBase<T>::val());
+  }
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::mul, D> operator*=(const D& other) noexcept
   {
     StrongTypeBase<T>::val() *= other.val();
     return *static_cast<D*>(this);
   }
-  constexpr std::enable_if_t<HasOperator<T>::mul, D> operator*(const D& other) const noexcept
+  template <typename U = T>
+  constexpr std::enable_if_t<HasOperator<U>::mul, D> operator*(const D& other) const noexcept
   {
     return D(StrongTypeBase<T>::val() * other.val());
   }

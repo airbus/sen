@@ -16,6 +16,7 @@
 #include "mkdocs_templates/optional_doc.h"
 #include "mkdocs_templates/quantity_doc.h"
 #include "mkdocs_templates/sequence_doc.h"
+#include "mkdocs_templates/strong_type_doc.h"
 #include "mkdocs_templates/struct_doc.h"
 #include "mkdocs_templates/variant_doc.h"
 
@@ -40,6 +41,7 @@ MkDocsTemplates makeMkDocsTemplates(inja::Environment& env)
   result.structTemplate = env.parse(sen::decompressSymbolToString(struct_doc, struct_docSize));
   result.variantTemplate = env.parse(sen::decompressSymbolToString(variant_doc, variant_docSize));
   result.optionalTemplate = env.parse(sen::decompressSymbolToString(optional_doc, optional_docSize));
+  result.strongTypeTemplate = env.parse(sen::decompressSymbolToString(strong_type_doc, strong_type_docSize));
   return result;
 }
 

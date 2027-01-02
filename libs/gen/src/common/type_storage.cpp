@@ -27,6 +27,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -676,6 +677,37 @@ std::tuple<std::string, std::string, std::string> TypeStorage::cppTypeName(const
   return CppTypeName::get(type, nameSpace_);
 }
 
+sen::ConstTypeHandle<> TypeStorage::addValueInfo(inja::json& data,
+                                                 const sen::ConstTypeHandle<>& type,
+                                                 const std::string& qualType) const
+{
+  // a strong type, behind any number of aliases, holds its value, reached through get()
+  const sen::Type* peeled = type.type();
+  while (const auto* alias = peeled->asAliasType())
+  {
+    peeled = alias->getAliasedType().type();
+  }
+
+  data["isStrongType"] = peeled->isStrongTypeType();
+  data["unwrap"] = "";
+  data["valueQualType"] = qualType;
+
+  if (const auto* strong = peeled->asStrongTypeType(); strong != nullptr)
+  {
+    auto wrapped = strong->getWrappedType();
+    while (wrapped->isAliasType())
+    {
+      wrapped = wrapped->asAliasType()->getAliasedType();
+    }
+
+    data["unwrap"] = ".get()";
+    data["valueQualType"] = std::get<0>(cppTypeName(*wrapped));
+    return wrapped;
+  }
+
+  return type->isAliasType() ? type->asAliasType()->getAliasedType() : type;
+}
+
 template <typename T>
 inja::json TypeStorage::toJsonList(const sen::Span<T>& list) const
 {
@@ -693,9 +725,8 @@ inja::json TypeStorage::toJson(const sen::StructField& field) const
 {
   auto [absolute, relative, senRel] = cppTypeName(*field.type);
 
-  auto fieldType = field.type->isAliasType() ? field.type->asAliasType()->getAliasedType() : field.type;
-
   inja::json data;
+  const auto fieldType = addValueInfo(data, field.type, absolute);
   data["type"] = relative;
   data["qualType"] = absolute;
   data["senType"] = senRel;
@@ -729,9 +760,8 @@ inja::json TypeStorage::toJson(const sen::VariantField& field) const
 {
   auto [absolute, relative, senRel] = cppTypeName(*field.type);
 
-  auto fieldType = field.type->isAliasType() ? field.type->asAliasType()->getAliasedType() : field.type;
-
   inja::json data;
+  const auto fieldType = addValueInfo(data, field.type, absolute);
   data["type"] = relative;
   data["key"] = field.key;
   data["qualType"] = absolute;
@@ -929,6 +959,32 @@ inja::json TypeStorage::toJson(const sen::AliasType& type) const
   data["isNotSequence"] = !type.getAliasedType()->isSequenceType();
   data["isClassType"] = false;
   data["namespace"] = computeCppNamespace(type);
+
+  return data;
+}
+
+inja::json TypeStorage::toJson(const sen::StrongTypeType& type) const
+{
+  auto [absolute, relative, senRel] = cppTypeName(type);
+  auto [absElem, relElem, senRelElem] = cppTypeName(*type.getWrappedType());
+
+  inja::json data;
+  data["name"] = type.getName();
+  data["qualType"] = absolute;
+  data["senType"] = senRel;
+  data["senQual"] = getSenQual(type);
+  data["pyAnnotationType"] = PythonAnnotationName::get(type);
+  data["tsAnnotationType"] = TsAnnotationName::get(type);
+  data["pyElementAnnotationType"] = PythonAnnotationName::get(*type.getWrappedType());
+  data["tsElementAnnotationType"] = TsAnnotationName::get(*type.getWrappedType());
+  data["jsonSchemaType"] = JSONSchemaRef::get(type);
+  data["jsonAliasedSchemaType"] = JSONSchemaRef::get(*type.getWrappedType());
+  data["description"] = escapeInvalidStringCharacters(type.getDescription());
+  data["qualElementType"] = absElem;
+  data["senQualElementType"] = getSenQual(*type.getWrappedType());
+  data["isClassType"] = false;
+  data["namespace"] = computeCppNamespace(type);
+  data["publicSymbols"] = publicSymbols_;
 
   return data;
 }
@@ -1291,7 +1347,7 @@ inja::json TypeStorage::toJson(std::shared_ptr<const sen::Property> prop) const
   data["tags"] = tagList;
 
   {
-    auto propType = prop->getType()->isAliasType() ? prop->getType()->asAliasType()->getAliasedType() : prop->getType();
+    const auto propType = addValueInfo(data, prop->getType(), absolute);
     addIsTypeInfo(data, propType.type());
   }
 

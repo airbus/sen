@@ -26,6 +26,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
@@ -85,6 +86,11 @@ protected:
   }
 
   void apply(const sen::AliasType& type) override
+  {
+    std::ignore = type;  // not depicted
+  }
+
+  void apply(const sen::StrongTypeType& type) override
   {
     std::ignore = type;  // not depicted
   }

@@ -34,6 +34,7 @@ class EnumType;
 class ClassType;
 class QuantityType;
 class AliasType;
+class StrongTypeType;
 class OptionalType;
 class UInt8Type;
 class Int16Type;

@@ -26,6 +26,7 @@
 #include "sen/core/meta/optional_type.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
@@ -76,6 +77,8 @@ protected:
   void apply(const sen::SequenceType& type) override { compute(type, templates_.sequenceType); }
 
   void apply(const sen::AliasType& type) override { compute(type, templates_.aliasType); }
+
+  void apply(const sen::StrongTypeType& type) override { compute(type, templates_.strongTypeType); }
 
   void apply(const sen::OptionalType& type) override { compute(type, templates_.optionalType); }
 

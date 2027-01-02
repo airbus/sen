@@ -21,7 +21,7 @@
   --pkg-builtin:#6b7079;
   --kind-classes:#4055c8; --kind-structures:#1d7a70; --kind-enumerations:#8e3b9c;
   --kind-sequences:#a05f00; --kind-variants:#c2185b; --kind-quantities:#4a7c1f;
-  --kind-aliases:#5a6b75; --kind-optionals:#4553a8;
+  --kind-aliases:#5a6b75; --kind-strongtypes:#795548; --kind-optionals:#4553a8;
 }
 :root[data-theme="dark"]{
   /* A flat neutral ground rather than the explorer's blue wash: this is a document to
@@ -37,7 +37,7 @@
   --pkg-builtin:#8a8f98;
   --kind-classes:#8c9eff; --kind-structures:#4db6ac; --kind-enumerations:#ba68c8;
   --kind-sequences:#ffb74d; --kind-variants:#f06292; --kind-quantities:#9ccc65;
-  --kind-aliases:#90a4ae; --kind-optionals:#7986cb;
+  --kind-aliases:#90a4ae; --kind-strongtypes:#bcaaa4; --kind-optionals:#7986cb;
 }
 /* Same values again under the machine's own setting, so the page is right before any script
    runs. A reader who has chosen a theme here keeps it: data-theme wins over the query. */
@@ -54,7 +54,7 @@
   --pkg-builtin:#8a8f98;
   --kind-classes:#8c9eff; --kind-structures:#4db6ac; --kind-enumerations:#ba68c8;
   --kind-sequences:#ffb74d; --kind-variants:#f06292; --kind-quantities:#9ccc65;
-  --kind-aliases:#90a4ae; --kind-optionals:#7986cb;
+  --kind-aliases:#90a4ae; --kind-strongtypes:#bcaaa4; --kind-optionals:#7986cb;
 }
 }
 *{box-sizing:border-box}

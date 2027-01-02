@@ -28,6 +28,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/variant_type.h"
@@ -61,12 +62,13 @@ struct KindName
   std::string_view many;
 };
 
-constexpr std::array<KindName, 10> kindNames {{{"classes", "class", "classes"},
+constexpr std::array<KindName, 11> kindNames {{{"classes", "class", "classes"},
                                                {"structures", "structure", "structures"},
                                                {"enumerations", "enumeration", "enumerations"},
                                                {"variants", "variant", "variants"},
                                                {"sequences", "sequence", "sequences"},
                                                {"aliases", "alias", "aliases"},
+                                               {"strongtypes", "strong type", "strong types"},
                                                {"optionals", "optional", "optionals"},
                                                {"quantities", "quantity", "quantities"},
                                                {"builtins", "built-in type", "built-in types"},
@@ -364,6 +366,10 @@ void addFacts(const sen::CustomType& type, inja::json& entry, PrimitiveSink& sin
   {
     facts["aliased"] = typeNameOf(*type.asAliasType()->getAliasedType(), sink);
   }
+  else if (type.isStrongTypeType())
+  {
+    facts["wrapped"] = typeNameOf(*type.asStrongTypeType()->getWrappedType(), sink);
+  }
   else if (type.isOptionalType())
   {
     facts["optional"] = typeNameOf(*type.asOptionalType()->getType(), sink);
@@ -563,7 +569,7 @@ void addUsedBy(inja::json& types)
     {
       note(member["type"], name);
     }
-    for (const auto& key: {"element", "optional", "aliased", "representation"})
+    for (const auto& key: {"element", "optional", "aliased", "wrapped", "representation"})
     {
       if (entry["facts"].contains(key))
       {

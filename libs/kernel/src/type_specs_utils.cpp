@@ -25,6 +25,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/quantity_type.h"
 #include "sen/core/meta/sequence_type.h"
+#include "sen/core/meta/strong_type_type.h"
 #include "sen/core/meta/struct_type.h"
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
@@ -888,6 +889,14 @@ CustomTypeData makeCustomTypeData(const CustomType* type)
       result_.emplace<AliasTypeSpec>(std::move(spec));
     }
 
+    // other participants see a strong type as an alias of the type it wraps
+    void apply(const StrongTypeType& type) override
+    {
+      AliasTypeSpec spec;
+      spec.aliasedType = getQualifiedTypeName(*type.getWrappedType());
+      result_.emplace<AliasTypeSpec>(std::move(spec));
+    }
+
     void apply(const OptionalType& type) override
     {
       OptionalTypeSpec spec;
@@ -1391,6 +1400,30 @@ public:
     }
 
     concatDifferences(getRuntimeDifferences(type.getAliasedType().type(), remoteType_));
+  }
+
+  // compared as an alias of the type it wraps, which is what other participants see
+  void apply(const StrongTypeType& type) override
+  {
+    if (const auto* remoteAlias = remoteType_->asAliasType(); remoteAlias != nullptr)
+    {
+      if (type.getWrappedType()->getHash() != remoteAlias->getAliasedType()->getHash())
+      {
+        std::string diff;
+        {
+          diff.append("The local and remote versions of '");
+          diff.append(type.getQualifiedName());
+          diff.append("' wrap a different type.");
+        }
+
+        differences_.emplace_back(diff);
+      }
+
+      concatDifferences(getRuntimeDifferences(type.getWrappedType().type(), remoteAlias->getAliasedType().type()));
+      return;
+    }
+
+    concatDifferences(getRuntimeDifferences(type.getWrappedType().type(), remoteType_));
   }
 
   void apply(const OptionalType& type) override
@@ -2281,6 +2314,19 @@ public:
       const auto* remoteAlias = remoteType_->asAliasType();
       checkForLoss(remoteAlias != nullptr ? *remoteAlias->getAliasedType().type() : *remoteType_,
                    *type.getAliasedType().type());
+    }
+  }
+
+  // checked as an alias of the type it wraps, which is what other participants see
+  void apply(const StrongTypeType& type) override
+  {
+    apply(static_cast<const CustomType&>(type));
+
+    if (lossy_ != nullptr)
+    {
+      const auto* remoteAlias = remoteType_->asAliasType();
+      checkForLoss(remoteAlias != nullptr ? *remoteAlias->getAliasedType().type() : *remoteType_,
+                   *type.getWrappedType().type());
     }
   }
 

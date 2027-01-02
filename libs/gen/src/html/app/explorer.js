@@ -8,7 +8,7 @@ var trail=[];
 var KIND_COLOR={classes:"var(--kind-classes)",structures:"var(--kind-structures)",
   enumerations:"var(--kind-enumerations)",sequences:"var(--kind-sequences)",
   variants:"var(--kind-variants)",quantities:"var(--kind-quantities)",
-  aliases:"var(--kind-aliases)",optionals:"var(--kind-optionals)"};
+  aliases:"var(--kind-aliases)",strongtypes:"var(--kind-strongtypes)",optionals:"var(--kind-optionals)"};
 // The names come with the model, so a new kind is named in one place.
 function kindLabel(k){var n=M.meta.kinds&&M.meta.kinds[k];return n?n.one:k;}
 function kindPlural(k){var n=M.meta.kinds&&M.meta.kinds[k];return n?n.many:k;}
@@ -136,6 +136,11 @@ function declaration(t){
   if(k==="aliases"){
     put("kw","alias "); put("fld",local(t.name)); put("pun"," "); tref(facts.aliased);
     put("pun",";"); return pre;
+  }
+
+  if(k==="strongtypes"){
+    put("kw","strong_type"); put("pun","<"); tref(facts.wrapped); put("pun","> ");
+    put("fld",local(t.name)); put("pun",";"); return pre;
   }
 
   if(k==="quantities"){
@@ -485,6 +490,9 @@ function definitionLine(t){
   function typ(n){ if(T[n])p.appendChild(ref(n)); else p.appendChild(el("code",null,n)); }
 
   if(t.kind==="aliases"&&facts.aliased){ say("Alias for "); typ(facts.aliased); say("."); }
+  else if(t.kind==="strongtypes"&&facts.wrapped){
+    say("A strong type over "); typ(facts.wrapped); say(" \u2014 a distinct type that holds its value.");
+  }
   else if(t.kind==="optionals"&&facts.optional){
     say("An optional "); typ(facts.optional); say(" \u2014 the value may be absent.");
   }

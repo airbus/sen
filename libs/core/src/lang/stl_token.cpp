@@ -123,6 +123,8 @@ std::string toString(const StlToken& token)
       return "keywordQuantity";
     case StlTokenType::keywordAlias:
       return "keywordAlias";
+    case StlTokenType::keywordStrongType:
+      return "keywordStrongType";
     case StlTokenType::keywordSelect:
       return "keywordSelect";
     case StlTokenType::keywordWhere:
@@ -352,6 +354,10 @@ StlTokenType fromString(const std::string& stlTokenType)
   if (stlTokenType == "keywordAlias")
   {
     return StlTokenType::keywordAlias;
+  }
+  if (stlTokenType == "keywordStrongType")
+  {
+    return StlTokenType::keywordStrongType;
   }
   if (stlTokenType == "keywordSelect")
   {
