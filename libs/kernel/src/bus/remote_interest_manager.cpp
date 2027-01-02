@@ -9,6 +9,7 @@
 
 // implementation
 #include "bus/containers.h"
+#include "bus/remote_interest_handler.h"
 #include "remote_participant.h"
 #include "runner.h"
 #include "util.h"
@@ -33,6 +34,7 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -61,6 +63,27 @@ inline void writeEventToBestEffortStream(Pool& pool,
   writeEventToStream(out, serializableEvent);
 }
 
+/// One remote participant that has an interest here and is not going away, kept alive by the result.
+[[nodiscard]] std::shared_ptr<RemoteParticipant> keepOneRemote(const RemoteInterestsHandler& handler)
+{
+  std::shared_lock lock(handler.handlerMutex_);
+
+  for (auto itr = handler.remotesInterestsBMMap.begin<InterestId>();  // NOLINT(modernize-loop-convert) NOSONAR
+       itr != handler.remotesInterestsBMMap.end<InterestId>();
+       ++itr)
+  {
+    for (auto* remote: itr->second)
+    {
+      if (auto kept = remote->weak_from_this().lock())
+      {
+        return kept;
+      }
+    }
+  }
+
+  return nullptr;
+}
+
 }  // namespace
 
 //---------------------------------------------------------------------------------------------//
@@ -75,11 +98,14 @@ RemoteInterestsManager::RemoteInterestsManager(ObjectOwnerId ownerIdRef, LocalPa
     {
       owner_->getLogger().debug("Interest {} removed", interestId.get());
 
-      const auto orphanUpdates = remoteInterestsHandler_.removeInterest(interestId);
-      for (auto* update: orphanUpdates)
+      // One step: the thread that sends erases updates without an interest. Their receivers must be unlinked by then.
+      std::lock_guard lock(objectsMutex_);
+      for (auto* update: remoteInterestsHandler_.removeInterest(interestId))
       {
-        update->applyToNativeObject([&](auto* localObject)
-                                    { removeObjectUpdatesByInterest(localObject->getId(), interestId); });
+        if (const auto* objectId = updatesObjectIdsBiMap_.tryGet(update); objectId != nullptr)
+        {
+          unlinkObjectUpdate(*objectId, interestId);
+        }
       }
     });
 }
@@ -110,7 +136,14 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
   SEN_TRACE_ZONE(owner_->getOwner()->getTracer());
 
   // early exit
-  if (events.empty() || aRemoteParticipant_ == nullptr)
+  if (events.empty())
+  {
+    return;
+  }
+
+  // Any remote serves to send the multicast events to all. It is asked for once: it can leave while we collect.
+  const auto multicastRemote = keepOneRemote(remoteInterestsHandler_);
+  if (multicastRemote == nullptr)
   {
     return;
   }
@@ -118,7 +151,8 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
   // a process hands what it receives to all its participants, so each event goes once to each process
   struct ProcessData
   {
-    RemoteParticipant* participant = nullptr;
+    // Kept until the events are sent. Never let go under the locks below: the destructor takes them.
+    std::shared_ptr<RemoteParticipant> participant;
     const ::sen::impl::SerializableEvent* lastEvent = nullptr;
     std::shared_ptr<ResizableHeapBlock> confirmedBuffer = std::make_shared<ResizableHeapBlock>();
     BestEffortBufferList unicastBuffers;
@@ -128,7 +162,11 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
   BestEffortBufferList multicastBuffers;
   BestEffortBlockPtr multicastBuffer;
 
+  // Stays above the lock, so the participants in it are let go after the lock.
   std::unordered_map<ProcessId, ProcessData> processDataMap;
+
+  // Held only while collecting, not while sending: another thread adds objects when a subscriber arrives.
+  std::unique_lock lock(objectsMutex_);
 
   // collect all the data to be sent
   for (const auto& element: events)
@@ -156,7 +194,14 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
           {
             return;
           }
-          processData.participant = remote;
+          if (processData.participant == nullptr)
+          {
+            processData.participant = remote->weak_from_this().lock();
+          }
+          if (processData.participant == nullptr)
+          {
+            return;  // it is going away
+          }
           processData.lastEvent = &element;
 
           if (element.transportMode == TransportMode::confirmed)
@@ -187,12 +232,13 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
     }
   }
 
+  lock.unlock();
+
   const auto& ownerId = getOwnerId();
 
-  // use the first remote to send the multicast events to all
   if (!multicastBuffers.empty())
   {
-    aRemoteParticipant_->sendEventsMulticast(std::move(multicastBuffers), ownerId);
+    multicastRemote->sendEventsMulticast(std::move(multicastBuffers), ownerId);
   }
 
   for (auto& [process, data]: processDataMap)
@@ -391,7 +437,11 @@ void RemoteInterestsManager::objectsRemoved(std::shared_ptr<Interest> interest, 
 void RemoteInterestsManager::removeObjectUpdatesByInterest(ObjectId objectId, InterestId interestId)
 {
   std::lock_guard lock(objectsMutex_);
+  unlinkObjectUpdate(objectId, interestId);
+}
 
+void RemoteInterestsManager::unlinkObjectUpdate(ObjectId objectId, InterestId interestId)
+{
   const auto updateItr = objectIdToUpdateItr_.find(objectId);
   if (updateItr == objectIdToUpdateItr_.end())
   {

@@ -15,6 +15,7 @@ add_sen_unit_test_suite(
   bus/proxy_manager_test.cpp
   bus/remote_broadcast_test.cpp
   bus/remote_call_test.cpp
+  bus/events_while_subscribing_test.cpp
   bus/remote_interest_handler_test.cpp
   bus/remote_object_filter_test.cpp
   bus/session_start_test.cpp
