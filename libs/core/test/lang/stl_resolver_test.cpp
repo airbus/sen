@@ -11,11 +11,13 @@
 #include "sen/core/lang/stl_scanner.h"
 #include "sen/core/lang/stl_statement.h"
 #include "sen/core/meta/class_type.h"
+#include "sen/core/meta/variant_type.h"
 
 // google test
 #include <gtest/gtest.h>
 
 // std
+#include <cstddef>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -989,6 +991,85 @@ variant VariantUnderTest
 
   // act + assert
   ASSERT_ANY_THROW(resolve(stlFileWithInvalidVariantDeclaration));
+}
+
+/// @test
+/// A variant holding an alias and the aliased type itself emits a warning.
+TEST_F(AStlResolver, WarnsIfAVariantHoldsAnAliasAndItsUnderlyingType)
+{
+  // arrange
+  const std::string stlFileWithAliasedVariant {R"(
+package test.variants;
+
+alias Name string;
+
+variant VariantUnderTest
+{
+  Name,
+  string
+}
+
+)"};
+  auto stlResolver {createResolver(stlFileWithAliasedVariant)};
+  const sen::lang::TypeSet* typeSet {};
+
+  // act
+  testing::internal::CaptureStdout();
+  EXPECT_NO_THROW(typeSet = stlResolver.resolve({}));
+  const std::string output {testing::internal::GetCapturedStdout()};
+
+  // assert
+  ASSERT_NE(typeSet, nullptr);
+  ASSERT_EQ(typeSet->types.size(), 2U);
+  ASSERT_TRUE(typeSet->types.back()->isVariantType());
+  EXPECT_EQ(typeSet->types.back()->asVariantType()->getFields().size(), 2U);
+  EXPECT_NE(output.find("Warning:"), std::string::npos);
+  EXPECT_NE(output.find("test.variants.Name"), std::string::npos);
+  EXPECT_NE(output.find("resolve to the same underlying type 'string'"), std::string::npos);
+}
+
+/// @test
+/// A variant warns once per alias that resolves to an already present underlying type, including
+/// through an alias chain.
+TEST_F(AStlResolver, WarnsOnceForEachAliasThatCollidesWithAnEarlierAlternative)
+{
+  // arrange
+  const std::string stlFileWithAliasedVariant {R"(
+package test.variants;
+
+alias Raw u8;
+alias Wrapped Raw;
+alias AlsoRaw Raw;
+
+variant VariantUnderTest
+{
+  Raw,
+  Wrapped,
+  AlsoRaw
+}
+
+)"};
+  auto stlResolver {createResolver(stlFileWithAliasedVariant)};
+  const sen::lang::TypeSet* typeSet {};
+
+  // act
+  testing::internal::CaptureStdout();
+  EXPECT_NO_THROW(typeSet = stlResolver.resolve({}));
+  const std::string output {testing::internal::GetCapturedStdout()};
+
+  // assert
+  ASSERT_NE(typeSet, nullptr);
+  ASSERT_EQ(typeSet->types.size(), 4U);
+  ASSERT_TRUE(typeSet->types.back()->isVariantType());
+  EXPECT_EQ(typeSet->types.back()->asVariantType()->getFields().size(), 3U);
+
+  std::size_t warningCount = 0U;
+  for (auto position = output.find("Warning:"); position != std::string::npos;
+       position = output.find("Warning:", position + 1U))
+  {
+    ++warningCount;
+  }
+  EXPECT_EQ(warningCount, 2U);
 }
 
 }  // namespace
