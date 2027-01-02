@@ -246,9 +246,9 @@ private:
   std::mutex stopRequestedConditionMutex_;
   std::atomic<int> requestedExitCode_;
   std::unique_ptr<KernelComponent> kernelComponent_;
-  std::vector<std::unique_ptr<PipelineComponent>> pipelines_;
   CustomTypeRegistry types_;
   SessionManager sessionManager_;
+  std::vector<std::unique_ptr<PipelineComponent>> pipelines_;  // can hold sessions of sessionManager_
   std::function<std::unique_ptr<Tracer>(std::string_view)> tracerFactory_;
   sen::std_util::move_only_function<NetworkFootprint(Span<const BusAddress>) const> networkOfflineReport_;
   sen::std_util::move_only_function<NetworkFootprint() const> networkRuntimeReport_;

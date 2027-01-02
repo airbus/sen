@@ -60,6 +60,7 @@ set(io_tests
     io/endianness_test.cpp
     io/input_stream_test.cpp
     io/output_stream_test.cpp
+    io/received_value_test.cpp
     io/input_output_stream_test.cpp
     io/serialization_traits_test.cpp
     io/utils_io_test.cpp

@@ -14,6 +14,7 @@
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/obj/detail/gen.h"
+#include "sen/core/obj/detail/property_flags.h"
 #include "sen/core/obj/native_object.h"
 #include "sen/db/creation.h"
 #include "sen/db/event.h"
@@ -59,6 +60,10 @@ private:
                                     const std::vector<uint8_t>& valueBuffer) const;
 
 private:
+  /// Forgets the changes of the last commit, which are kept until then for the other processes.
+  void dropCommittedChanges();
+
+private:
   struct ChangedPropertyData
   {
     std::vector<uint8_t> buffer;
@@ -73,6 +78,8 @@ private:
   std::unordered_map<MemberHash, std::vector<uint8_t>> bufferCache_;
   std::unordered_map<MemberHash, TimeStamp> timeCache_;
   std::unordered_map<const Property*, std::unique_ptr<ChangedPropertyData>> changedProperties_;
+  std::unordered_map<MemberHash, impl::PropertyFlags> flags_;
+  bool changesCommitted_ = false;
   std::vector<std::function<void()>> pendingChanges_;
 };
 

@@ -15,9 +15,6 @@
 // sen
 #include "sen/core/base/duration.h"
 
-// stl
-#include "stl/configuration.stl.h"
-
 // asio
 #include <asio/buffer.hpp>
 #include <asio/io_context.hpp>
@@ -34,13 +31,21 @@
 namespace sen::components::ether
 {
 
-TcpBeamer::TcpBeamer(asio::io_context& io,
-                     asio::ip::tcp::socket& socket,
-                     ::sen::Duration beamPeriod,
-                     const Configuration& config)
+namespace
+{
+
+/// What one write to the hub sends.
+struct BeamMessage
+{
+  std::array<uint8_t, beamHeaderSize> header;
+  std::vector<uint8_t> beam;
+};
+
+}  // namespace
+
+TcpBeamer::TcpBeamer(asio::io_context& io, asio::ip::tcp::socket& socket, ::sen::Duration beamPeriod)
   : BeamerBase(io, beamPeriod), socket_(socket)
 {
-  configureTcpSocket(socket_, config);
 }
 
 TcpBeamer::~TcpBeamer() = default;
@@ -51,14 +56,14 @@ void TcpBeamer::sendBeam(const std::vector<uint8_t>& beam)
 {
   if (connected_)
   {
-    // Length first; see beamHeaderSize in util.h. The header is kept alive by the handler until
-    // the write completes.
-    auto header = std::make_shared<std::array<uint8_t, beamHeaderSize>>(encodeBeamHeader(beam.size()));
-    const std::array<asio::const_buffer, 2U> framed {asio::buffer(*header), asio::buffer(beam)};
+    // Length first; see beamHeaderSize in util.h. The handler keeps a copy of both until the write
+    // completes, because another thread may stop this beam while the hub is slow to read it.
+    auto message = std::make_shared<BeamMessage>(BeamMessage {encodeBeamHeader(beam.size()), beam});
+    const std::array<asio::const_buffer, 2U> framed {asio::buffer(message->header), asio::buffer(message->beam)};
 
     asio::async_write(socket_,
                       framed,
-                      [header](std::error_code ec, auto /* unused */)
+                      [message](std::error_code ec, auto /* unused */)
                       {
                         if (ec)
                         {

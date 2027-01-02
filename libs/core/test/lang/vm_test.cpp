@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 
 // std
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -404,25 +405,26 @@ TEST(VmTest, AClauseThatIsNotAConditionDoesNotEvaluateToABoolean)
 /// The constant and variable tables each check that they are not full. The stack did not, and
 /// `StaticVector::push_back` reports a full container by returning a value `std::stack::push`
 /// discards, so a push was dropped and a later `pop` read a slot nothing wrote. Right-nested
-/// arithmetic reaches it: every left operand waits until the innermost expression resolves, and
-/// alternating a literal with a property keeps both tables under their limits while the stack
-/// goes past its 256.
+/// expressions reach it: every left operand waits until the innermost expression resolves. Four
+/// wait at each level here, so that the stack goes past its 256 while the levels and the operators
+/// stay within what the parser takes, and half of them are properties, so that both tables stay
+/// under their limits.
 TEST(VmTest, AQueryDeeperThanTheValueStackIsRefused)
 {
-  constexpr int levels = 160;
+  constexpr int levels = 64;
 
   // Grown at both ends rather than by re-wrapping one string, which copies the whole expression
   // once per level. Every variable reads the same, so which index ends up innermost does not matter.
   std::string where;
   std::string tail;
   std::vector<ValueGetter> environment;
-  environment.reserve(levels);
+  environment.reserve(2U * levels);
   for (int index = 0; index < levels; ++index)
   {
-    where += "v";
-    where += std::to_string(index);
-    where += " + (1 + (";
-    tail += "))";
+    where += index == 0 ? "" : "(";
+    tail += index == 0 ? "" : ")";
+    where += "v" + std::to_string(2 * index) + " == 1 < v" + std::to_string(2 * index + 1) + " + 1 * ";
+    environment.emplace_back([]() { return Value {int64_t {1}}; });
     environment.emplace_back([]() { return Value {int64_t {1}}; });
   }
   where += "0";
@@ -430,8 +432,81 @@ TEST(VmTest, AQueryDeeperThanTheValueStackIsRefused)
 
   const auto result = run(query(where), environment);
 
-  ASSERT_TRUE(result.isError()) << "a query " << (2 * levels + 1) << " operands deep was evaluated";
+  ASSERT_TRUE(result.isError()) << "a query " << (4 * levels + 1) << " operands deep was evaluated";
   EXPECT_NE(result.getError().what.find("too deep"), std::string::npos) << result.getError().what;
+}
+
+/// @test
+/// The code of a condition is never longer than a jump can reach. A byte behind that is refused.
+/// @requirements(SEN-363)
+TEST(VmTest, TooMuchCodeIsRefused)
+{
+  Chunk chunk;
+  for (int index = 0; index < std::numeric_limits<uint16_t>::max(); ++index)
+  {
+    chunk.addCode(OpCode::opPop);
+  }
+  EXPECT_ANY_THROW(chunk.addCode(OpCode::opReturn));
+}
+
+/// @test
+/// What stands in front of an IN is worked out once and kept once, however many elements the list has, and of the
+/// answers to the elements only the last one is kept.
+/// @requirements(SEN-363)
+TEST(VmTest, TheLeftSideOfAListIsWorkedOutOnce)
+{
+  int asked = 0;
+  std::vector<ValueGetter> environment;
+  environment.emplace_back(
+    [&asked]()
+    {
+      ++asked;
+      return Value {int64_t {1}};
+    });
+  const auto isIn = run(query("value IN (2, 3, 4)"), environment);
+  ASSERT_TRUE(isIn.isOk()) << isIn.getError().what;
+  EXPECT_FALSE(std::get<bool>(isIn.getValue()));
+  EXPECT_EQ(asked, 1);
+
+  const auto isNotIn = run(query("value NOT IN (2, 3, 4)"), environment);
+  ASSERT_TRUE(isNotIn.isOk()) << isNotIn.getError().what;
+  EXPECT_TRUE(std::get<bool>(isNotIn.getValue()));
+  EXPECT_EQ(asked, 2);
+
+  // more elements than there is room for constants, or for values that wait
+  std::string where = "\"a text\" IN (other";
+  for (std::size_t index = 0U; index < stackMax; ++index)
+  {
+    where += ", other";
+  }
+  const auto isInLong = run(query(where + ")"), {[]() { return Value {std::string("another text")}; }});
+  ASSERT_TRUE(isInLong.isOk()) << isInLong.getError().what;
+  EXPECT_FALSE(std::get<bool>(isInLong.getValue()));
+}
+
+/// @test
+/// A list answers with its first element that decides, and what stands around it goes on with that answer alone.
+/// @requirements(SEN-363)
+TEST(VmTest, AListInsideAConditionLeavesOneAnswer)
+{
+  std::vector<ValueGetter> environment;
+  environment.emplace_back([]() { return Value {int64_t {2}}; });
+
+  for (const auto& [condition, expected]: std::vector<std::pair<std::string, bool>> {
+         {"value IN (1, 2, 3)", true},
+         {"value IN (1, 3)", false},
+         {"value NOT IN (1, 2, 3)", false},
+         {"value NOT IN (1, 3)", true},
+         {"value IN (2) AND value IN (3, 2)", true},
+         {"value IN (1, 3) OR value NOT IN (1, 3)", true},
+         {"NOT (value IN (1, 2)) OR value + 1 IN (4, 3)", true},
+         {"(value IN (1, 2)) == (value IN (3, 4))", false},
+       })
+  {
+    const auto result = run(query(condition), environment);
+    ASSERT_TRUE(result.isOk()) << condition << ": " << result.getError().what;
+    EXPECT_EQ(std::get<bool>(result.getValue()), expected) << condition;
+  }
 }
 
 /// @test

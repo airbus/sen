@@ -42,6 +42,13 @@ enum PriorityStdCode : u8
 sequence<AirportCode> VisitedAirports; // enum sequence
 sequence<string, 2> FlightPilots; // basic type bounded sequence
 sequence<VisitedAirports> AircraftVisitedAirports; // sequence of sequence
+sequence<u32> Codes; // plain numbers, which are read in one piece
+sequence<u32, 4> BoundedCodes;
+sequence<bool> Switches;
+
+struct Nothing {}
+
+sequence<Nothing> Nothings; // elements that take no bytes
 
 // arrays
 array<u32, 3> AircraftTestCodes;

@@ -256,6 +256,41 @@ TEST(NativeObjectProxy, UntypedPropertySubscriptionFiresOnDrain)
 }
 
 /// @test
+/// A callback by name that waits in the queue still runs when its proxy's last holder lets go meanwhile, and finds the
+/// proxy there. The proxy goes with it.
+/// @requirements(SEN-573, SEN-574)
+TEST(NativeObjectProxy, WaitingUntypedCallbackHoldsItsProxy)
+{
+  ProxyTestFixture fixture;
+  const std::weak_ptr<TestProxy> observer = fixture.proxy;
+  const auto* property = example_class::ExampleClassInterface::meta().type()->searchPropertyByName("prop1");
+
+  int calls = 0;
+  int callsWithoutTheProxy = 0;
+  fixture.proxy
+    ->onPropertyChangedUntyped(property,
+                               EventCallback<VarList>(fixture.getQueue(),
+                                                      [&](const auto&, const auto&)
+                                                      {
+                                                        ++calls;
+                                                        callsWithoutTheProxy += observer.expired() ? 1 : 0;
+                                                      }))
+    .keep();
+  fixture.owner->setNextProp1("last value");
+  fixture.owner->commit(TimeStamp {300});
+  fixture.proxy->drainInputs();
+  fixture.proxy.reset();
+
+  while (fixture.getQueue()->executeAll())
+  {
+  }
+
+  EXPECT_EQ(calls, 1);
+  EXPECT_EQ(callsWithoutTheProxy, 0);
+  EXPECT_TRUE(observer.expired());
+}
+
+/// @test
 /// Invokes the subscribers of whichever object the call was made on, proxy or owner.
 /// @requirements(SEN-573)
 TEST(NativeObjectProxy, InvokeAllPropertyCallbacks)

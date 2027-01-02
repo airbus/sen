@@ -8,17 +8,26 @@
 add_sen_unit_test_suite(
   ether_test
   bus_handler_test.cpp
+  beam_tracker_test.cpp
+  beamer_test.cpp
+  endpoint_order_test.cpp
   ether_transport_test.cpp
   peer_loss_test.cpp
   network_exclusion_test.cpp
   network_footprint_test.cpp
   beam_framing_test.cpp
+  local_interfaces_test.cpp
   port_binding_test.cpp
+  refused_datagram_test.cpp
+  tcp_beam_tracker_test.cpp
+  tcp_discovery_hub_test.cpp
   tcp_socket_test.cpp
+  multicast_beam_tracker_test.cpp
   multicast_socket_test.cpp
   send_task_test.cpp
   LINK_DEPS
   sen::core
+  sen::kernel
   asio::asio
   concurrentqueue::concurrentqueue
   spdlog::spdlog

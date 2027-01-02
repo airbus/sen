@@ -38,12 +38,14 @@ include(@misc_module@)
 
 add_library(producer INTERFACE)
 add_library(consumer INTERFACE)
+add_library(middle INTERFACE)
 
 # As a package records it: the tree that built the package.
 set_property(TARGET producer PROPERTY SEN_IMPORT_DIRS -i /build/of/the/producer)
 @installed@
 
 sen_add_dependency(consumer INTERFACE producer)
+@second_path@
 
 get_target_property(_inherited consumer SEN_IMPORT_DIRS)
 message(STATUS "INHERITED|${_inherited}")
@@ -52,15 +54,24 @@ message(STATUS "INHERITED|${_inherited}")
 # What get_external_interfaces records once a package has been installed somewhere.
 INSTALLED = "set_property(TARGET producer PROPERTY INSTALL_SEN_IMPORT_DIRS -i /the/install/tree/interfaces/)"
 
+# A second path from the consumer to the producer, through a package between them.
+SECOND_PATH = """
+set_property(TARGET middle PROPERTY SEN_IMPORT_DIRS -i /build/of/the/middle)
+sen_add_dependency(middle INTERFACE producer)
+sen_add_dependency(consumer INTERFACE middle)
+"""
+
 needs_cmake = pytest.mark.skipif(shutil.which("cmake") is None, reason="needs cmake")
 
 
-def inherited(tmp_path: Path, *, installed: bool) -> str:
+def inherited(tmp_path: Path, *, installed: bool, second_path: bool = False) -> str:
     """Configures a consumer depending on a producer, returning the import path it inherited."""
     source, build = tmp_path / "proj", tmp_path / "build"
     source.mkdir(parents=True)
-    body = PROJECT.replace("@misc_module@", MISC_MODULE.as_posix()).replace(
-        "@installed@", INSTALLED if installed else ""
+    body = (
+        PROJECT.replace("@misc_module@", MISC_MODULE.as_posix())
+        .replace("@installed@", INSTALLED if installed else "")
+        .replace("@second_path@", SECOND_PATH if second_path else "")
     )
     (source / "CMakeLists.txt").write_text(body, encoding="utf-8")
 
@@ -95,3 +106,17 @@ def test_an_installed_package_passes_its_installed_path(tmp_path):
     assert inherited(tmp_path, installed=True) == "-i;/the/install/tree/interfaces/", (
         "the consumer inherited the producer's build tree, which does not exist on its machine"
     )
+
+
+@needs_cmake
+def test_a_folder_reached_by_two_paths_is_given_once(tmp_path):
+    """The first place of a folder is kept: it decides which file an import finds."""
+    folders = inherited(tmp_path, installed=False, second_path=True)
+    assert folders == "-i;/build/of/the/producer;-i;/build/of/the/middle"
+
+
+@needs_cmake
+def test_an_installed_folder_reached_by_two_paths_is_given_once(tmp_path):
+    """The same for the folder an installed package names."""
+    folders = inherited(tmp_path, installed=True, second_path=True)
+    assert folders == "-i;/the/install/tree/interfaces/;-i;/build/of/the/middle"

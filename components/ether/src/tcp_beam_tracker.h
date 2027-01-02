@@ -48,7 +48,11 @@ public:
 
 private:
   void connect();
+  void connectLater();
   void receive();
+
+  /// Opens the socket and sets its options, which a socket that is not open does not take.
+  void openSocket();
 
   /// Reads the payload the header just announced, which is one whole beam and no more.
   void receiveBeam(std::size_t length);
@@ -58,6 +62,9 @@ private:
   /// Every way of losing the hub ends here, so a drop while reading a beam is handled the same as
   /// one while reading a header.
   void handleLostConnection(const std::string& reason);
+
+private:
+  friend class TcpBeamTrackerTestAccess;
 
 private:
   asio::io_context& io_;
@@ -71,6 +78,7 @@ private:
   asio::ip::tcp::endpoint endpoint_;
   std::function<void()> onConnected_;
   std::function<void()> onDisconnected_;
+  bool isFailing_ = false;  // whether the last connection could not be prepared
 };
 
 }  // namespace sen::components::ether

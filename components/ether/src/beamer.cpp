@@ -43,12 +43,19 @@ void BeamerBase::start(kernel::RunApi& api)
 
 void BeamerBase::startBeaming(const std::string& sessionName, const EnpointList& endpoints)
 {
+  const auto info = sen::kernel::getOwnProcessInfo(sessionName);
+
   const std::lock_guard lock(beamsMutex_);
+
+  // one beam a session: a session opened again replaces the beam of its earlier opening
+  auto isSameSession = [&](const BeamData& elem) -> bool { return elem.beam.info.sessionId == info.sessionId; };
+  beams_.erase(std::remove_if(beams_.begin(), beams_.end(), isSameSession), beams_.end());
+
   beams_.emplace_back();
 
   // set the beaming data
   auto& beam = beams_.back().beam;
-  beam.info = sen::kernel::getOwnProcessInfo(sessionName);
+  beam.info = info;
   beam.beamPeriod = beamPeriod_;
   beam.protocolVersion = 2U;
   beam.endpoints = endpoints;
@@ -68,9 +75,10 @@ void BeamerBase::startBeaming(const std::string& sessionName, const EnpointList&
   }
 }
 
-void BeamerBase::stopBeaming(const kernel::ProcessInfo& processInfo)
+void BeamerBase::stopBeaming(const kernel::ProcessInfo& processInfo, const EnpointList& endpoints)
 {
-  auto isSame = [&](const BeamData& elem) -> bool { return elem.beam.info.sessionId == processInfo.sessionId; };
+  auto isSame = [&](const BeamData& elem) -> bool
+  { return elem.beam.info.sessionId == processInfo.sessionId && elem.beam.endpoints == endpoints; };
 
   const std::lock_guard lock(beamsMutex_);
   beams_.erase(std::remove_if(beams_.begin(), beams_.end(), isSame), beams_.end());

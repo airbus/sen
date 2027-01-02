@@ -80,8 +80,7 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
     }
   }
 
-  // send the call and get a ticket
-  if (auto callId = sendCall(mode, info_.ownerId, info_.id, method->getId(), std::move(argsBuffer)); callId.isOk())
+  const auto noteCall = [&](CallId callId)
   {
     // when receiving the response, add the callback to the work queue
     auto responseHandler = [cb = std::move(onDone),
@@ -128,14 +127,16 @@ void RemoteObject::invokeUntyped(const Method* method, const VarList& args, Meth
     };
 
     MutexLock pendingResponsesLock(pendingResponsesMutex_);
-    pendingResponses_.emplace(callId.getValue(), std::move(responseHandler));
-  }
-  else
+    pendingResponses_.emplace(callId, std::move(responseHandler));
+  };
+
+  const auto sent = sendCall(mode, info_.ownerId, info_.id, method->getId(), std::move(argsBuffer), std::ref(noteCall));
+  if (sent.isError())
   {
     // we have a failed call, notify the user, if there's a callback
     if (auto callbackLock = onDone.lock(); callbackLock.isValid())
     {
-      onDone.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(callId.getError()))));
+      onDone.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(sent.getError()))));
     }
   }
 }
@@ -288,20 +289,34 @@ void RemoteObject::propertyUpdatesReceived(const Span<const uint8_t>& properties
 
   uint32_t id;
   uint32_t size;
+  std::exception_ptr unreadable;
 
   while (!in.atEnd())
   {
     in.readUInt32(id);
     in.readUInt32(size);
 
-    if (!readPropertyFromStream(id, in, false))
+    // The next value begins where the size says, so one that cannot be read does not take the others with it.
+    InputStream value(makeConstSpan(in.advance(size), size));
+    try
     {
-      std::ignore = in.advance(size);
-      SPDLOG_TRACE("could not update matching property with id {} and size {} in the reading schema - ignoring", id);
+      if (!readPropertyFromStream(id, value, false))
+      {
+        SPDLOG_TRACE("could not update matching property with id {} and size {} in the reading schema - ignoring", id);
+      }
+    }
+    catch (const std::exception&)
+    {
+      unreadable = std::current_exception();
     }
   }
 
   lastCommitTime_ = commitTime;
+
+  if (unreadable)
+  {
+    std::rethrow_exception(unreadable);
+  }
 }
 
 RemoteObject::RemoteObject(RemoteObjectInfo&& info): info_(std::move(info)) {}
@@ -402,12 +417,33 @@ Result<CallId, std::string> RemoteObject::sendCall(TransportMode mode,
                                                    ObjectOwnerId ownerId,
                                                    ObjectId receiverId,
                                                    MemberHash id,
-                                                   MemBlockPtr&& args) const
+                                                   MemBlockPtr&& args,
+                                                   const NoteCallFunc& noteCall) const
 {
 
   if (info_.sendCallFunc)
   {
-    return info_.sendCallFunc(mode, ownerId, receiverId, id, std::move(args));
+    CallId noted = 0U;
+    const NoteCallFunc noteAndRemember = [&](CallId callId)
+    {
+      noted = callId;
+      noteCall(callId);
+    };
+
+    try
+    {
+      return info_.sendCallFunc(mode, ownerId, receiverId, id, std::move(args), noteAndRemember);
+    }
+    catch (...)
+    {
+      // the caller hears of it here, and no answer will come
+      PendingResponseContainerType::node_type unsent;
+      {
+        MutexLock pendingResponsesLock(pendingResponsesMutex_);
+        unsent = pendingResponses_.extract(noted);
+      }
+      throw;
+    }
   }
   return Err(std::string("invalidated transport"));
 }

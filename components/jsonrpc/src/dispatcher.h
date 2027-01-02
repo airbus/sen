@@ -189,7 +189,7 @@ public:
   /// Pushes a JSON-RPC notification onto the outbound queue.
   void pushNotification(ConnectionId connectionId,
                         std::string_view method,
-                        nlohmann::json params,
+                        const nlohmann::json& params,
                         bool reliable = false);
 
   /// Marks an `ObjectSubs` as having pending property values that need flushing.

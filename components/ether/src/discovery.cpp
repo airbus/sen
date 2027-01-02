@@ -64,24 +64,25 @@ DiscoverySystem::DiscoverySystem(const Configuration& config, asio::io_context& 
   auto lost = [this](const kernel::ProcessInfo& processInfo) { removeBeam(processInfo); };
 
   std::visit(
-    ::sen::Overloaded {
-      [&](const MulticastDiscovery& /*discovery*/)
-      {
-        beamTracker_ = std::make_shared<MulticastBeamTracker>(io_, config, std::move(found), std::move(lost));
+    ::sen::Overloaded {[&](const MulticastDiscovery& /*discovery*/)
+                       {
+                         beamTracker_ =
+                           std::make_shared<MulticastBeamTracker>(io_, config, std::move(found), std::move(lost));
 
-        beamer_ = std::make_shared<MulticastBeamer>(io_, config);
-      },
-      [&](const TcpDiscovery& discovery)
-      {
-        auto tracker = std::make_shared<TcpBeamTracker>(io_, config, std::move(found), std::move(lost));
-        auto beamer = std::make_shared<TcpBeamer>(io_, tracker->getSocket(), discovery.beamPeriod, config);
+                         beamer_ = std::make_shared<MulticastBeamer>(io_, config);
+                       },
+                       [&](const TcpDiscovery& discovery)
+                       {
+                         auto tracker =
+                           std::make_shared<TcpBeamTracker>(io_, config, std::move(found), std::move(lost));
+                         auto beamer = std::make_shared<TcpBeamer>(io_, tracker->getSocket(), discovery.beamPeriod);
 
-        tracker->onConnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(true); });
-        tracker->onDisconnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(false); });
+                         tracker->onConnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(true); });
+                         tracker->onDisconnected([beamerPtr = beamer.get()]() { beamerPtr->setConnected(false); });
 
-        beamTracker_ = tracker;
-        beamer_ = beamer;
-      }},
+                         beamTracker_ = tracker;
+                         beamer_ = beamer;
+                       }},
     config.discovery);
 }
 
@@ -101,7 +102,10 @@ void DiscoverySystem::startBeaming(const std::string& sessionName, const Enpoint
   beamer_->startBeaming(sessionName, endpoints);
 }
 
-void DiscoverySystem::stopBeaming(const kernel::ProcessInfo& processInfo) { beamer_->stopBeaming(processInfo); }
+void DiscoverySystem::stopBeaming(const kernel::ProcessInfo& processInfo, const EnpointList& endpoints)
+{
+  beamer_->stopBeaming(processInfo, endpoints);
+}
 
 void DiscoverySystem::addListener(DiscoveryEventListener* listener)
 {
@@ -138,6 +142,10 @@ void DiscoverySystem::prepare(kernel::RunApi& api)
 void DiscoverySystem::addBeam(const BeamInfo& info)
 {
   Lock lock(usageMutex_);
+
+  // a program found again keeps only its latest entry
+  auto isSame = [&](const auto& elem) { return elem.process == info.process; };
+  presentBeams_.erase(std::remove_if(presentBeams_.begin(), presentBeams_.end(), isSame), presentBeams_.end());
   presentBeams_.push_back(info);
 
   for (auto* listener: listeners_)

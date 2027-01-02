@@ -28,6 +28,9 @@
 #include <asio/socket_base.hpp>
 #include <asio/write.hpp>
 
+// spdlog
+#include <spdlog/common.h>
+
 // std
 #include <array>
 #include <cstddef>
@@ -244,16 +247,14 @@ void TcpDiscoveryHub::doAccept()
     {
       try
       {
-        if (!ec)
+        if (!ec && prepare(socket))
         {
-          configureTcpSocket(socket, config_);
-
           auto client = std::make_shared<Client>(*this, std::move(socket));
           getLogger()->info("discovery hub accepted client {}", client->peerName());
           clients_.push_back(client);
           client->receive();
         }
-        else
+        else if (ec)
         {
           if (acceptor_.is_open())
           {
@@ -277,6 +278,25 @@ void TcpDiscoveryHub::doAccept()
         doAccept();
       }
     });
+}
+
+bool TcpDiscoveryHub::prepare(asio::ip::tcp::socket& socket)
+{
+  try
+  {
+    configureTcpSocket(socket, config_);
+    isRefusing_ = false;
+    return true;
+  }
+  catch (const std::exception& error)
+  {
+    // An exception would leave asio's run loop through a handler. The client comes back soon, so only the first refusal
+    // is a warning.
+    getLogger()->log(std::exchange(isRefusing_, true) ? spdlog::level::debug : spdlog::level::warn,
+                     "discovery hub closed a connection, which could not be prepared: {}",
+                     error.what());
+    return false;
+  }
 }
 
 void TcpDiscoveryHub::broadcast(const std::shared_ptr<Client>& sender,

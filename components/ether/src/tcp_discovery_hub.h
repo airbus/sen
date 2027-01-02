@@ -38,6 +38,10 @@ private:
   class Client;
 
   void doAccept();
+
+  /// Sets the options of an accepted connection. False when that fails, as when the network card is gone.
+  [[nodiscard]] bool prepare(asio::ip::tcp::socket& socket);
+
   void broadcast(const std::shared_ptr<Client>& sender, const std::vector<uint8_t>& buffer, std::size_t length);
   void disconnect(const std::shared_ptr<Client>& client);
 
@@ -45,6 +49,7 @@ private:
   asio::ip::tcp::acceptor acceptor_;
   std::list<std::shared_ptr<Client>> clients_;
   Configuration config_;
+  bool isRefusing_ = false;  // whether the last connection could not be prepared
 };
 
 }  // namespace sen::components::ether

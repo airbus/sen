@@ -68,10 +68,12 @@ public:
 public:
   void addListener(DiscoveryEventListener* listener);
   void removeListener(DiscoveryEventListener* listener, bool allowCallback = true);
-  void stopBeaming(const kernel::ProcessInfo& processInfo);
+  void stopBeaming(const kernel::ProcessInfo& processInfo, const EnpointList& endpoints);
   void startBeaming(const std::string& sessionName, const EnpointList& endpoints);
 
 private:
+  friend class BeamerTestAccess;
+
   DiscoverySystem(const Configuration& config, asio::io_context& io);
   void addBeam(const BeamInfo& info);
   void removeBeam(const kernel::ProcessInfo& processInfo);

@@ -38,6 +38,7 @@
 #include <asio/ip/basic_endpoint.hpp>
 #include <asio/ip/tcp.hpp>
 #include <asio/ip/udp.hpp>
+#include <asio/post.hpp>
 #include <asio/read.hpp>  // NOLINT(unused-includes): used by async_read
 #include <asio/socket_base.hpp>
 #include <asio/system_error.hpp>
@@ -50,6 +51,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <tuple>
@@ -123,8 +125,9 @@ void ProcessHandler::startHandlingIncomingConnection()
   onConnected();  // we have just been connected
 }
 
-void ProcessHandler::startConnection(std::vector<asio::ip::basic_endpoint<asio::ip::tcp>> endpoints)
+void ProcessHandler::startConnection(const kernel::ProcessInfo& process, std::vector<asio::ip::tcp::endpoint> endpoints)
 {
+  wanted_ = process;
   if (!tcpSocket_.is_open())
   {
     try
@@ -140,22 +143,23 @@ void ProcessHandler::startConnection(std::vector<asio::ip::basic_endpoint<asio::
     }
   }
 
-  auto endpoint = endpoints.back();
-  endpoints.pop_back();
+  const auto endpoint = endpoints.front();
+  endpoints.erase(endpoints.begin());
+  untriedEndpoints_ = std::move(endpoints);
 
-  auto callback = [us = shared_from_this(), points = std::move(endpoints), endpoint](const auto& err)
+  auto callback = [us = shared_from_this()](const auto& err)
   {
     if (err)
     {
-      if (points.empty())
+      if (us->untriedEndpoints_.empty())
       {
-        us->logger_->error("could not connect o any of the available endpoints: {}", err.message());
+        us->logger_->error("could not connect to any of the available endpoints: {}", err.message());
         us->onDisconnected(err);
       }
       else
       {
         us->closeTcpSocket();
-        us->startConnection(points);
+        us->startConnection(kernel::ProcessInfo {*us->wanted_}, std::move(us->untriedEndpoints_));
       }
     }
     else
@@ -166,6 +170,30 @@ void ProcessHandler::startConnection(std::vector<asio::ip::basic_endpoint<asio::
 
   getLogger()->debug("Will start connection to {} at port {}", endpoint.address().to_string(), endpoint.port());
   tcpSocket_.async_connect(endpoint, std::move(callback));
+}
+
+void ProcessHandler::tryNextEndpoint(const std::string& reason)
+{
+  const auto keepAlive = shared_from_this();
+  onDisconnected(asio::error::operation_aborted);
+  if (untriedEndpoints_.empty())
+  {
+    logger_->error("could not connect to any of the available endpoints: {}", reason);
+    return;
+  }
+  transport_->connectTo(*wanted_, std::move(untriedEndpoints_));
+}
+
+void ProcessHandler::onFailed(const asio::error_code& err)
+{
+  // both the reading and the writing fail, and only the first of them finds the socket open. When this side has ended
+  // the connection, nobody is looked for any more
+  if (wanted_ && tcpSocket_.is_open() && err != asio::error::operation_aborted)
+  {
+    tryNextEndpoint(err.message());
+    return;
+  }
+  onDisconnected(err);
 }
 
 ProcessHandler::~ProcessHandler()
@@ -251,12 +279,25 @@ void ProcessHandler::localParticipantLeftBus(ObjectOwnerId participantId, kernel
 
 void ProcessHandler::operator()(Hello&& msg)
 {
+  // two computers can have the same address, that of a container bridge for one, and then another program answers there
+  if (wanted_ && (msg.info.hostId != wanted_->hostId || msg.info.processId != wanted_->processId))
+  {
+    getLogger()->info("{} on {} has answered in place of {} on {}, so the next address is tried",
+                      msg.info.appName,
+                      msg.info.hostName,
+                      wanted_->appName,
+                      wanted_->hostName);
+    tryNextEndpoint("another program has answered");
+    return;
+  }
+
   // check if the other was mistakenly connecting to another session
   if (msg.info.sessionId != transport_->getOwnInfo().sessionId)
   {
     onDisconnected(asio::error::operation_aborted);
     return;
   }
+  transport_->processIntroduced(msg.info);
 
   // The kernel protocol is not retro-compatible, so any difference ends the connection. Both
   // sides run this check, which is what makes an older peer report the mismatch as well.
@@ -305,13 +346,21 @@ void ProcessHandler::operator()(Hello&& msg)
   }
 
   info_ = std::move(msg.info);
+  wanted_.reset();
 
   // configure tracing
   tcpOutQueue_.configureTracing(info_.hostName + "." + info_.appName + ".tcp.out", &tracer_);
   udpOutQueue_.configureTracing(info_.hostName + "." + info_.appName + ".udp.out", &tracer_);
 
   // store the udp endpoint for non-reliable comms
-  udpEndpoint_.address(tcpSocket_.remote_endpoint().address());
+  asio::error_code error;
+  const auto peer = tcpSocket_.remote_endpoint(error);
+  if (error)  // it left right after its hello
+  {
+    onDisconnected(error);
+    return;
+  }
+  udpEndpoint_.address(peer.address());
   udpEndpoint_.port(msg.udpPort);
 
   logger_->debug("{} → hello → {}", getInfo().appName, transport_->getOwnInfo().appName);
@@ -426,6 +475,7 @@ void ProcessHandler::onConnected()
   try
   {
     udpSocket_.open(asio::ip::udp::v4());
+    ignoreRefusedDatagrams(udpSocket_);
     bindConfiguredPort(transport_->getConfig(),
                        transport_->getPortExclusions(),
                        PortKind::udpUnicast,
@@ -637,13 +687,13 @@ void ProcessHandler::sendTcp(TcpBufferItr begin, TcpBufferItr end)
                         }
                         else
                         {
-                          us->onDisconnected(ec);
+                          us->onFailed(ec);
                         }
                       });
   }
   catch (const asio::system_error& err)
   {
-    onDisconnected(err.code());
+    onFailed(err.code());
   }
 }
 
@@ -658,7 +708,7 @@ void ProcessHandler::readTcpHeader()
     // a read that had already succeeded still comes here after the peer was reported lost
     if (err || us->disconnected_)
     {
-      us->onDisconnected(err);
+      us->onFailed(err);
       return;
     }
 
@@ -691,7 +741,7 @@ void ProcessHandler::readTcpPayload(uint8_t category, uint32_t payloadSize)
     // a read that had already succeeded still comes here after the peer was reported lost
     if (err || us->disconnected_)
     {
-      us->onDisconnected(err);
+      us->onFailed(err);
       return;
     }
 

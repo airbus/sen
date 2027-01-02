@@ -323,8 +323,12 @@ void ObjectMux::onObjectsRemoved(const ObjectRemovalList& removals)
 
     for (const auto& removal: removals)
     {
-      ObjectId objectId = removal.objectid;
-      ObjectAdditionList& additionListForObject = presentObjects_[objectId];
+      const auto present = presentObjects_.find(removal.objectid);
+      if (present == presentObjects_.end())
+      {
+        continue;
+      }
+      ObjectAdditionList& additionListForObject = present->second;
 
       auto itr = std::find_if(
         additionListForObject.begin(),

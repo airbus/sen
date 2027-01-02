@@ -111,7 +111,7 @@ bool GenericRemoteObject::readPropertyFromStream(MemberHash id, InputStream& in,
   }
   auto& propData = propItr->second;
 
-  ::sen::impl::readFromStream(propData.value.at(propData.flags.advanceNext()), in, *prop->getType());
+  propData.flags.fillNext(propData.value, [&](auto& next) { ::sen::impl::readFromStream(next, in, *prop->getType()); });
   if (advanceCurrent)
   {
     propData.flags.advanceCurrent();

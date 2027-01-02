@@ -44,6 +44,9 @@ void uncompressBuffer(const std::vector<uint8_t>& lz4Buf, std::vector<uint8_t>& 
 
 [[nodiscard]] FILE* openFile(const std::filesystem::path& path);
 
+/// Reads the next bytes of a file into a buffer. Returns false if the file holds fewer, and is then at its end.
+[[nodiscard]] bool readBytes(FILE* file, std::size_t size, std::vector<uint8_t>& buffer);
+
 /// Returns the class in the hierarchy of classes that owns the property. Returns nullptr if not found
 [[nodiscard]] const ::sen::ClassType* searchOwner(const ::sen::ClassType* classType,
                                                   const ::sen::Property* property) noexcept;

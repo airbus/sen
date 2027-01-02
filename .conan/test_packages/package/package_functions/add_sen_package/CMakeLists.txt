@@ -54,7 +54,7 @@ endif()
 # A consumer reads these off the imported target, so they have to reach the export set rather than
 # sit only on the build-tree one. Without them get_external_interfaces() has nothing to rewrite.
 get_target_property(my_package_exported my_package EXPORT_PROPERTIES)
-foreach(required_property IN ITEMS BASE_PATH STL_FILES)
+foreach(required_property IN ITEMS BASE_PATH STL_FILES SEN_PACKAGE_NAME)
   if(NOT
      "${required_property}"
      IN_LIST

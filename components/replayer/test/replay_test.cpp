@@ -12,7 +12,14 @@
 // sen
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/duration.h"
+#include "sen/core/base/numbers.h"
 #include "sen/core/base/timestamp.h"
+#include "sen/core/io/buffer_writer.h"
+#include "sen/core/io/output_stream.h"
+#include "sen/core/meta/property.h"
+#include "sen/core/meta/type_registry.h"
+#include "sen/core/meta/type_traits.h"
+#include "sen/core/meta/var.h"
 #include "sen/core/obj/interest.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_list.h"
@@ -28,6 +35,7 @@
 #include "stl/replay_test_class.stl.h"
 #include "stl/sen/components/replayer/replayer.stl.h"
 #include "stl/sen/db/basic_types.stl.h"
+#include "stl/sen/kernel/basic_types.stl.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -35,6 +43,7 @@
 // std
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -338,6 +347,113 @@ void populateSeekArchive(sen::db::Output& output, sen::kernel::TestKernel& /*ker
 
   t += std::chrono::seconds(10);
   output.keyframe(t, {info});
+}
+
+/// Records that a property of the object changed to this value.
+template <typename T>
+void recordChange(sen::db::Output& output,
+                  sen::TimeStamp time,
+                  const DummyReplayObjImpl& object,
+                  const std::string& propertyName,
+                  const T& value)
+{
+  ::sen::kernel::Buffer buffer;
+  sen::ResizableBufferWriter writer(buffer);
+  sen::OutputStream out(writer);
+  sen::SerializationTraits<T>::write(out, value);
+  output.propertyChange(
+    time, object.getId(), object.getClass()->searchPropertyByName(propertyName)->getId(), std::move(buffer));
+}
+
+/// The value of a property of the observed object with this name.
+template <typename T>
+[[nodiscard]] T valueOf(const sen::ObjectList<sen::Object>& objects,
+                        std::string_view objectName,
+                        const std::string& propertyName)
+{
+  for (const auto* object: objects.getObjects())
+  {
+    if (object != nullptr && object->getName() == objectName)
+    {
+      return object->getPropertyUntyped(object->getClass()->searchPropertyByName(propertyName)).getCopyAs<T>();
+    }
+  }
+  throw std::runtime_error("valueOf: object not found");
+}
+
+/// An archive with one object in its keyframes at 0 and 20 seconds, both with the first values.
+/// testProp changes at 5 and at 12 seconds, i32Prop at 12 seconds.
+void populateChangesArchive(sen::db::Output& output, sen::kernel::TestKernel& /*kernel*/)
+{
+  auto dummyObj = std::make_shared<DummyReplayObjImpl>("dummy", sen::VarMap {});
+  auto info = makeObjectInfo(dummyObj, "local", "replay_test");
+
+  output.keyframe(makeTime(0), {info});
+  recordChange<float64_t>(output, makeTime(5), *dummyObj, "testProp", 12.3);
+  recordChange<float64_t>(output, makeTime(12), *dummyObj, "testProp", 45.6);
+  recordChange<int32_t>(output, makeTime(12), *dummyObj, "i32Prop", 7);
+  output.keyframe(makeTime(20), {info});
+}
+
+/// @test
+/// A seek gives a new object the value that was recorded between the keyframe and the target.
+/// @requirements(SEN-364)
+TEST(ReplayTest, SeekAppliesTheChangesAfterTheKeyframe)
+{
+  ReplaySetup setup("test_seek_changes", populateChangesArchive);
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+
+  replay.seekDirect(makeTime(10));
+  setup.step();
+
+  EXPECT_DOUBLE_EQ(valueOf<float64_t>(objects.list, "dummy", "testProp"), 12.3);
+}
+
+/// @test
+/// A seek backwards gives an object that is already there the keyframe's values, and over them
+/// those recorded between the keyframe and the target.
+/// @requirements(SEN-364)
+TEST(ReplayTest, SeekBringsBackTheValuesOfAnObjectAlreadyThere)
+{
+  ReplaySetup setup("test_seek_back", populateChangesArchive);
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+
+  replay.advanceDirect(std::chrono::seconds(15));
+  setup.step();
+  ASSERT_DOUBLE_EQ(valueOf<float64_t>(objects.list, "dummy", "testProp"), 45.6);
+  ASSERT_EQ(valueOf<int32_t>(objects.list, "dummy", "i32Prop"), 7);
+
+  replay.seekDirect(makeTime(10));
+  setup.step();
+
+  EXPECT_DOUBLE_EQ(valueOf<float64_t>(objects.list, "dummy", "testProp"), 12.3);
+  EXPECT_EQ(valueOf<int32_t>(objects.list, "dummy", "i32Prop"), 0);
+}
+
+/// @test
+/// A seek backwards leaves nothing of an advance that was made in the same cycle.
+/// @requirements(SEN-364)
+TEST(ReplayTest, SeekUndoesAnAdvanceOfTheSameCycle)
+{
+  ReplaySetup setup("test_seek_same_cycle", populateChangesArchive);
+  registerDummyReplayType(setup);
+  auto& replay = startReplay(setup);
+  auto objects = observeReplayObjects(setup);
+
+  replay.advanceDirect(std::chrono::seconds(3));
+  setup.step();
+  ASSERT_EQ(valueOf<int32_t>(objects.list, "dummy", "i32Prop"), 0);
+
+  replay.advanceDirect(std::chrono::seconds(12));
+  replay.seekDirect(makeTime(10));
+  setup.step();
+
+  EXPECT_DOUBLE_EQ(valueOf<float64_t>(objects.list, "dummy", "testProp"), 12.3);
+  EXPECT_EQ(valueOf<int32_t>(objects.list, "dummy", "i32Prop"), 0);
 }
 
 /// @test

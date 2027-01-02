@@ -141,6 +141,9 @@ The `AND` and `OR` operators are used to filter objects based on more than one c
 
 The `NOT` operator selects an object if the condition is `NOT true`.
 
+A condition can nest at most 64 levels deep and have at most 256 operators. An operator between two plain
+values, as in `a = 1`, does not count.
+
 **Parenthesize anything more than a bare boolean.** Unlike database SQL, `NOT` binds more tightly
 than the comparison operators, so `NOT altitude > 100.0` groups as `(NOT altitude) > 100.0`, and on
 a number that negation is arithmetic. Write `NOT (altitude > 100.0)`. `NOT BETWEEN` and `NOT IN`

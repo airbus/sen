@@ -12,6 +12,7 @@
 
 // sen
 #include "sen/core/base/compiler_macros.h"
+#include "sen/core/base/duration.h"
 #include "sen/core/base/memory_block.h"
 #include "sen/core/base/numbers.h"
 #include "sen/core/base/span.h"
@@ -24,12 +25,17 @@
 #include "sen/core/meta/native_types.h"
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/sequence_traits.h"
+#include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
+#include "sen/core/meta/type_registry.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/callback.h"
 #include "sen/core/obj/connection_guard.h"
 #include "sen/core/obj/detail/work_queue.h"
+#include "sen/core/obj/interest.h"
 #include "sen/core/obj/native_object.h"
+#include "sen/core/obj/object_filter.h"
+#include "sen/core/obj/object_provider.h"
 #include "sen/db/creation.h"
 #include "sen/db/event.h"
 #include "sen/db/input.h"
@@ -42,6 +48,7 @@
 #include "sen/kernel/test_kernel.h"
 
 // generated code
+#include "stl/replay_test_class.stl.h"
 #include "stl/sen/db/basic_types.stl.h"
 #include "stl/sen/kernel/basic_types.stl.h"
 
@@ -183,6 +190,61 @@ void flushCommit(TestReplayedObject& object, sen::TimeStamp timeStamp)
   object.commit(timeStamp);
 }
 
+/// The confirmed changes that the object writes for other processes after its last commit.
+[[nodiscard]] std::vector<uint8_t> confirmedChangesOf(TestReplayedObject& object)
+{
+  std::vector<uint8_t> result;
+  sen::ResizableBufferWriter writer(result);
+  sen::OutputStream out(writer);
+  object.senImplWriteChangedPropertiesToStream(out, {}, {});
+  return result;
+}
+
+class TestObjectFilter final: public sen::ObjectFilter
+{
+public:
+  using ObjectFilter::evaluate;
+  using ObjectFilter::ObjectFilter;
+};
+
+class PresenceListener final: public sen::ObjectProviderListener
+{
+public:
+  void onObjectsAdded(const sen::ObjectAdditionList& /*additions*/) override { present = true; }
+  void onObjectsRemoved(const sen::ObjectRemovalList& /*removals*/) override { present = false; }
+
+  bool present = false;  // NOLINT(misc-non-private-member-variables-in-classes)
+};
+
+/// A query over one object, which stays open and is evaluated as after each commit.
+class OpenQuery
+{
+public:
+  SEN_NOCOPY_NOMOVE(OpenQuery)
+
+  OpenQuery(const std::shared_ptr<TestReplayedObject>& object, const std::string& condition)
+  {
+    filter_.addSubscriber(
+      sen::Interest::make("SELECT * FROM local.test WHERE " + condition, sen::CustomTypeRegistry()), &listener_, false);
+    objects_.newObjects[object->getId()] = object;
+    objects_.currentObjects[object->getId()] = object;
+  }
+
+  ~OpenQuery() = default;
+
+  [[nodiscard]] bool findsTheObject()
+  {
+    filter_.evaluate(objects_);
+    objects_.newObjects.clear();
+    return listener_.present;
+  }
+
+private:
+  TestObjectFilter filter_ {sen::ObjectOwnerId {1U}};
+  PresenceListener listener_;
+  TestObjectFilter::ObjectSet objects_;
+};
+
 struct ReplayedObjectSetup
 {
   TempDir tempDir;                                  // NOLINT(misc-non-private-member-variables-in-classes)
@@ -282,6 +344,38 @@ struct ReplayedObjectSetup
                             sen::SequenceTraitsBase<std::vector<int32_t>>::write(out, values);
                           });
       writePropertyChange(output, entryTime, "emptyStructProp", [](sen::OutputStream& out) { out.writeUInt8(0U); });
+      writePropertyChange(output,
+                          entryTime,
+                          "durProp",
+                          [](sen::OutputStream& out)
+                          {
+                            const sen::Duration value(std::chrono::milliseconds(1500));
+                            sen::SerializationTraits<sen::Duration>::write(out, value);
+                          });
+      writePropertyChange(output,
+                          entryTime,
+                          "structProp",
+                          [](sen::OutputStream& out)
+                          {
+                            const replayer_test::TestStruct value {7, {8}};
+                            sen::SerializationTraits<replayer_test::TestStruct>::write(out, value);
+                          });
+      writePropertyChange(output,
+                          entryTime,
+                          "variantProp",
+                          [](sen::OutputStream& out)
+                          {
+                            const replayer_test::TestVariant value {std::string("changed")};
+                            sen::SerializationTraits<replayer_test::TestVariant>::write(out, value);
+                          });
+      writePropertyChange(output,
+                          entryTime,
+                          "maybeProp",
+                          [](sen::OutputStream& out)
+                          {
+                            const replayer_test::MaybeI32 value {9};
+                            sen::SerializationTraits<replayer_test::MaybeI32>::write(out, value);
+                          });
 
       writeEvent(output,
                  entryTime,
@@ -572,6 +666,43 @@ TEST(ReplayedObjectTest, SerializesStateAndProcessesInjectedChanges)
 }
 
 /// @test
+/// A replayed change goes to other processes in the cycle of its commit and in no later one.
+/// @requirements(SEN-364)
+TEST(ReplayedObjectTest, AChangeIsWrittenInTheCycleOfItsCommitAlone)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+
+  injectFlushCommit(*obj, makeTime(5), setup.findPropertyChange());
+  EXPECT_FALSE(confirmedChangesOf(*obj).empty());
+
+  obj->commit(makeTime(6));
+  EXPECT_TRUE(confirmedChangesOf(*obj).empty());
+}
+
+/// @test
+/// A change that a snapshot undoes before the commit leaves nothing to send, also where the property
+/// was committed in the cycle before.
+/// @requirements(SEN-364)
+TEST(ReplayedObjectTest, AnUndoneChangeLeavesNothingToSend)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+  const auto getter = obj->senImplGetFieldValueGetter(setup.findPropertyChange().getProperty()->getId(), {});
+
+  injectFlushCommit(*obj, makeTime(5), setup.findPropertyChange());
+  injectFlushCommit(*obj, makeTime(9), setup.findKeyframeSnapshot());
+  ASSERT_TRUE(getter.flags->changedInLastCycle());
+
+  obj->inject(makeTime(12), setup.findPropertyChange());
+  obj->flushPendingChanges(makeTime(12));
+  injectFlushCommit(*obj, makeTime(13), setup.findKeyframeSnapshot());
+
+  EXPECT_FALSE(getter.flags->changedInLastCycle());
+  EXPECT_TRUE(confirmedChangesOf(*obj).empty());
+}
+
+/// @test
 /// Invokes a property getter through both the stream and variant call paths, each callback
 /// fires and the variant result is non-empty, while an unknown method id makes either path
 /// throw.
@@ -703,6 +834,104 @@ TEST(ReplayedObjectTest, FieldGetterHandlesSupportedAndInvalidPaths)
   EXPECT_ANY_THROW(static_cast<void>(
     obj->senImplGetFieldValueGetter(findPropertyByName(*obj, "emptyStructProp")->getId(),
                                     sen::Span<uint16_t>(emptyStructPath.data(), emptyStructPath.size()))));
+}
+
+/// @test
+/// An open query finds a replayed object once a change makes its value match and lets go of it once
+/// a change makes it cease to, also when an earlier snapshot brings the first value back.
+/// @requirements(SEN-363, SEN-364)
+TEST(ReplayedObjectTest, QueriesFollowAReplayedValue)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+  OpenQuery begins(obj, "testProp > 12");
+  OpenQuery ceases(obj, "testProp < 12");
+  EXPECT_FALSE(begins.findsTheObject());
+  EXPECT_TRUE(ceases.findsTheObject());
+
+  injectFlushCommit(*obj, makeTime(5), setup.findPropertyChange());
+  EXPECT_TRUE(begins.findsTheObject());
+  EXPECT_FALSE(ceases.findsTheObject());
+
+  injectFlushCommit(*obj, makeTime(9), setup.findKeyframeSnapshot());
+  EXPECT_FALSE(begins.findsTheObject());
+  EXPECT_TRUE(ceases.findsTheObject());
+}
+
+/// @test
+/// A query reads the fields of a replayed struct, the alternative that a variant holds and the value
+/// of an optional. What the variant or the optional does not hold matches nothing.
+/// @requirements(SEN-363, SEN-364)
+TEST(ReplayedObjectTest, QueriesReadAStructAVariantAndAnOptional)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+  OpenQuery fields(obj, "structProp.f1 = 7 AND structProp.f2.val = 8");
+  OpenQuery number(obj, "variantProp.i32 = 0");
+  OpenQuery text(obj, R"(variantProp.string = "changed")");
+  OpenQuery maybe(obj, "maybeProp = 9");
+  EXPECT_FALSE(fields.findsTheObject());
+  EXPECT_TRUE(number.findsTheObject());
+  EXPECT_FALSE(text.findsTheObject());
+  EXPECT_FALSE(maybe.findsTheObject());
+
+  const auto changeTime = makeTime(5);
+  for (const std::string name: {"structProp", "variantProp", "maybeProp"})
+  {
+    obj->inject(changeTime, setup.findPropertyChangeNamed(name));
+  }
+  flushCommit(*obj, changeTime);
+
+  EXPECT_TRUE(fields.findsTheObject());
+  EXPECT_FALSE(number.findsTheObject());
+  EXPECT_TRUE(text.findsTheObject());
+  EXPECT_TRUE(maybe.findsTheObject());
+}
+
+/// @test
+/// A query compares a property that is an enumeration by its name and a field that is one by its number, as it does a
+/// live object's.
+/// @requirements(SEN-363, SEN-364)
+TEST(ReplayedObjectTest, QueriesReadAnEnumerationByItsName)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+  OpenQuery before(obj, R"(enumProp = "e0")");
+  OpenQuery after(obj, R"(enumProp IN ("e1", "other"))");
+  EXPECT_TRUE(before.findsTheObject());
+  EXPECT_FALSE(after.findsTheObject());
+
+  injectFlushCommit(*obj, makeTime(5), setup.findPropertyChangeNamed("enumProp"));
+  EXPECT_FALSE(before.findsTheObject());
+  EXPECT_TRUE(after.findsTheObject());
+
+  EXPECT_TRUE(OpenQuery(obj, "markedProp.mark = 0").findsTheObject());
+  EXPECT_FALSE(OpenQuery(obj, "markedProp.mark = 1").findsTheObject());
+}
+
+/// @test
+/// A query that names a struct or a variant without a field of it does not find a replayed object.
+/// @requirements(SEN-363, SEN-364)
+TEST(ReplayedObjectTest, QueriesRefuseAWholeStructAndAWholeVariant)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+
+  EXPECT_FALSE(OpenQuery(obj, "structProp = 0").findsTheObject());
+  EXPECT_FALSE(OpenQuery(obj, "variantProp = 0").findsTheObject());
+}
+
+/// @test
+/// A query compares a duration of a replayed object in seconds, as it does a live object's.
+/// @requirements(SEN-363, SEN-364)
+TEST(ReplayedObjectTest, QueriesCompareADurationInSeconds)
+{
+  ReplayedObjectSetup setup;
+  auto obj = makeObject(setup.findCreationSnapshot(), makeTime(1));
+  injectFlushCommit(*obj, makeTime(5), setup.findPropertyChangeNamed("durProp"));
+
+  EXPECT_TRUE(OpenQuery(obj, "durProp > 1 AND durProp < 2").findsTheObject());
+  EXPECT_FALSE(OpenQuery(obj, "durProp > 2").findsTheObject());
 }
 
 /// @test

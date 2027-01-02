@@ -216,4 +216,34 @@ TEST(BusHandler, PlotsItsQueueUnderItsBusName)
   }
 }
 
+/// @test
+/// A bus handler lives until its waiting send task has run, even when nothing else holds it.
+/// @requirements(SEN-909)
+TEST(BusHandler, LivesUntilItsSendTaskHasRun)
+{
+  Configuration config {};
+  config.busConfig.multicastRange = makeSingleAddressRange("239.255.0.46");
+  config.busConfig.multicastPort = 50996U;
+  config.multicastTtl = MulticastTtl {0};  // the datagram stays on this host
+
+  QuietListener listener;
+  TransportCounters counters;
+  const auto tracer = kernel::getDefaultTracerFactory()("busHandlerTest");
+  asio::io_context io;
+
+  // it does not read, so no read holds it
+  auto handler = BusHandler::make(
+    1U, kernel::BusId {1U}, "bus", kernel::ProcessId {1U}, &listener, 0U, io, config, *tracer, counters, {});
+  const std::weak_ptr<BusHandler> observer = handler;
+
+  auto message = std::make_shared<ResizableHeapBlock>();
+  message->resize(64U);
+  handler->broadcast(std::move(message));
+  handler.reset();
+
+  ASSERT_FALSE(observer.expired());
+  io.run();
+  EXPECT_TRUE(observer.expired());
+}
+
 }  // namespace sen::components::ether

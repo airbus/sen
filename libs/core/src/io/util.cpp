@@ -760,6 +760,35 @@ private:
 };
 
 //--------------------------------------------------------------------------------------------------------------
+// PartsOfAValue
+//--------------------------------------------------------------------------------------------------------------
+
+/// Counts the elements and members that are read for one value, at every depth.
+class PartsOfAValue
+{
+  SEN_NOCOPY_NOMOVE(PartsOfAValue)
+
+public:
+  explicit PartsOfAValue(const InputStream& in): in_(in), start_(in.getPosition()) {}
+  ~PartsOfAValue() = default;
+
+  void count(std::size_t parts)
+  {
+    constexpr std::size_t maxPartsForEachByte = 8U;
+    count_ += parts;
+    if (count_ > maxElementsWithoutBytes && count_ > maxPartsForEachByte * (in_.getPosition() - start_))
+    {
+      throwRuntimeError("a value says that it has more elements than there are bytes");
+    }
+  }
+
+private:
+  const InputStream& in_;
+  std::size_t start_;
+  std::size_t count_ = 0U;
+};
+
+//--------------------------------------------------------------------------------------------------------------
 // StreamReader
 //--------------------------------------------------------------------------------------------------------------
 
@@ -768,7 +797,7 @@ class StreamReader: public FullTypeVisitor
   SEN_NOCOPY_NOMOVE(StreamReader)
 
 public:
-  StreamReader(Var& var, InputStream& in): var_(var), in_(in) {}
+  StreamReader(Var& var, InputStream& in, PartsOfAValue& parts): var_(var), in_(in), parts_(parts) {}
 
   ~StreamReader() override = default;
 
@@ -877,8 +906,8 @@ public:  // specific types
   void apply(const StructType& type) override
   {
     VarMap map {};
-    readStruct(in_, type, map);
-    var_ = map;
+    readStruct(type, map);
+    var_ = std::move(map);
   }
 
   void apply(const VariantType& type) override
@@ -900,10 +929,7 @@ public:  // specific types
 
     // read the value
     auto fieldValue = std::make_shared<Var>();
-    {
-      StreamReader reader(*fieldValue, in_);
-      field->type->accept(reader);
-    }
+    readPart(*fieldValue, *field->type);
 
     var_ = KeyedVar(fieldKey, std::move(fieldValue));
   }
@@ -922,22 +948,18 @@ public:  // specific types
     else
     {
       in_.readUInt32(size);
+      if (const auto maxSize = type.getMaxSize(); maxSize.has_value() && size > maxSize.value())
+      {
+        throwRuntimeError("received more elements than the sequence can hold");
+      }
     }
 
-    if (size == 0U)
+    // the list grows as its elements are read
+    constexpr std::size_t firstPart = 64U;
+    list.reserve(std::min<std::size_t>(size, firstPart));
+    for (uint32_t i = 0U; i < size; ++i)
     {
-      list.resize(0U);
-      return;
-    }
-
-    // allocate space for the data
-    list.resize(size);
-
-    // read all the elements
-    for (auto& elem: list)
-    {
-      StreamReader reader(elem, in_);
-      type.getElementType()->accept(reader);
+      readPart(list.emplace_back(), *type.getElementType());
     }
   }
 
@@ -978,18 +1000,26 @@ private:
     throwRuntimeError(err);
   }
 
-  void readStruct(InputStream& in, const StructType& type, VarMap& map)
+  void readPart(Var& var, const Type& type, std::size_t weight = 1U)
+  {
+    StreamReader reader(var, in_, parts_);
+    type.accept(reader);
+    parts_.count(weight);
+  }
+
+  void readStruct(const StructType& type, VarMap& map)
   {
     if (auto parent = type.getParent())
     {
-      readStruct(in, *parent.value(), map);
+      readStruct(*parent.value(), map);
     }
 
     for (const auto& field: type.getFields())
     {
+      // a very long name counts as several members
+      constexpr std::size_t usualNameSize = 64U;
       Var fieldVar;
-      StreamReader visitor(fieldVar, in_);
-      field.type->accept(visitor);
+      readPart(fieldVar, *field.type, 1U + (field.name.size() / usualNameSize));
       map.try_emplace(field.name, std::move(fieldVar));
     }
   }
@@ -997,6 +1027,7 @@ private:
 private:
   Var& var_;
   InputStream& in_;
+  PartsOfAValue& parts_;
 };
 
 //--------------------------------------------------------------------------------------------------------------
@@ -1551,7 +1582,8 @@ private:
 
 void readFromStream(Var& var, InputStream& in, const Type& type)
 {
-  StreamReader reader(var, in);
+  PartsOfAValue parts(in);
+  StreamReader reader(var, in, parts);
   type.accept(reader);
 }
 

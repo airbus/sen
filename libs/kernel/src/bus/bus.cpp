@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <string>
@@ -252,6 +253,23 @@ void Bus::remoteBroadcastMessageReceived(Span<const uint8_t> msg)
       sendMessageToParticipant(category, inCopy, *participant);
     }
   }
+}
+
+void Bus::messageDropped(const std::exception& reason)
+{
+  if (!std::exchange(hasDroppedMessages_, true))
+  {
+    logger_->error("Bus {}.{}: left out what could not be read of a message ({}). Further ones are logged as debug.",
+                   address_.sessionName,
+                   address_.busName,
+                   reason.what());
+    return;
+  }
+
+  logger_->debug("Bus {}.{}: left out what could not be read of a message ({})",
+                 address_.sessionName,
+                 address_.busName,
+                 reason.what());
 }
 
 ObjectUpdateMessage Bus::readObjectUpdateData(InputStream& in)

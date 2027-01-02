@@ -940,8 +940,8 @@ std::vector<MergedRuntimeEntry> RecordingArchiveReader::readRuntimeEntries(Objec
       in.readUInt32(entrySize);
     }
 
-    std::vector<uint8_t> entryBuffer(entrySize);
-    if (fread(entryBuffer.data(), 1U, entryBuffer.size(), file.get()) != entryBuffer.size())
+    std::vector<uint8_t> entryBuffer;
+    if (!readBytes(file.get(), entrySize, entryBuffer))
     {
       throwRuntimeError("could not read runtime entry from '" + runtimePath.string() + "'");
     }
@@ -985,8 +985,8 @@ std::vector<MergedAnnotationEntry> RecordingArchiveReader::readAnnotationEntries
       in.readUInt32(entrySize);
     }
 
-    std::vector<uint8_t> entryBuffer(entrySize);
-    if (fread(entryBuffer.data(), 1U, entryBuffer.size(), file.get()) != entryBuffer.size())
+    std::vector<uint8_t> entryBuffer;
+    if (!readBytes(file.get(), entrySize, entryBuffer))
     {
       throwRuntimeError("could not read annotation entry from '" + annotationsPath.string() + "'");
     }

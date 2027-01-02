@@ -355,6 +355,7 @@ TEST(Parser, queryWithTextAfterItsCondition)
 {
   const std::vector<std::tuple<std::string, std::string>> refused = {
     {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE lat = 8 lon = 4)", "lon"},
+    {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE lat = 8 4)", "4"},
     {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE elapsed > 500 ms)", "ms"},
     {R"(SELECT rpr.PhysicalEntity FROM se.env WHERE lat = 8, lon = 4)", ","}};
 
@@ -394,6 +395,46 @@ TEST(Parser, queryThatUsesEveryToken)
     StlParser parser(tokens);
 
     EXPECT_NO_THROW(std::ignore = parser.parseQuery()) << program;
+  }
+}
+
+/// @test
+/// Reads a condition whose brackets or prefix operators nest 64 levels deep, and refuses one that nests deeper.
+/// @requirements(SEN-363)
+TEST(Parser, queryNestedTooDeeplyIsRefused)
+{
+  const auto parseCondition = [](const std::string& condition)
+  {
+    const auto program = "SELECT rpr.PhysicalEntity FROM se.env WHERE " + condition;
+    StlScanner scanner(program);
+    auto tokens = scanner.scanTokens();
+    StlParser parser(tokens);
+    std::ignore = parser.parseQuery();
+  };
+
+  const auto nested = [](std::size_t depth, const std::string& before, const std::string& after)
+  {
+    std::string result;
+    for (std::size_t i = 0U; i < depth; ++i)
+    {
+      result.append(before);
+    }
+    result.append("lat == 8");
+    for (std::size_t i = 0U; i < depth; ++i)
+    {
+      result.append(after);
+    }
+    return result;
+  };
+
+  constexpr std::size_t deepest = 64U;
+  EXPECT_NO_THROW(parseCondition(nested(deepest, "(", ")")));
+  EXPECT_NO_THROW(parseCondition(nested(deepest, "NOT ", "")));
+
+  for (const std::size_t tooDeep: {std::size_t {65U}, std::size_t {1000U}})
+  {
+    EXPECT_THROW(parseCondition(nested(tooDeep, "(", ")")), StlParser::ParseError) << tooDeep;
+    EXPECT_THROW(parseCondition(nested(tooDeep, "NOT ", "")), StlParser::ParseError) << tooDeep;
   }
 }
 

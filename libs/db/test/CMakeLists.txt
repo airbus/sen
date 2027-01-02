@@ -15,6 +15,8 @@ set(db_tests
     output_test.cpp
     property_change_test.cpp
     recording_merger_test.cpp
+    requested_bytes.cpp
+    requested_bytes.h
     snapshot_test.cpp
     util_test.cpp
 )

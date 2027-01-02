@@ -29,6 +29,8 @@
 
 using sen::components::jsonrpc::ConnectionId;
 using sen::components::jsonrpc::test::awaitNotification;
+using sen::components::jsonrpc::test::awaitPropertyValue;
+using sen::components::jsonrpc::test::decodeEventArgs;
 using sen::components::jsonrpc::test::DispatcherFixture;
 using sen::components::jsonrpc::test::encoded;
 using sen::components::jsonrpc::test::popResponseFor;
@@ -324,6 +326,35 @@ TEST(JsonRpc, setPropertyWritesAndIsObservableViaGetProperty)
   ASSERT_TRUE(getResp.contains("result")) << getResp.dump();
   ASSERT_TRUE(getResp["result"].is_string()) << getResp.dump();
   EXPECT_EQ(nlohmann::json::parse(getResp["result"].get<std::string>()), 777);
+}
+
+/// @test
+/// The program of an object gives it a text in Latin-1. Its property, its event and an object that has such a name
+/// reach the client with U+FFFD in place of the letter, by a notification and as an answer.
+TEST(JsonRpc, textThatIsNotUtf8IsSentWithReplacements)
+{
+  const std::string latin1 = "caf\xE9";
+  const std::string readable = "caf\xEF\xBF\xBD";
+  DispatcherFixture f;
+  const ConnectionId conn {1U};
+  primeFixtureInterest(f, conn, "i1");
+  f.pushFrame(conn, request("subscribeAll", 1130, {{"interestName", "i1"}, {"objectName", "widget"}}));
+  ASSERT_TRUE(popResponseFor(f, 1130).contains("result"));
+
+  f.setWidgetCounterAndLabel(5, latin1);
+  std::ignore = awaitPropertyValue(f, "label", readable);
+  f.pushFrame(
+    conn, request("getProperty", 1131, {{"interestName", "i1"}, {"objectName", "widget"}, {"propertyName", "label"}}));
+  const auto answer = popResponseFor(f, 1131);
+  ASSERT_TRUE(answer.contains("result")) << answer.dump();
+  EXPECT_EQ(nlohmann::json::parse(answer["result"].get<std::string>()), readable);
+
+  f.fireWidgetChimed(latin1);
+  EXPECT_EQ(decodeEventArgs(awaitNotification(f, "eventTriggered"))[0], readable);
+
+  std::ignore = f.drainNow();
+  f.publishWidgetOn(DispatcherFixture::fixtureBusAddress, latin1);
+  EXPECT_EQ(awaitNotification(f, "interestUpdate")["params"]["added"][0]["objectName"], readable);
 }
 
 /// @test

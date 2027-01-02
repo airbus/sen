@@ -34,6 +34,7 @@
 #include "stl/sen/kernel/basic_types.stl.h"
 
 // std
+#include <algorithm>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
@@ -52,6 +53,27 @@
 
 namespace sen::db
 {
+
+namespace
+{
+
+/// True if at least this many bytes follow the current position, which stays the same.
+[[nodiscard]] bool hasBytesLeft(FILE* file, std::size_t size)
+{
+  const auto position = ftell(file);
+  if (position < 0 || fseek(file, 0, SEEK_END) != 0)
+  {
+    return true;  // the file does not tell, so the read has to find out
+  }
+
+  const auto end = ftell(file);
+  fseek(file, position, SEEK_SET);
+
+  // on Windows ftell cannot tell the end of a file above 2 GB
+  return end < 0 || (position <= end && size <= static_cast<std::size_t>(end - position));
+}
+
+}  // namespace
 
 void doWrite(const Span<const uint8_t>& span, FILE* file)
 {
@@ -102,6 +124,13 @@ void writeToCompressedBuffer(const std::vector<uint8_t>& memBuf, kernel::Buffer&
 
 void uncompressBuffer(const std::vector<uint8_t>& lz4Buf, std::vector<uint8_t>& memBuf, std::size_t decompressedSize)
 {
+  // LZ4 makes at most 255 bytes out of one, so a larger size is a damaged one
+  constexpr std::size_t maxCompressionRatio = 255U;
+  if (decompressedSize > std::min<std::size_t>(lz4Buf.size() * maxCompressionRatio, LZ4_MAX_INPUT_SIZE))
+  {
+    throwRuntimeError("could not correctly decompress buffer");
+  }
+
   // allocate space for uncompressing the data
   memBuf.resize(decompressedSize);
 
@@ -151,6 +180,23 @@ FILE* openFile(const std::filesystem::path& path)
   }
 
   return file;
+}
+
+bool readBytes(FILE* file, std::size_t size, std::vector<uint8_t>& buffer)
+{
+  // A large size is compared with the rest of the file first. Most entries are small, and looking for the end of the
+  // file for each of them would slow the reading down.
+  constexpr std::size_t uncheckedSize = 1024U * 1024U;
+  if (size > uncheckedSize && !hasBytesLeft(file, size))
+  {
+    // reading at the end sets the end-of-file mark, as a short read does
+    fseek(file, 0, SEEK_END);
+    std::ignore = fgetc(file);
+    return false;
+  }
+
+  buffer.resize(size);
+  return fread(buffer.data(), 1U, buffer.size(), file) == buffer.size();
 }
 
 const ::sen::ClassType* searchOwner(const ::sen::ClassType* classType, const ::sen::Property* property) noexcept

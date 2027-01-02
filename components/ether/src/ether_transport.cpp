@@ -42,6 +42,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -52,6 +53,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace sen::components::ether
@@ -75,6 +77,16 @@ void populateLocalEndpoints(EnpointList& endpoints, uint16_t port, const Configu
     }
     endpoints.push_back({elem.address.to_v4().to_uint(), port});
   }
+}
+
+[[nodiscard]] std::string listAddresses(const EnpointList& endpoints)
+{
+  std::string result;
+  for (const auto& elem: endpoints)
+  {
+    result.append(result.empty() ? "" : ", ").append(getAsioTcpEndpoint(elem).address().to_string());
+  }
+  return result;
 }
 
 }  // namespace
@@ -161,13 +173,15 @@ EtherTransport::EtherTransport(const Configuration& config,
                                std::shared_ptr<DiscoverySystem> discovery,
                                std::unique_ptr<sen::kernel::Tracer> tracer,
                                const NetworkExclusions& exclusions,
-                               std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprintState)
+                               std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprintState,
+                               std::chrono::steady_clock::duration connectionPatience)
   : kernel::Transport(sessionName)
   , config_(config)
   , sessionId_(crc32(sessionName))
   , ownInfo_(sen::kernel::getOwnProcessInfo(sessionName))
   , discovery_(std::move(discovery))
   , runtimeFootprintState_(std::move(runtimeFootprintState))
+  , connectionPatience_(connectionPatience)
   , logger_(getLogger())
   , tracer_(std::move(tracer))
   , exclusions_(exclusions)
@@ -190,7 +204,7 @@ void EtherTransport::stop() noexcept
   // Outside procMutex_: discovery notifies its listeners under its own lock and those callbacks
   // come back here for procMutex_, so holding it across these two inverts the order.
   discovery_->removeListener(this, false);
-  discovery_->stopBeaming(ownInfo_);
+  discovery_->stopBeaming(ownInfo_, std::exchange(endpoints_, {}));  // a second stop takes none
 
   {
     Lock procLock(procMutex_);
@@ -250,6 +264,7 @@ void EtherTransport::stop() noexcept
     {
       logger_->debug("transport: clearing state");
       readyProcesses_.clear();
+      awaitedProcesses_.clear();
       processes_.clear();
       localBuses_.clear();
     }
@@ -305,6 +320,7 @@ void EtherTransport::start(kernel::TransportListener* listener)
     throw std::runtime_error(err);
   }
 
+  endpoints_ = endpoints;
   discovery_->startBeaming(ownInfo_.sessionName, endpoints);
   auto logger = logger_;
   executor_ = std::thread(
@@ -438,30 +454,41 @@ void EtherTransport::beamLost(const kernel::ProcessInfo& processInfo)
   }
 }
 
+void EtherTransport::connectTo(const kernel::ProcessInfo& process, std::vector<asio::ip::tcp::endpoint> endpoints)
+{
+  // create the process handler and make it start the connection
+  const auto handler = ProcessHandler::make(this, listener_, *io_, *tracer_);
+  {
+    Lock procLock(procMutex_);
+    processes_.push_back(handler);
+  }
+  handler->startConnection(process, std::move(endpoints));
+}
+
 void EtherTransport::detectedNewProcess(const BeamInfo& beam)
 {
+  if (beam.endpoints.empty())
+  {
+    getLogger()->warn("EtherTransport: a beam from host {} pid {} names no address, so it is ignored",
+                      beam.process.hostId,
+                      beam.process.processId);
+    return;
+  }
+
   // NOTE: in case the process ID matches, the host ID determines who starts the connection
   if (ownInfo_.processId > beam.process.processId ||
       (ownInfo_.processId == beam.process.processId && ownInfo_.hostId > beam.process.hostId))
   {
+    // the system is asked for its cards without the lock, which the sending needs
+    auto endpoints = orderEndpoints(beam, ownInfo_.hostId, getLocalInterfaces(config_));
     Lock procLock(procMutex_);
-
-    // collect end points
-    std::vector<asio::ip::basic_endpoint<asio::ip::tcp>> otherEndpoints;
-    otherEndpoints.reserve(beam.endpoints.size());
-    for (const auto& elem: beam.endpoints)
-    {
-      otherEndpoints.push_back(getAsioTcpEndpoint(elem));
-    }
 
     getLogger()->debug("EtherTransport: detectedNewProcess in session {}  host {} pid {}. Will start connection",
                        beam.process.sessionName,
                        beam.process.hostId,
                        beam.process.processId);
 
-    // create the process handler and make it start the connection
-    processes_.push_back(ProcessHandler::make(this, listener_, *io_, *tracer_));
-    processes_.back()->startConnection(std::move(otherEndpoints));
+    connectTo(beam.process, std::move(endpoints));
   }
   else
   {
@@ -469,7 +496,72 @@ void EtherTransport::detectedNewProcess(const BeamInfo& beam)
                        beam.process.sessionName,
                        beam.process.hostId,
                        beam.process.processId);
+    awaitConnection(beam);
   }
+}
+
+void EtherTransport::awaitConnection(const BeamInfo& beam)
+{
+  Lock procLock(procMutex_);
+
+  const auto [itr, isNew] = awaitedProcesses_.try_emplace(kernel::ProcessId {beam.process.processId});
+  if (isNew)
+  {
+    // the other side has to see a beam of this one first, and beams can be rare
+    constexpr int beamsToWait = 5;
+    const auto beamPeriod = std::visit([](const auto& discovery) { return discovery.beamPeriod; }, config_.discovery);
+    const auto patience = std::max<std::chrono::nanoseconds>(connectionPatience_, beamPeriod.toChrono() * beamsToWait);
+    itr->second.timer = startTimer(patience, [this, beam, patience]() { warnAboutMissingConnection(beam, patience); });
+  }
+}
+
+void EtherTransport::warnAboutMissingConnection(const BeamInfo& beam, std::chrono::nanoseconds waited)
+{
+  Lock procLock(procMutex_);
+
+  const auto itr = awaitedProcesses_.find(kernel::ProcessId {beam.process.processId});
+  if (itr == awaitedProcesses_.end() || itr->second.state != ConnectionWait::pending)
+  {
+    return;
+  }
+
+  // its beam can be lost for a while without the connection
+  const auto isAwaited = [&beam](const auto& process)
+  { return process->getInfo().processId == beam.process.processId; };
+  if (std::any_of(processes_.begin(), processes_.end(), isAwaited))
+  {
+    itr->second.state = ConnectionWait::over;
+    return;
+  }
+  itr->second.state = ConnectionWait::reported;
+
+  logger_->warn(
+    "{} on {} ({}) is in session {} and has to connect to this program, but has not done so within {} s. It may still "
+    "try addresses of this computer that it cannot reach, or a firewall on this computer stands in the way: that one "
+    "has to let in TCP connections to port {}, and UDP for best-effort data. When it does and they still do not "
+    "connect, one of the two programs has to be started again.",
+    beam.process.appName,
+    beam.process.hostName,
+    listAddresses(beam.endpoints),
+    beam.process.sessionName,
+    std::chrono::duration_cast<std::chrono::seconds>(waited).count(),
+    acceptor_->getEndpoint().port());
+}
+
+void EtherTransport::processIntroduced(const kernel::ProcessInfo& info)
+{
+  Lock procLock(procMutex_);
+
+  auto& awaited = awaitedProcesses_[kernel::ProcessId {info.processId}];
+  if (awaited.state == ConnectionWait::pending)
+  {
+    std::ignore = cancelTimer(awaited.timer);
+  }
+  else if (awaited.state == ConnectionWait::reported)
+  {
+    logger_->info("{} on {} has connected to this program after all", info.appName, info.hostName);
+  }
+  awaited.state = ConnectionWait::over;
 }
 
 void EtherTransport::processConnected(asio::ip::tcp::socket socket)
@@ -479,7 +571,16 @@ void EtherTransport::processConnected(asio::ip::tcp::socket socket)
   getLogger()->debug("EtherTransport: process connected");
 
   // create the process handler, and make it wait until ready before doing anything else
-  processes_.push_back(ProcessHandler::make(this, listener_, std::move(socket), *io_, *tracer_));
+  try
+  {
+    processes_.push_back(ProcessHandler::make(this, listener_, std::move(socket), *io_, *tracer_));
+  }
+  catch (const std::exception& error)
+  {
+    // an exception would leave asio's run loop through a handler
+    getLogger()->warn("closed a connection from another program, which could not be prepared: {}", error.what());
+    return;
+  }
   processes_.back()->startHandlingIncomingConnection();
 }
 
@@ -526,6 +627,14 @@ void EtherTransport::lostExistingProcess(const kernel::ProcessInfo& info)
   {
     Lock procLock(procMutex_);
     list = processes_;
+
+    // a reported one stays, so that it is reported once however often its beam comes and goes
+    const auto awaited = awaitedProcesses_.find(kernel::ProcessId {info.processId});
+    if (awaited != awaitedProcesses_.end() && awaited->second.state != ConnectionWait::reported)
+    {
+      std::ignore = cancelTimer(awaited->second.timer);
+      awaitedProcesses_.erase(awaited);
+    }
   }
 
   for (const auto& process: list)

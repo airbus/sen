@@ -12,11 +12,17 @@
 // google test
 #include <gtest/gtest.h>
 
+// extra cstd
+// NOLINTNEXTLINE(hicpp-deprecated-headers,modernize-deprecated-headers)
+#include "time.h"  // tzset is not part of <ctime>
+
 // std
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using sen::Duration;
 using sen::TimeStamp;
@@ -26,6 +32,47 @@ namespace
 
 constexpr Duration::ValueType oneSecond = 1000000000;
 constexpr Duration::ValueType halfSecond = 500000000;
+
+/// Sets the time zone of this process; at its end the one from before stands again.
+class TimeZone final
+{
+public:
+  explicit TimeZone(const std::string& zone) { set(zone); }
+
+  TimeZone(const TimeZone&) = delete;
+  TimeZone(TimeZone&&) = delete;
+  TimeZone& operator=(const TimeZone&) = delete;
+  TimeZone& operator=(TimeZone&&) = delete;
+  ~TimeZone() { set(before_); }
+
+private:
+  [[nodiscard]] static std::string zoneNow()
+  {
+    const char* zone = std::getenv("TZ");
+    return zone == nullptr ? "" : zone;
+  }
+
+  /// An empty zone takes the computer's own.
+  static void set(const std::string& zone)
+  {
+#ifdef _WIN32
+    _putenv_s("TZ", zone.c_str());
+    _tzset();
+#else
+    if (zone.empty())
+    {
+      unsetenv("TZ");  // NOLINT(misc-include-cleaner)
+    }
+    else
+    {
+      setenv("TZ", zone.c_str(), 1);  // NOLINT(misc-include-cleaner)
+    }
+    tzset();
+#endif
+  }
+
+  std::string before_ = zoneNow();
+};
 
 }  // namespace
 
@@ -239,7 +286,6 @@ TEST(Timestamp, make_invalid)
   EXPECT_FALSE(res.isOk());
 }
 
-#ifdef __linux__
 /// @test
 /// Parses the epoch string 1970-01-01 00:00:00 in TimeStamp::make, yielding a timestamp of zero
 /// nanoseconds since epoch.
@@ -255,7 +301,38 @@ TEST(Timestamp, make_valid)
   }
 }
 
+/// @test
+/// Reads a text as UTC in any time zone, the first hours of 1970 and a summer day included.
+/// @requirements(SEN-1050)
+TEST(Timestamp, make_reads_utc_in_any_time_zone)
+{
+  for (const auto* name: {"UTC0", "CET-1", "EST5EDT", "Europe/London"})
+  {
+    const TimeZone zone(name);
+    for (const auto& [text, seconds]: {std::pair {"1970-01-01 00:00:00", int64_t {0}},
+                                       std::pair {"1970-01-01 00:04:00", int64_t {240}},
+                                       std::pair {"2024-07-01 12:00:00", int64_t {1719835200}}})
+    {
+      const auto read = TimeStamp::make(text);
+      ASSERT_TRUE(read.isOk()) << text << " in " << name;
+      EXPECT_EQ(read.getValue().sinceEpoch().getNanoseconds(), seconds * oneSecond) << text << " in " << name;
+    }
+  }
+}
+
+/// @test
+/// A time before 1970 is an error on Windows, which cannot convert it, and is read on every other system.
+/// @requirements(SEN-1050)
+TEST(Timestamp, make_reads_a_time_before_1970_where_the_system_can)
+{
+  const auto read = TimeStamp::make("1969-12-31 00:00:00");
+#ifdef _WIN32
+  EXPECT_TRUE(read.isError());
+#else
+  ASSERT_TRUE(read.isOk());
+  EXPECT_EQ(read.getValue().sinceEpoch().getNanoseconds(), -86400 * oneSecond);
 #endif
+}
 
 /// @test
 /// Parses the space-separated microsecond fraction emitted by toUtcString, keeping the fraction

@@ -312,6 +312,33 @@ TEST_F(ObjectMuxTest, SingleProviderFlow)
 }
 
 /// @test
+/// A removal of an object the mux was never told of leaves nothing behind: a muxed and a plain listener added
+/// later and told of the objects already there are told of none.
+/// @requirements(SEN-362)
+TEST_F(ObjectMuxTest, RemovalOfAnUnknownObjectLeavesNothingBehind)
+{
+  const auto obj1 = createObj(10, "Obj1");
+  providerA->notifyObjectsRemoved({makeRem(obj1)});
+
+  EXPECT_TRUE(listener.log.removed.empty());
+  EXPECT_TRUE(listener.log.refReduced.empty());
+
+  MockMuxListener lateMuxed;
+  mux.addMuxedListener(&lateMuxed, true);
+  mux.removeMuxedListener(&lateMuxed, true);
+  EXPECT_TRUE(lateMuxed.log.added.empty());
+  EXPECT_TRUE(lateMuxed.log.readded.empty());
+  EXPECT_TRUE(lateMuxed.log.removed.empty());
+  EXPECT_TRUE(lateMuxed.log.refReduced.empty());
+
+  MockStandardListener latePlain;
+  mux.addListener(&latePlain, true);
+  mux.removeListener(&latePlain, true);
+  EXPECT_TRUE(latePlain.log.added.empty());
+  EXPECT_TRUE(latePlain.log.removed.empty());
+}
+
+/// @test
 /// Reports the first provider's addition as added and a second provider's addition of the same
 /// object as readded.
 /// @requirements(SEN-362)
