@@ -99,7 +99,12 @@ public:
 
   [[nodiscard]] kernel::FuncResult run(kernel::RunApi& api) override
   {
-    pybind11::scoped_interpreter guard {};
+    // other threads are writing to stdout, and with PYTHONUNBUFFERED Python would free its buffer under them
+    PyConfig pythonConfig;                     // NOLINT(misc-include-cleaner)
+    PyConfig_InitPythonConfig(&pythonConfig);  // NOLINT(misc-include-cleaner)
+    pythonConfig.parse_argv = 0;
+    pythonConfig.configure_c_stdio = 0;
+    pybind11::scoped_interpreter guard {&pythonConfig};
 
     ModuleNode senModule;
     pybind11::module userModule;
