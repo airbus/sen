@@ -215,6 +215,11 @@ public:
   [[nodiscard]] const ParticipantAddr& getAddress() const noexcept { return ownerAddress_; }
   [[nodiscard]] const ProcessInfo& getProcessInfo() const noexcept { return processInfo_; }
   void markRemoved() noexcept { removed_ = true; }
+
+  /// Takes this participant off the bus. Call it before you let go of a participant: a component can hold the last
+  /// handle, and must not reach the bus from its own thread. The destructor does it only when nobody has.
+  void leaveBus() noexcept;
+
   [[nodiscard]] const std::string& getDebugName() const noexcept { return debugName_; }
 
   /// Searches for a type with a certain hash in the remote registry and returns it. Also returns a boolean flag set
@@ -369,6 +374,7 @@ private:
   CustomTypeRegistry remoteTypesRegistry_;
   std::vector<ConstTypeHandle<CustomType>> remoteTypesStorage_;
   bool removed_ = false;
+  bool onBus_ = true;  // only the thread that took this out of the bus changes it, while it still holds a handle
   std::shared_ptr<spdlog::logger> logger_;
   std::string debugName_;
 

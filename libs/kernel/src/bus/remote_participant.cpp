@@ -442,8 +442,7 @@ RemoteParticipant::RemoteParticipant(ProcessInfo processInfo, ParticipantAddr ad
 
 RemoteParticipant::~RemoteParticipant()
 {
-  bus_->remoteSubscriberRemoved(this, false);
-  bus_->remoteParticipantRemoved(this);
+  leaveBus();
 
   while (!trackedProxies_.empty())
   {
@@ -452,6 +451,17 @@ RemoteParticipant::~RemoteParticipant()
 
   // objects that never got a proxy
   monitoredObjects_.stopAll(session_->getTransport());
+}
+
+void RemoteParticipant::leaveBus() noexcept
+{
+  if (!std::exchange(onBus_, false))
+  {
+    return;
+  }
+
+  bus_->remoteSubscriberRemoved(this, false);
+  bus_->remoteParticipantRemoved(this);
 }
 
 void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std::shared_ptr<Interest> interest)

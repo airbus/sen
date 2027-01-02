@@ -323,6 +323,53 @@ TEST(ProgramLeaves, anObjectCanEndWhileItsProgramLeaves)
 }
 
 /// @test
+/// A component holds the record of another program when that program leaves. The objects are removed all the same.
+TEST(ProgramLeaves, theObjectsAreRemovedWhileAComponentHoldsTheirProgram)
+{
+  sen::kernel::test::MemoryNetwork network;
+  auto owner = std::make_unique<Program>(network, 1U);
+  Program reader(network, 2U);
+  publish(*owner, "object");
+
+  std::shared_ptr<sen::kernel::impl::RemoteParticipant> held;
+  int removals = 0;
+  Found found;
+  reader.run(
+    [&](auto& api, auto& /*source*/)
+    {
+      found = api.template selectFrom<test::MyClassInterface>(
+        "session.bus",
+        "SELECT test.MyClass FROM session.bus",
+        [&](const auto& added)
+        {
+          for (auto* elem: added)
+          {
+            held = programOf(elem->asObject()).lock();
+          }
+        },
+        [&](const auto& /*removed*/) { ++removals; });
+    });
+  ASSERT_TRUE(waitUntil(
+    [&]()
+    {
+      owner->step(1);
+      reader.step(1);
+      return held != nullptr;
+    }));
+
+  owner.reset();
+  EXPECT_TRUE(waitUntil(
+    [&]()
+    {
+      reader.step(1);
+      return removals == 1;
+    }));
+
+  held.reset();
+  reader.run([&](auto& /*api*/, auto& /*source*/) { found.reset(); });
+}
+
+/// @test
 /// The process of an object that is kept is known until its program leaves.
 TEST(ProgramLeaves, theProcessOfAKeptObjectIsNotKnownAfterwards)
 {
