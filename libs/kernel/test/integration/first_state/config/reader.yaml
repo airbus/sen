@@ -1,0 +1,21 @@
+load:
+  - name: ether
+    group: 10
+    discovery:
+      type: TcpDiscovery
+      value:
+        beamPeriod: 200 ms
+        beamExpirationTime: 5 s
+        hubAddress:
+          host: 127.0.0.1
+          port: 65464
+
+build:
+  - name: first_state_reader
+    group: 2
+    freqHz: 1
+    imports: [first_state]
+    objects:
+      - name: reader
+        class: first_state.EarlyReaderImpl
+        bus: session.bus

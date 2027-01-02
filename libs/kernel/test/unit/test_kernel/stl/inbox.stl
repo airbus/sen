@@ -1,0 +1,7 @@
+package test;
+
+// a class with a method whose calls and answers need not arrive
+class Inbox
+{
+  fn take(text: string, answerSize: u32) -> string [bestEffort];
+}

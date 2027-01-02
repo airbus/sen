@@ -235,12 +235,12 @@ TEST(UnitRegistry, builtinUnits)
 
   // degrees per second
   {
-    checkBuiltinUnit("deg_per_s", 9.0, 515.66201, 0.15708);
+    checkBuiltinUnit("deg_per_s", 9.0, 0.15708, 515.66202);
   }
 
   // revolutions per minute
   {
-    checkBuiltinUnit("rpm", 9.0, 85.94366, 0.94247);
+    checkBuiltinUnit("rpm", 9.0, 0.94248, 85.94367);
   }
 
   // pounds
@@ -288,6 +288,37 @@ TEST(UnitRegistry, conversion)
   checkConversion(90.0, "m_per_s", 174.94600432, "kn");
   checkConversion(90.0, "m_per_s", 295.27559055, "ft_per_s");
   checkConversion(90.0, "m_per_s", 17716.53543307, "ft_per_min");
+}
+
+/// @test
+/// Converts between the units of an angular velocity: 6 degrees per second are one revolution per minute.
+/// @requirements(SEN-894)
+TEST(UnitRegistry, angularVelocityConversion)
+{
+  checkConversion(180.0, "deg_per_s", 3.14159265, "rad_per_s");
+  checkConversion(3.14159265, "rad_per_s", 180.0, "deg_per_s");
+  checkConversion(60.0, "rpm", 6.28318531, "rad_per_s");
+  checkConversion(1.0, "rpm", 6.0, "deg_per_s");
+  checkConversion(6.0, "deg_per_s", 1.0, "rpm");
+}
+
+/// @test
+/// The hash of these two units is the one of earlier versions, whose factor was the inverse. Programs of both versions
+/// know the same class by its hash.
+/// @requirements(SEN-894)
+TEST(UnitRegistry, angularVelocityUnitsKeepTheirHash)
+{
+  constexpr float64_t pi = 3.14159265358979323846264338327950288419716939937510;
+  const auto hashOf = [](const std::string& name, const std::string& abbreviation, float64_t factor)
+  {
+    const sen::UnitSpec spec {UnitCategory::angularVelocity, name, name, abbreviation, factor, 0.0, 0.0};
+    return sen::impl::hash<sen::UnitSpec>()(spec);
+  };
+  const auto& units = UnitRegistry::get();
+  EXPECT_EQ(units.searchUnitByAbbreviation("deg_per_s").value()->getHash(),
+            hashOf("degrees_per_second", "deg_per_s", 180.0 / pi));
+  EXPECT_EQ(units.searchUnitByAbbreviation("rpm").value()->getHash(),
+            hashOf("revolutions_per_min", "rpm", 60.0 / (2.0 * pi)));
 }
 
 /// @test

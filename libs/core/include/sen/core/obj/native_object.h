@@ -240,6 +240,9 @@ private:
   /// the object uses to postpone pending work.
   void setQueues(impl::WorkQueue* workQueue, impl::SerializableEventQueue* eventQueue) noexcept;
 
+  /// Whether somebody runs the work of this object. Nobody does once it is taken off.
+  [[nodiscard]] bool hasWorkQueue() const noexcept;
+
   /// This method gets called by the kernel runner when the object gets registered.
   /// The object will carry this registration time until it gets unregistered.
   void setRegistrationTime(TimeStamp time) noexcept { registrationTime_ = time; }

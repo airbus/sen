@@ -1,0 +1,14 @@
+package first_state;
+
+// Changes its values in the cycle that published it, after another program has read its state.
+class EarlyWriter
+{
+  var confirmedValue  : i32 [confirmed];
+  var bestEffortValue : i32 [bestEffort];
+  var laterValue      : i32 [confirmed];
+}
+
+// Says which values of the writer it saw first and which in the end, and how many changes it was told of.
+class EarlyReader
+{
+}

@@ -10,6 +10,7 @@
 // component
 #include "network_exclusion.h"
 #include "stats.h"
+#include "util.h"
 
 // sen
 #include "sen/core/base/memory_block.h"
@@ -32,11 +33,15 @@
 #include <asio/ip/address_v4.hpp>
 
 // std
+#include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -111,6 +116,139 @@ public:
 protected:
   void zoneStart(std::string_view /*name*/, const SourceLocation& /*location*/) override {}
   void zoneEnd() override {}
+};
+
+/// Counts the bus messages of other processes that reach it.
+class CountingListener final: public kernel::TransportListener
+{
+public:
+  [[nodiscard]] std::size_t getReceived() const noexcept { return received_; }
+  void clear() noexcept { received_ = 0U; }
+
+  ByteBufferManager& getBufferManager() override { return bufferManager_; }
+  void remoteProcessLost(kernel::ProcessId /*who*/) override {}
+  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
+                                  const kernel::ProcessInfo& /*processInfo*/,
+                                  kernel::BusId /*bus*/,
+                                  std::string /*busName*/) override
+  {
+  }
+  void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
+                                kernel::BusId /*bus*/,
+                                std::string /*busName*/) override
+  {
+  }
+  void remoteBroadcastMessageReceived(kernel::BusId /*busId*/,
+                                      Span<const uint8_t> /*msg*/,
+                                      ByteBufferHandle /*buffer*/) override
+  {
+    ++received_;
+  }
+  void remoteMessageReceived(ObjectOwnerId /*to*/,
+                             kernel::BusId /*busId*/,
+                             Span<const uint8_t> /*msg*/,
+                             ByteBufferHandle /*buffer*/,
+                             bool /*ensureNotDropped*/) override
+  {
+  }
+
+private:
+  ByteBufferManager bufferManager_;
+  std::size_t received_ = 0U;
+};
+
+void runReady(asio::io_context& io)
+{
+  while (io.poll() != 0U)
+  {
+  }
+  io.restart();  // poll() stops the context once it runs out of work
+}
+
+/// Two bus handlers on one bus: one reads, one sends. The test runs the reader's tasks by hand.
+class TwoProcessesOnABus: public testing::Test
+{
+protected:
+  TwoProcessesOnABus()
+  {
+    auto payload = std::make_shared<ResizableHeapBlock>();
+    payload->resize(64U);
+    message_ = std::move(payload);
+  }
+
+  void TearDown() override
+  {
+    // so that no task outlives its handler
+    reader_->stop();
+    other_->stop();
+    runReady(io_);
+    runReady(otherIo_);
+  }
+
+  void startReading() { reader_->startReading(); }
+
+  void runOne() { std::ignore = io_.poll_one(); }
+
+  void runAll() { runReady(io_); }
+
+  void otherSends()
+  {
+    other_->broadcast(MemBlockPtr(message_));
+    runReady(otherIo_);
+  }
+
+  [[nodiscard]] std::size_t getReceived() const noexcept { return listener_.getReceived(); }
+  void clearReceived() noexcept { listener_.clear(); }
+
+  /// Waits a second at most for the first message of the other process.
+  [[nodiscard]] bool waitForTheFirst()
+  {
+    for (int i = 0; i < 100 && getReceived() == 0U; ++i)
+    {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      runReady(io_);
+    }
+    return getReceived() != 0U;
+  }
+
+private:
+  [[nodiscard]] static Configuration makeConfiguration()
+  {
+    Configuration config {};
+    config.busConfig.multicastRange =
+      MulticastRange {ByteRange {239, 239}, ByteRange {255, 255}, ByteRange {0, 0}, ByteRange {46, 46}};
+    config.busConfig.multicastPort = 30996U;
+    config.multicastTtl = MulticastTtl {0};  // the datagrams stay on this host
+    return config;
+  }
+
+  [[nodiscard]] std::shared_ptr<BusHandler> makeHandler(const std::string& name,
+                                                        uint32_t processId,
+                                                        asio::io_context& io)
+  {
+    return BusHandler::make(1U,
+                            kernel::BusId {1U},
+                            name,
+                            kernel::ProcessId {processId},
+                            &listener_,
+                            0U,
+                            io,
+                            config_,
+                            *tracer_,
+                            counters_,
+                            {});
+  }
+
+private:
+  Configuration config_ = makeConfiguration();
+  TransportCounters counters_;
+  CountingListener listener_;
+  std::unique_ptr<kernel::Tracer> tracer_ = kernel::getDefaultTracerFactory()("twoProcessesOnABus");
+  asio::io_context io_;
+  asio::io_context otherIo_;
+  std::shared_ptr<BusHandler> reader_ = makeHandler("reader", 1U, io_);
+  std::shared_ptr<BusHandler> other_ = makeHandler("other", 2U, otherIo_);
+  MemBlockPtr message_;
 };
 
 }  // namespace
@@ -244,6 +382,39 @@ TEST(BusHandler, LivesUntilItsSendTaskHasRun)
   ASSERT_FALSE(observer.expired());
   io.run();
   EXPECT_TRUE(observer.expired());
+}
+
+/// @test
+/// One read of a bus takes several of the datagrams that wait, up to the limit, and the next reads take the others.
+/// @requirements(SEN-909)
+TEST_F(TwoProcessesOnABus, OneReadTakesWhatWaits)
+{
+  constexpr std::size_t sent = 80U;  // more than one read takes
+
+  startReading();
+  otherSends();
+  if (!waitForTheFirst())
+  {
+    GTEST_SKIP() << "multicast does not loop back on this host";
+  }
+  clearReceived();
+
+  for (std::size_t i = 0U; i < sent; ++i)
+  {
+    otherSends();
+  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(200));  // so that many wait
+
+  runOne();
+  EXPECT_GT(getReceived(), 1U);
+  EXPECT_LE(getReceived(), datagramsPerRead);
+
+  for (int i = 0; i < 100 && getReceived() < sent; ++i)
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    runAll();
+  }
+  EXPECT_GE(getReceived(), sent);  // another test on this host can use the bus too
 }
 
 }  // namespace sen::components::ether

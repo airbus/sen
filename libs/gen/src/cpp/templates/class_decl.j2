@@ -878,6 +878,8 @@ void {{localName}}<P>::senImplCommitImpl(::sen::TimeStamp time)
   std::ignore = time; {% set propertyIndex=0 %}
   if (somePropertyIsDirty_)
   {
+    valueWaitsForCommit_ = false;
+
 ## for iface in interfacesToImplement
 ## for prop in iface.props
 ## if prop.dynamic
@@ -939,7 +941,8 @@ void {{localName}}<P>::senImplWriteChangedPropertiesToStream(::sen::OutputStream
 ## endfor
 ## endif
 
-    somePropertyIsDirty_ = false;
+    // A value set after the last commit still needs the next one.
+    somePropertyIsDirty_ = valueWaitsForCommit_;
   }
 ## if exists("nonInterfaceParent")
 ## if inheritsFromLocalObject
@@ -1118,6 +1121,7 @@ void {{localName}}<P>::{{ prop.setter.name }}({{ passedType(prop) }} val)
   auto writeLock = this->createWriterLock();
   flags_[{{ propertyIndex }}U].setValue({{ prop.name }}Prop_, val);  // NOLINT
   somePropertyIsDirty_ = true;
+  valueWaitsForCommit_ = true;
 ## else if prop.staticRO
   {{ prop.name }}Prop_ = val;
 ## endif

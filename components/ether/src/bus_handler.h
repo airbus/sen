@@ -30,6 +30,7 @@
 #include <asio/ip/address_v4.hpp>
 
 // std
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -143,6 +144,7 @@ private:
 
 private:
   void readMessage();
+  void takeDatagram(kernel::TransportListener::ByteBufferHandle buffer, std::size_t bytesReceived);
   [[nodiscard]] MemBlockPtr makeHeaderBuffer(kernel::ProcessId procId, uint32_t payloadSize) const;
   void maybeSend();
 

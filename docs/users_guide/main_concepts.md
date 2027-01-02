@@ -245,7 +245,9 @@ following:
   against a prompt answer needs a timeout and something useful to do while it waits.
 
 - Best-effort properties and events can be dropped. Nothing is lost this way inside one process.
-  Declare a property or an event as `confirmed` where missing an update is not acceptable.
+  Declare a property or an event as `confirmed` where a lost message is not acceptable. That does
+  not show a reader every value of a property, see
+  [quality of service](mental_model.md#quality-of-service-confirmed-vs-best-effort).
 
 - You are gaining in isolation and robustness. If a machine halts or the OS becomes overloaded, the
   components on other machines keep running. They do lose the objects the halted machine owned, so a

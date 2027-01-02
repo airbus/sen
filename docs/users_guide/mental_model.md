@@ -238,8 +238,12 @@ to UDP unicast. So writing it is a change of transport, not a way of asking for 
 already have. Methods, which start confirmed, do move to unicast when you write it.
 
 In a well-behaved local network, you will almost never lose UDP packets, so best-effort is fine for
-most property updates. Use `confirmed` when you cannot afford to miss a value. Setting a `writable`
+most property updates. Use `confirmed` when a lost value would do harm. Setting a `writable`
 property from another process is always confirmed.
+
+A reader in another component, in the same process or not, is told about a property at most once in
+each of its cycles, with the last value that arrived. Changes that arrive in the same cycle count as
+one, confirmed or not. When every single step matters, use a confirmed event or a call.
 
 One case takes the choice away from you. A dynamic property whose size is unbounded, such as a
 `string` or an unbounded `sequence`, has to be `[confirmed]`, and writing nothing is not enough:

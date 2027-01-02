@@ -764,6 +764,17 @@ void ProcessHandler::readTcpPayload(uint8_t category, uint32_t payloadSize)
   asio::async_read(tcpSocket_, asio::buffer(rawBufferData, rawBufferSize), std::move(cb));
 }
 
+void ProcessHandler::takeUdpDatagram(kernel::TransportListener::ByteBufferHandle buffer, std::size_t bytesReceived)
+{
+  if (bytesReceived != 0)
+  {
+    transport_->getCounters().udpReceivedBytes.fetch_add(bytesReceived);
+
+    auto span = makeConstSpan(buffer->data(), bytesReceived);
+    busMessageReceived(span, std::move(buffer), /*ensureNotDropped=*/false);
+  }
+}
+
 void ProcessHandler::readUdpMessage()
 {
   auto buffer = transportListenerBufferManager_->getBuffer(kernel::maxBestEffortMessageSize);
@@ -786,14 +797,11 @@ void ProcessHandler::readUdpMessage()
       return;
     }
 
-    if (bytesReceived != 0)
-    {
-      us->transport_->getCounters().udpReceivedBytes.fetch_add(bytesReceived);
-
-      auto span = makeConstSpan(buffer->data(), bytesReceived);
-      us->busMessageReceived(span, std::move(buffer), /*ensureNotDropped=*/false);
-    }
-
+    us->takeUdpDatagram(std::move(buffer), bytesReceived);
+    readWaitingDatagrams(us->udpSocket_,
+                         *us->transportListenerBufferManager_,
+                         *us->logger_,
+                         [&us](auto waiting, std::size_t size) { us->takeUdpDatagram(std::move(waiting), size); });
     us->readUdpMessage();
   };
 

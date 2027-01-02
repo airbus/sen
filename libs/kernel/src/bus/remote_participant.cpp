@@ -66,6 +66,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -123,6 +124,10 @@ template <typename T>
 /// Timeout for an object to be completely resolved (type and state) after this participant is notified that the object
 /// has been published remotely. Used to prevent the buffering of updates in the consumer from getting out of control.
 constexpr std::chrono::steady_clock::duration remoteObjectResolutionTimeout = std::chrono::seconds(5);
+
+/// The largest best-effort call or answer. An IPv4 datagram holds 65,507 bytes, and the transport puts 8 of its own in
+/// front.
+constexpr std::size_t maxBestEffortCallSize = 65507U - 8U;
 
 }  // namespace
 
@@ -399,10 +404,11 @@ void UpdatesBufferStorage::applyStateAndStopMonitoring(sen::impl::RemoteObject& 
     const auto& dynamicStateTime = itr->second.dynamicState.timestamp;
     proxy.initializeState(itr->second.dynamicState.state.asVector(), dynamicStateTime);
 
-    // apply updates newer than the requested state
+    // Apply the updates that are not older than the requested state. One of the same time counts: a component can
+    // commit more than once in a cycle, and all those commits have one time.
     for (const auto& update: itr->second.updates)
     {
-      if (update.time > dynamicStateTime)
+      if (update.time >= dynamicStateTime)
       {
         proxy.initializeState(update.buffer, update.time);
       }
@@ -538,13 +544,11 @@ void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std
 
       auto remoteAddress = us->getRemoteAddress(ownerId);
 
+      // Making the header can change the mode, so it is made before the send reads the mode.
+      auto header = us->makeMethodCallHeader(
+        mode, us->ownerAddress_.id, objectId, methodId, currentCallId, static_cast<uint32_t>(argsSpan.size()), meta);
       noteCall(currentCallId);
-      us->sendToBus(
-        remoteAddress,
-        mode,
-        us->makeMethodCallHeader(
-          mode, us->ownerAddress_.id, objectId, methodId, currentCallId, static_cast<uint32_t>(argsSpan.size()), meta),
-        std::forward<decltype(argsBuffer)>(argsBuffer));
+      us->sendToBus(remoteAddress, mode, std::move(header), std::forward<decltype(argsBuffer)>(argsBuffer));
 
       return Ok(currentCallId);
     }
@@ -999,7 +1003,7 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
     Lock usageLock(usageMutex_);
 
     auto itr = knownLocalObjects_.find(objectId);
-    if (itr == knownLocalObjects_.end())
+    if (itr == knownLocalObjects_.end() || !itr->second->hasWorkQueue())
     {
       sendToBus(responseAddress, mode, makeObjectNotFoundResponseHeader(objectId, ticketId));
     }
@@ -1010,8 +1014,9 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
       // we need to copy the args out of the buffer, as this call will be executed by a runner
 
       localObject->addWorkToQueue(
-        [us = shared_from_this(),
+        [usWeak = weak_from_this(),
          responseAddress,
+         objectWeak = localObject->weak_from_this(),
          localObject,
          objectId,
          ticketId,
@@ -1019,10 +1024,22 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
          mode,
          argsBuffer = std::make_shared<Buffer>(arguments.begin(), arguments.end())]() mutable
         {
-          auto callForwarder = [us, mode, responseAddress, objectId, ticketId](StreamCall&& call) mutable
+          const auto object = objectWeak.lock();
+          if (object == nullptr)
+          {
+            if (const auto us = usWeak.lock(); us != nullptr && !us->removed_)
+            {
+              us->sendToBus(responseAddress, mode, us->makeObjectNotFoundResponseHeader(objectId, ticketId));
+            }
+            return;
+          }
+
+          // Not owning: an answer that takes long must not keep a participant that has left.
+          auto callForwarder = [usWeak, mode, responseAddress, objectId, ticketId](StreamCall&& call) mutable
           {
             // if the remote participant is marked as removed, this queued call is invalid
-            if (us->removed_)
+            const auto us = usWeak.lock();
+            if (us == nullptr || us->removed_)
             {
               return;
             }
@@ -1043,10 +1060,12 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
               call(retValOut);
               const auto returnBufferSize = static_cast<uint32_t>(returnBuffer->size());
 
-              // send back the result
+              // send back the result, confirmed if it is too large for best effort
+              auto header = us->makeMethodResponseHeader(objectId, ticketId, returnBufferSize);
+              const bool isTooLarge = header->size() + returnBufferSize > maxBestEffortCallSize;
               us->sendToBus(responseAddress,
-                            mode,
-                            us->makeMethodResponseHeader(objectId, ticketId, returnBufferSize),
+                            isTooLarge ? TransportMode::confirmed : mode,
+                            std::move(header),
                             std::move(returnBuffer));
             }
             catch (const std::logic_error& err)
@@ -1074,7 +1093,7 @@ void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
           }
           catch (const std::exception& err)
           {
-            if (!us->removed_)
+            if (const auto us = usWeak.lock(); us != nullptr && !us->removed_)
             {
               us->sendToBus(responseAddress, mode, makeRuntimeErrorResponseHeader(objectId, ticketId, err.what()));
             }
@@ -2188,12 +2207,14 @@ void RemoteParticipant::stopTrackingProxy(ObjectId objectId)
     remotes = mapItr->second;
   }
 
-  // stop the proxy from calling us, since we will no longer exist
+  // stop the proxy from calling us, since we will no longer exist, and end its open calls, as nobody
+  // can answer them any more
   for (const auto& proxy: *remotes)
   {
     if (const auto proxyPtr = proxy.lock())
     {
       proxyPtr->clearDestructionCallback();
+      proxyPtr->cancelPendingCalls();
     }
   }
 
@@ -2401,13 +2422,15 @@ MemBlockPtr RemoteParticipant::makeMethodCallHeader(TransportMode& mode,
 
   // if too large for best effort, change to confirmed mode
   if (const auto totalSize = hdr->size() + argsBufferSize;
-      category == MessageCategory::runtimeMethodCallBestEffort && totalSize > maxBestEffortMessageSize)
+      category == MessageCategory::runtimeMethodCallBestEffort && totalSize > maxBestEffortCallSize)
   {
+    // the class is the other program's, which may not have the method
+    const auto* method = classType->searchMethodById(methodId);
     logger_->warn(
       "Cannot send method call {} on object {} (class {}) over best effort - arguments are too long ({} "
       "bytes). "
       "Defaulting to confirmed transport",
-      classType->searchMethodById(methodId)->getName(),
+      method != nullptr ? method->getName() : std::string_view {"<unknown>"},
       objectId.get(),
       classType->getQualifiedName(),
       totalSize);

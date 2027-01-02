@@ -13,6 +13,7 @@
 #include "sen/core/io/output_stream.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/obj/interest.h"
+#include "sen/core/obj/native_object.h"
 #include "sen/core/obj/object_list.h"
 #include "sen/core/obj/object_source.h"
 #include "sen/kernel/component.h"
@@ -20,6 +21,7 @@
 #include "sen/kernel/test_kernel.h"
 
 // generated code
+#include "test_kernel/stl/inbox.stl.h"
 #include "test_kernel/stl/my_class.stl.h"
 
 // google test
@@ -28,7 +30,9 @@
 // std
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <string>
 #include <thread>
@@ -56,6 +60,31 @@ public:
   ~Published() override = default;
 };
 
+/// Keeps the size of the last text given to it, and answers with a text of the size it was asked for.
+class Mailbox final: public test::InboxBase
+{
+public:
+  SEN_NOCOPY_NOMOVE(Mailbox)
+
+public:
+  explicit Mailbox(const std::string& name): InboxBase(name, sen::VarMap {}) {}
+  ~Mailbox() override = default;
+
+public:
+  [[nodiscard]] std::size_t getLastSize() const noexcept { return lastSize_; }
+
+protected:
+  std::string takeImpl(const std::string& text, uint32_t answerSize) override
+  {
+    lastSize_ = text.size();
+    std::string answer(answerSize, 'y');
+    return answer;
+  }
+
+private:
+  std::atomic<std::size_t> lastSize_ {0U};
+};
+
 /// Publishes one object on the bus.
 class Owner
 {
@@ -63,7 +92,7 @@ public:
   SEN_NOCOPY_NOMOVE(Owner)
 
 public:
-  explicit Owner(const std::string& objectName): object_(std::make_shared<Published>(objectName, sen::VarMap {}))
+  explicit Owner(std::shared_ptr<sen::NativeObject> object): object_(std::move(object))
   {
     component_.onRun(
       [this](auto& api)
@@ -86,7 +115,7 @@ public:
 
 private:
   sen::kernel::TestComponent component_;
-  std::shared_ptr<Published> object_;
+  std::shared_ptr<sen::NativeObject> object_;
   std::shared_ptr<sen::ObjectSource> source_;
 };
 
@@ -129,6 +158,67 @@ private:
   std::shared_ptr<sen::ObjectSource> source_;
   sen::ObjectList<test::MyClassInterface> objects_;
   std::atomic<bool> found_ {false};
+};
+
+/// Gives one text, once, to an object found by its name, and asks for an answer of some size.
+class Caller
+{
+public:
+  SEN_NOCOPY_NOMOVE(Caller)
+
+public:
+  Caller(const std::string& objectName, std::string text, uint32_t answerSize)
+  {
+    component_.onRun(
+      [this, objectName, text = std::move(text), answerSize](auto& api)
+      {
+        api.getTypes().add(test::InboxInterface::meta());
+        std::ignore = objects_.onAdded(
+          [this, text, answerSize, queue = api.getWorkQueue()](const auto& added)
+          {
+            for (auto* object: added)
+            {
+              try
+              {
+                object->take(text,
+                             answerSize,
+                             {queue,
+                              [this, answerSize](const auto& result)
+                              { answered_ = !result.isError() && result.getValue().size() == answerSize; }});
+              }
+              catch (const std::exception& /*error*/)
+              {
+                refused_ = true;
+              }
+            }
+          });
+        source_ = api.getSource("session.bus");
+        const auto query = "SELECT test.Inbox FROM session.bus WHERE name = \"" + objectName + "\"";
+        interest_ = sen::Interest::make(query, api.getTypes());
+        source_->addSubscriber(interest_, &objects_, true);
+        return api.execLoop(std::chrono::milliseconds(10), []() {});
+      });
+    component_.onUnload(
+      [this](auto&& /*api*/)
+      {
+        source_->removeSubscriber(interest_, &objects_, true);
+        source_.reset();
+        return sen::kernel::done();
+      });
+  }
+  ~Caller() = default;
+
+  [[nodiscard]] sen::kernel::TestComponent& getComponent() noexcept { return component_; }
+  [[nodiscard]] bool wasAnswered() const noexcept { return answered_; }
+  [[nodiscard]] bool wasRefused() const noexcept { return refused_; }
+
+private:
+  sen::kernel::TestComponent component_;
+  std::shared_ptr<sen::Interest> interest_;
+  std::shared_ptr<sen::ObjectSource> source_;
+  sen::ObjectList<test::InboxInterface> objects_;
+  std::atomic<bool> answered_ {false};
+  std::atomic<bool> refused_ {false};
 };
 
 void addComponent(sen::kernel::KernelConfig& config, sen::kernel::Component& component, const char* name)
@@ -174,7 +264,7 @@ TEST(RemoteCall, aCallThatDoesNotFitTheClassIsAnsweredWithAnError)
       return false;
     });
 
-  Owner owner("north");
+  Owner owner(std::make_shared<Published>("north", sen::VarMap {}));
   sen::kernel::test::MemoryNetwork::Connector ownerConnector(network, ownerProcess);
   sen::kernel::KernelConfig ownerConfig;
   addComponent(ownerConfig, ownerConnector, "network");
@@ -205,3 +295,50 @@ TEST(RemoteCall, aCallThatDoesNotFitTheClassIsAnsweredWithAnError)
 
   EXPECT_TRUE(stepUntil(ownerKernel, readerKernel, [&]() { return answered.load(); }));
 }
+
+class RemoteCallOfSize: public ::testing::TestWithParam<std::pair<std::size_t, std::size_t>>
+{
+};
+
+/// @test
+/// A best-effort call or answer that is too large for one datagram is sent confirmed, and arrives. The largest that
+/// fits arrives too. The network refuses a larger message sent best effort, since a datagram cannot carry it.
+TEST_P(RemoteCallOfSize, isAnswered)
+{
+  sen::kernel::test::MemoryNetwork network;
+
+  auto mailbox = std::make_shared<Mailbox>("south");
+  Owner owner(mailbox);
+  sen::kernel::test::MemoryNetwork::Connector ownerConnector(network, ownerProcess);
+  sen::kernel::KernelConfig ownerConfig;
+  addComponent(ownerConfig, ownerConnector, "network");
+  addComponent(ownerConfig, owner.getComponent(), "owner");
+
+  // a call has 21 bytes in front of its arguments and an answer has 14, and each text has 4 for its length
+  const auto [callSize, answerSize] = GetParam();
+  const std::string text(callSize - 21U - 4U - sizeof(uint32_t), 'x');
+  Caller caller("south", text, static_cast<uint32_t>(answerSize - 14U - 4U));
+  sen::kernel::test::MemoryNetwork::Connector callerConnector(network, readerProcess);
+  sen::kernel::KernelConfig callerConfig;
+  addComponent(callerConfig, callerConnector, "network");
+  addComponent(callerConfig, caller.getComponent(), "caller");
+
+  sen::kernel::TestKernel ownerKernel(std::move(ownerConfig));
+  sen::kernel::TestKernel callerKernel(std::move(callerConfig));
+  ASSERT_TRUE(stepUntil(ownerKernel, callerKernel, [&]() { return caller.wasAnswered() || caller.wasRefused(); }));
+
+  EXPECT_FALSE(caller.wasRefused());
+  EXPECT_TRUE(caller.wasAnswered());
+  EXPECT_EQ(mailbox->getLastSize(), text.size());
+}
+
+INSTANTIATE_TEST_SUITE_P(BestEffort,
+                         RemoteCallOfSize,
+                         ::testing::Values(std::pair {65499U, 100U},
+                                           std::pair {65500U, 100U},
+                                           std::pair {65527U, 100U},
+                                           std::pair {65528U, 100U},
+                                           std::pair {100U, 65499U},
+                                           std::pair {100U, 65500U},
+                                           std::pair {100U, 65527U},
+                                           std::pair {100U, 65528U}));

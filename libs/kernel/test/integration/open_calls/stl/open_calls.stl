@@ -1,0 +1,40 @@
+package open_calls;
+
+// Answers when its office tells it to.
+class Clerk
+{
+  var desk : u32 [confirmed];
+
+  fn ask() -> u32 [confirmed];
+}
+
+// Has a clerk, and stays on the bus when the clerk leaves it.
+class Office
+{
+  var asked : u32 [confirmed];  // how often the clerk was asked
+
+  fn answer() [confirmed];           // the clerk answers all it was asked
+  fn moveTo(desk: u32) [confirmed];
+  fn takeAway() [confirmed];         // the clerk leaves the bus
+  fn takeAwayAndWait() [confirmed];  // ends its cycle when the door is opened
+  fn waitAndLetGo() [confirmed];     // when the door is opened, the clerk leaves the bus and is no more
+  fn bringBack() [confirmed];
+  fn askBack() [confirmed];          // calls the caller
+  fn endProcess() [confirmed];       // at once and without a goodbye
+}
+
+// In a component of its own, so that it answers while the office of its process waits.
+class Door
+{
+  var officeWaits : bool [confirmed];
+
+  fn open() [confirmed];
+}
+
+// Asks the clerks of the other processes, step by step. Its process ends with the result.
+class Caller
+{
+  var waitsFor : string [confirmed];
+
+  fn hold() -> u32 [confirmed];  // never answers
+}

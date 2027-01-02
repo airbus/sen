@@ -317,6 +317,32 @@ void BusHandler::maybeSend()
   }
 }
 
+void BusHandler::takeDatagram(kernel::TransportListener::ByteBufferHandle buffer, std::size_t bytesReceived)
+{
+  uint32_t processId = 0;
+  uint32_t payloadSize = 0;
+
+  InputStream in(*buffer);
+  in.readUInt32(processId);
+  in.readUInt32(payloadSize);
+
+  if (const auto remainingBytes = bytesReceived - in.getPosition(); SEN_UNLIKELY(payloadSize != remainingBytes))
+  {
+    getLogger()->error("expected {} bytes, but received {}", payloadSize, remainingBytes);
+  }
+  else
+  {
+    // do not process messages sent by us
+    if (processId != procId_.get())
+    {
+      counters_.udpReceivedBytes.fetch_add(payloadSize, std::memory_order_relaxed);
+
+      auto span = makeConstSpan(in.advance(payloadSize), payloadSize);
+      listener_->remoteBroadcastMessageReceived(busId_, span, std::move(buffer));
+    }
+  }
+}
+
 void BusHandler::readMessage()
 {
   auto nextBuffer = transportListenerBufferManager_->getBuffer(kernel::maxBestEffortMessageSize);
@@ -341,29 +367,11 @@ void BusHandler::readMessage()
       return;
     }
 
-    uint32_t processId = 0;
-    uint32_t payloadSize = 0;
-
-    InputStream in(*buffer);
-    in.readUInt32(processId);
-    in.readUInt32(payloadSize);
-
-    if (const auto remainingBytes = bytesReceived - in.getPosition(); SEN_UNLIKELY(payloadSize != remainingBytes))
-    {
-      getLogger()->error("expected {} bytes, but received {}", payloadSize, remainingBytes);
-    }
-    else
-    {
-      // do not process messages sent by us
-      if (processId != us->procId_.get())
-      {
-        us->counters_.udpReceivedBytes.fetch_add(payloadSize, std::memory_order_relaxed);
-
-        auto span = makeConstSpan(in.advance(payloadSize), payloadSize);
-        us->listener_->remoteBroadcastMessageReceived(us->busId_, span, std::move(buffer));
-      }
-    }
-
+    us->takeDatagram(std::move(buffer), bytesReceived);
+    readWaitingDatagrams(us->socket_,
+                         *us->transportListenerBufferManager_,
+                         *us->logger_,
+                         [&us](auto waiting, std::size_t size) { us->takeDatagram(std::move(waiting), size); });
     us->readMessage();
   };
 

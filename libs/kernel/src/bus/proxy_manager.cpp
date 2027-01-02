@@ -131,7 +131,7 @@ void ProxyManager::notifyChangesToLocalListeners()
 
   // Destroyed a cycle late on purpose: the work queue drains after this call, so anything already
   // queued for these proxies would otherwise run against a dead object.
-  additionsToDelete_.clear();
+  deleteOldProxies();
 
   // drainInputs the buffers of the remote objects owned by this view
   for (const auto& [first, second]: presentProxiesList_)
@@ -141,6 +141,34 @@ void ProxyManager::notifyChangesToLocalListeners()
   }
 
   processPendingActions();
+}
+
+void ProxyManager::deleteOldProxies()
+{
+  if (additionsToDelete_.empty())
+  {
+    return;
+  }
+  recentlyAddedObjects_.clear();
+
+  for (auto& entry: additionsToDelete_)
+  {
+    // taken out one by one, as an object that went twice is in the list twice
+    const auto addition = std::move(entry);
+
+    // An answer finds its call through the proxy. While somebody keeps the proxy it can still come.
+    const auto* discovery = std::get_if<ObjectInstanceDiscovery>(&addition);
+    if (discovery == nullptr || discovery->instance.use_count() != 1)
+    {
+      continue;
+    }
+    auto* proxy = discovery->instance->asProxyObject();
+    if (auto* remote = proxy != nullptr ? proxy->asRemoteObject() : nullptr; remote != nullptr)
+    {
+      remote->endPendingCalls("object no longer shown");
+    }
+  }
+  additionsToDelete_.clear();
 }
 
 void ProxyManager::processPendingActions()

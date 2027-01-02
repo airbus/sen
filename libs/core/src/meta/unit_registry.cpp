@@ -246,8 +246,8 @@ UnitRegistry::UnitRegistry()
   addUnit(units_, {UnitCategory::velocity, "feet_per_minute", "feets_per_minute",  "ft_per_min",  381.0 / (60 * 1250.0), 0.0, 0.0});  // NOLINT(readability-magic-numbers)
 
   // other angular velocity units
-  addUnit(units_, {UnitCategory::angularVelocity, "degrees_per_second", "degrees_per_second",   "deg_per_s",      180.0 / piValue, 0.0, 0.0}); // NOLINT
-  addUnit(units_, {UnitCategory::angularVelocity, "revolutions_per_min", "revolutions_per_min", "rpm",       60.0 / (2.0 * piValue), 0.0, 0.0}); // NOLINT
+  addUnit(units_, {UnitCategory::angularVelocity, "degrees_per_second", "degrees_per_second",   "deg_per_s",      piValue / 180.0, 0.0, 0.0}); // NOLINT
+  addUnit(units_, {UnitCategory::angularVelocity, "revolutions_per_min", "revolutions_per_min", "rpm",       (2.0 * piValue) / 60.0, 0.0, 0.0}); // NOLINT
 
   // other mass units
   addUnit(units_, {UnitCategory::mass, "pound",    "pounds",    "lb",               453.59237, 0.0, 0.0});          // NOLINT(readability-magic-numbers)

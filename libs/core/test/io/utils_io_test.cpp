@@ -27,6 +27,7 @@
 #include "sen/core/meta/time_types.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/meta/type_visitor.h"
+#include "sen/core/meta/unit_registry.h"
 #include "sen/core/meta/var.h"
 #include "sen/core/meta/variant_type.h"
 
@@ -42,6 +43,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -72,6 +74,40 @@ enum PhonePrefixes : int64_t
 
 namespace
 {
+
+/// Types of every kind, for values that fit and values that do not.
+struct KindsOfTypes
+{
+  sen::ConstTypeHandle<sen::StructType> tank =
+    sen::StructType::make({"Tank", "pkg.Tank", "", {{"litres", "", sen::UInt32Type::get()}}});
+  sen::ConstTypeHandle<sen::SequenceType> tanks = sen::SequenceType::make({"Tanks", "pkg.Tanks", "", tank});
+  sen::ConstTypeHandle<sen::EnumType> grade =
+    sen::EnumType::make({"Grade", "pkg.Grade", "", {{"plain", 3U, ""}, {"super", 4U, ""}}, sen::UInt8Type::get()});
+  sen::ConstTypeHandle<sen::QuantityType> litres =
+    sen::QuantityType::make({"Litres", "pkg.Litres", "", sen::Float64Type::get(), std::nullopt, 10.0, 50.0});
+  sen::ConstTypeHandle<sen::OptionalType> maybeTank = sen::OptionalType::make({"MaybeTank", "pkg.MaybeTank", "", tank});
+  sen::ConstTypeHandle<sen::VariantType> load =
+    sen::VariantType::make({"Load", "pkg.Load", "", {{0U, "", sen::UInt32Type::get()}, {1U, "", tank}}});
+  sen::ConstTypeHandle<sen::StructType> truck =
+    sen::StructType::make({"Truck", "pkg.Truck", "", {{"wheels", "", sen::UInt32Type::get()}, {"tank", "", tank}}});
+};
+
+/// What a reader gets of a value that is written as this type.
+[[nodiscard]] sen::Var writeAndRead(const sen::Var& value,
+                                    const sen::Type& type,
+                                    sen::MaybeConstTypeHandle<> originType = std::nullopt)
+{
+  sen::test::TestWriter writer;
+  sen::OutputStream out(writer);
+  sen::impl::writeToStream(value, out, type, originType);
+
+  sen::test::TestReader reader(writer.getBuffer());
+  sen::InputStream in(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+  sen::Var read;
+  sen::impl::readFromStream(read, in, type);
+  return read;
+}
+
 class MockNativeType: public sen::NativeType
 {
 public:
@@ -1226,6 +1262,72 @@ TEST(IOUtils, SequenceFixedSizePadding)
 }
 
 /// @test
+/// A value of an earlier version of a type is written in the later one. A quantity that has no unit in both is written
+/// as it is, and so is a plain number that is optional in one of them. An enumerator goes by its name.
+/// @requirements(SEN-1053)
+TEST(IOUtils, AValueOfAnotherVersionOfItsTypeIsAdapted)
+{
+  const auto writeAndRead = [](const sen::Var& value, const sen::Type& type, sen::MaybeConstTypeHandle<> originType)
+  {
+    sen::test::TestWriter writer;
+    sen::OutputStream out(writer);
+    sen::impl::writeToStream(value, out, type, std::move(originType));
+
+    sen::test::TestReader reader(writer.getBuffer());
+    sen::InputStream in(sen::makeConstSpan<uint8_t>(reader.getBuffer()));
+    sen::Var read;
+    sen::impl::readFromStream(read, in, type);
+    return read;
+  };
+  const auto before = sen::QuantityType::make({"Litres", "pkg.Litres", "", sen::Float64Type::get()});
+  const auto after =
+    sen::QuantityType::make({"Litres", "pkg.Litres", "", sen::Float64Type::get(), std::nullopt, 10.0, 50.0});
+  const auto maybeNumber = sen::OptionalType::make({"MaybeNumber", "pkg.MaybeNumber", "", sen::Float64Type::get()});
+  EXPECT_EQ(writeAndRead(sen::Var(20.0), *after, before).getCopyAs<float64_t>(), 20.0);
+  EXPECT_EQ(writeAndRead(sen::Var(20.0), *after, maybeNumber).getCopyAs<float64_t>(), 20.0);
+
+  const auto metre = sen::UnitRegistry::get().searchUnitByAbbreviation("m");
+  ASSERT_TRUE(metre.has_value());
+  const auto metres = sen::QuantityType::make({"Metres", "pkg.Metres", "", sen::Float64Type::get(), metre});
+  EXPECT_ANY_THROW(std::ignore = writeAndRead(sen::Var(20.0), *after, metres));
+
+  // on the way to the SI unit and back, 7 feet would become 6
+  for (const auto* abbreviation: {"ft", "deg", "kn"})
+  {
+    const auto unit = sen::UnitRegistry::get().searchUnitByAbbreviation(abbreviation);
+    ASSERT_TRUE(unit.has_value());
+    const auto wholeBefore = sen::QuantityType::make({"Whole", "pkg.Whole", "", sen::UInt16Type::get(), unit});
+    const auto wholeAfter =
+      sen::QuantityType::make({"Whole", "pkg.Whole", "", sen::UInt16Type::get(), unit, 0.0, 1000.0});
+    for (uint32_t number = 0U; number <= 1000U; ++number)
+    {
+      EXPECT_EQ(writeAndRead(sen::Var(number), *wholeAfter, wholeBefore).getCopyAs<uint32_t>(), number) << abbreviation;
+    }
+  }
+
+  // a whole number is rounded after a conversion, not cut
+  const auto makeWhole = [](const char* abbreviation)
+  {
+    const auto unit = sen::UnitRegistry::get().searchUnitByAbbreviation(abbreviation);
+    return sen::QuantityType::make({"Whole", "pkg.Whole", "", sen::Int32Type::get(), unit});
+  };
+  EXPECT_EQ(writeAndRead(sen::Var(401), *makeWhole("mm"), makeWhole("cm")).getCopyAs<int32_t>(), 4010);
+  EXPECT_EQ(writeAndRead(sen::Var(290), *makeWhole("cm"), makeWhole("mm")).getCopyAs<int32_t>(), 29);
+  EXPECT_EQ(writeAndRead(sen::Var(6), *makeWhole("m"), makeWhole("ft")).getCopyAs<int32_t>(), 2);
+  EXPECT_EQ(writeAndRead(sen::Var(-6), *makeWhole("m"), makeWhole("ft")).getCopyAs<int32_t>(), -2);
+
+  const auto gradeBefore = sen::EnumType::make(
+    {"Grade", "pkg.Grade", "", {{"diesel", 3U, ""}, {"plain", 4U, ""}, {"super", 5U, ""}}, sen::UInt8Type::get()});
+  const auto gradeAfter =
+    sen::EnumType::make({"Grade", "pkg.Grade", "", {{"plain", 3U, ""}, {"super", 4U, ""}}, sen::UInt8Type::get()});
+  EXPECT_EQ(writeAndRead(sen::Var(4U), *gradeAfter, gradeBefore).getCopyAs<uint32_t>(), 3U);
+  EXPECT_EQ(writeAndRead(sen::Var(3U), *sen::StringType::get(), gradeBefore).get<std::string>(), "diesel");
+  EXPECT_EQ(writeAndRead(sen::Var(9U), *sen::StringType::get(), gradeBefore).get<std::string>(), "9");
+  const sen::Var name = std::string("diesel");
+  EXPECT_EQ(writeAndRead(name, *sen::StringType::get(), gradeBefore).get<std::string>(), "diesel");
+}
+
+/// @test
 /// Writes default values through writeToStream when given an empty Var for inherited structs, enums, ranged quantities,
 /// fixed-size sequences, and variants.
 /// @requirements(SEN-1053)
@@ -1248,7 +1350,7 @@ TEST(IOUtils, StreamWriterCustomDefaults)
   const sen::Var empty;
 
   EXPECT_NO_THROW(sen::impl::writeToStream(empty, out, *enumType));
-  EXPECT_NO_THROW(sen::impl::writeToStream(sen::Var {std::string("unknown")}, out, *enumType));
+  EXPECT_NO_THROW(sen::impl::writeToStream(sen::Var {std::string()}, out, *enumType));
   EXPECT_NO_THROW(sen::impl::writeToStream(empty, out, *fixedArrType));
   EXPECT_NO_THROW(sen::impl::writeToStream(empty, out, *vType));
 
@@ -1259,9 +1361,9 @@ TEST(IOUtils, StreamWriterCustomDefaults)
   sen::impl::readFromStream(readEnumEmpty, in, *enumType);
   EXPECT_EQ(readEnumEmpty.getCopyAs<int16_t>(), 5);
 
-  sen::Var readEnumUnknown;
-  sen::impl::readFromStream(readEnumUnknown, in, *enumType);
-  EXPECT_EQ(readEnumUnknown.getCopyAs<int16_t>(), 5);
+  sen::Var readEnumWithoutName;
+  sen::impl::readFromStream(readEnumWithoutName, in, *enumType);
+  EXPECT_EQ(readEnumWithoutName.getCopyAs<int16_t>(), 5);
 
   sen::Var readArr;
   sen::impl::readFromStream(readArr, in, *fixedArrType);
@@ -1276,4 +1378,146 @@ TEST(IOUtils, StreamWriterCustomDefaults)
   EXPECT_EQ(key, 2U);
   EXPECT_EQ(payload->get<sen::VarMap>().at("a").getCopyAs<int32_t>(), 0);
   EXPECT_EQ(payload->get<sen::VarMap>().at("b").getCopyAs<int32_t>(), 0);
+}
+
+/// @test
+/// A value of another kind than its type needs is refused, and nothing of it is written. A default in its place would
+/// overwrite what the reader has.
+/// @requirements(SEN-1053)
+TEST(IOUtils, aValueOfAnotherKindIsNotWritten)
+{
+  const KindsOfTypes types;
+  const sen::Var number = 5U;
+  const sen::Var text = std::string("super");
+  const sen::Var list = sen::VarList {sen::Var(1U)};
+  const sen::Var map = sen::VarMap {{"other", sen::Var(1U)}};
+  const auto keyed = [](uint32_t key, const sen::Var& value)
+  { return sen::Var(sen::KeyedVar(key, std::make_shared<sen::Var>(value))); };
+  const auto named = [](const std::string& type, const sen::Var& value)
+  { return sen::Var(sen::VarMap {{"type", sen::Var(type)}, {"value", value}}); };
+
+  const std::vector<std::tuple<std::string, sen::Var, const sen::Type*>> cases {
+    {"a number for a structure", number, &*types.tank},
+    {"a text for a structure", text, &*types.tank},
+    {"a list for a structure", list, &*types.tank},
+    {"a number for a list", number, &*types.tanks},
+    {"a structure for a list", map, &*types.tanks},
+    {"a number for a variant", number, &*types.load},
+    {"a structure for a variant", map, &*types.load},
+    {"an unknown key of a variant", keyed(7U, number), &*types.load},
+    {"an unknown type of a variant", named("pkg.Other", number), &*types.load},
+    {"an unknown type number of a variant", sen::Var(sen::VarMap {{"type", sen::Var(7U)}}), &*types.load},
+    {"a structure for a number", map, &*sen::UInt32Type::get()},
+    {"a list for a number", list, &*sen::Float32Type::get()},
+    {"a structure for a yes or no", map, &*sen::BoolType::get()},
+    {"a structure for a duration", map, &*sen::DurationType::get()},
+    {"a structure for a quantity", map, &*types.litres},
+    {"a structure for an enumeration", map, &*types.grade},
+    {"an unknown enumerator", sen::Var(std::string("diesel")), &*types.grade},
+    {"a text that is no number", text, &*sen::UInt32Type::get()},
+    {"a number inside an optional", number, &*types.maybeTank},
+    {"a number inside a list", sen::Var(sen::VarList {map, number}), &*types.tanks},
+    {"a number inside a variant", keyed(1U, number), &*types.load},
+    {"a number inside a structure", sen::Var(sen::VarMap {{"tank", number}}), &*types.truck},
+  };
+  for (const auto& [what, value, type]: cases)
+  {
+    sen::test::TestWriter writer;
+    sen::OutputStream out(writer);
+    EXPECT_ANY_THROW(sen::impl::writeToStream(value, out, *type)) << what;
+    EXPECT_TRUE(writer.getBuffer().empty()) << what;
+  }
+}
+
+/// @test
+/// A value that is only cut is still written: a quantity to its limit, and a number to what the type can hold. A field
+/// that the value lacks is written as its default.
+/// @requirements(SEN-1053)
+TEST(IOUtils, aValueThatIsCutIsStillWritten)
+{
+  const KindsOfTypes types;
+  EXPECT_EQ(writeAndRead(sen::Var(80.0), *types.litres).getCopyAs<float64_t>(), 50.0);
+  EXPECT_EQ(writeAndRead(sen::Var(1.0), *types.litres).getCopyAs<float64_t>(), 10.0);
+  EXPECT_EQ(writeAndRead(sen::Var(300U), *sen::UInt8Type::get()).getCopyAs<uint32_t>(), 255U);
+
+  const auto truck = writeAndRead(sen::Var(sen::VarMap {{"wheels", sen::Var(6U)}}), *types.truck).get<sen::VarMap>();
+  EXPECT_EQ(truck.at("wheels").getCopyAs<uint32_t>(), 6U);
+  EXPECT_EQ(truck.at("tank").get<sen::VarMap>().at("litres").getCopyAs<uint32_t>(), 0U);
+}
+
+/// @test
+/// An empty map or list stands for no value, and the default of any type is written.
+/// @requirements(SEN-1053)
+TEST(IOUtils, anEmptyMapOrListIsWrittenAsTheDefault)
+{
+  const KindsOfTypes types;
+  for (const auto& empty: {sen::Var(sen::VarMap {}), sen::Var(sen::VarList {})})
+  {
+    EXPECT_EQ(writeAndRead(empty, *types.tank).get<sen::VarMap>().at("litres").getCopyAs<uint32_t>(), 0U);
+    EXPECT_TRUE(writeAndRead(empty, *types.tanks).get<sen::VarList>().empty());
+    EXPECT_EQ(std::get<0>(writeAndRead(empty, *types.load).get<sen::KeyedVar>()), 0U);
+    EXPECT_EQ(writeAndRead(empty, *sen::UInt32Type::get()).getCopyAs<uint32_t>(), 0U);
+    EXPECT_FALSE(writeAndRead(empty, *sen::BoolType::get()).getCopyAs<bool>());
+  }
+}
+
+/// @test
+/// Between two versions of an enumeration the name counts and not the number. An enumerator that the reader does not
+/// have is refused, as its number can stand for another one there. So is a number that no enumerator here has.
+/// @requirements(SEN-1053)
+TEST(IOUtils, anEnumeratorThatTheReaderDoesNotHaveIsNotWritten)
+{
+  const KindsOfTypes types;
+  const auto here = sen::EnumType::make(
+    {"Grade", "pkg.Grade", "", {{"diesel", 3U, ""}, {"plain", 4U, ""}, {"super", 5U, ""}}, sen::UInt8Type::get()});
+
+  EXPECT_EQ(writeAndRead(sen::Var(4U), *types.grade, here).getCopyAs<uint32_t>(), 3U);
+  EXPECT_EQ(writeAndRead(sen::Var(5U), *types.grade, here).getCopyAs<uint32_t>(), 4U);
+  EXPECT_ANY_THROW(std::ignore = writeAndRead(sen::Var(3U), *types.grade, here));
+  EXPECT_ANY_THROW(std::ignore = writeAndRead(sen::Var(9U), *types.grade, here));
+  EXPECT_ANY_THROW(std::ignore = writeAndRead(sen::Var(9U), *types.grade, sen::UInt32Type::get()));
+
+  EXPECT_EQ(writeAndRead(sen::Var(3U), *sen::StringType::get(), here).get<std::string>(), "diesel");
+  EXPECT_EQ(writeAndRead(sen::Var(9U), *sen::StringType::get(), here).get<std::string>(), "9");
+  EXPECT_EQ(writeAndRead(sen::Var(std::string()), *types.grade, sen::StringType::get()).getCopyAs<uint32_t>(), 3U);
+}
+
+/// @test
+/// An empty optional is refused where the reader needs a value. It stays empty where it does not, and is an empty text.
+/// @requirements(SEN-1053)
+TEST(IOUtils, anEmptyOptionalIsNotWrittenAsADefault)
+{
+  const KindsOfTypes types;
+  const auto celsius = sen::UnitRegistry::get().searchUnitByAbbreviation("degC");
+  const auto kelvin = sen::UnitRegistry::get().searchUnitByAbbreviation("K");
+  const auto warmth = sen::QuantityType::make({"Warmth", "pkg.Warmth", "", sen::Float64Type::get(), celsius});
+  const auto maybeWarmth = sen::OptionalType::make({"MaybeWarmth", "pkg.MaybeWarmth", "", warmth});
+  const auto aliased = sen::AliasType::make({"Perhaps", "pkg.Perhaps", "", maybeWarmth});
+  const auto inKelvin = sen::QuantityType::make({"Warmth", "pkg.Warmth", "", sen::Float64Type::get(), kelvin});
+  const auto maybeInKelvin = sen::OptionalType::make({"MaybeWarmth", "pkg.MaybeWarmth", "", inKelvin});
+
+  const std::vector<std::pair<const sen::Type*, sen::ConstTypeHandle<>>> cases {
+    {&*inKelvin, maybeWarmth}, {&*inKelvin, aliased}, {&*types.tank, types.maybeTank}};
+  for (const auto& [there, here]: cases)
+  {
+    sen::test::TestWriter writer;
+    sen::OutputStream out(writer);
+    EXPECT_ANY_THROW(sen::impl::writeToStream(sen::Var(), out, *there, here));
+    EXPECT_TRUE(writer.getBuffer().empty());
+  }
+
+  EXPECT_TRUE(writeAndRead(sen::Var(), *maybeInKelvin, maybeWarmth).isEmpty());
+  EXPECT_TRUE(writeAndRead(sen::Var(), *maybeInKelvin, aliased).isEmpty());
+  EXPECT_EQ(writeAndRead(sen::Var(), *sen::StringType::get(), types.maybeTank).get<std::string>(), "");
+  EXPECT_DOUBLE_EQ(writeAndRead(sen::Var(20.0), *inKelvin, maybeWarmth).getCopyAs<float64_t>(), 293.15);
+}
+
+/// @test
+/// A number that is optional here is written as the quantity that the reader has.
+/// @requirements(SEN-1053)
+TEST(IOUtils, anOptionalNumberIsWrittenAsAQuantity)
+{
+  const KindsOfTypes types;
+  const auto maybeNumber = sen::OptionalType::make({"MaybeNumber", "pkg.MaybeNumber", "", sen::Float64Type::get()});
+  EXPECT_EQ(writeAndRead(sen::Var(20.0), *types.litres, maybeNumber).getCopyAs<float64_t>(), 20.0);
 }

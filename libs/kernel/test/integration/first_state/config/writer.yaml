@@ -1,0 +1,22 @@
+load:
+  - name: ether
+    group: 10
+    runDiscoveryHub: 65464
+    discovery:
+      type: TcpDiscovery
+      value:
+        beamPeriod: 200 ms
+        beamExpirationTime: 5 s
+        hubAddress:
+          host: 127.0.0.1
+          port: 65464
+
+build:
+  - name: first_state_writer
+    group: 2
+    freqHz: 100
+    imports: [first_state]
+    objects:
+      - name: writer
+        class: first_state.EarlyWriterImpl
+        bus: session.bus

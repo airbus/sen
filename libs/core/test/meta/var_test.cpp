@@ -594,6 +594,39 @@ TEST(Var, comparison)
 }
 
 /// @test
+/// Equates Vars holding a variant when both the key and the value are equal, at any depth.
+/// @requirements(SEN-1053)
+TEST(Var, comparisonOfKeyedVars)
+{
+  const auto keyed = [](uint32_t key, Var value)
+  { return Var(sen::KeyedVar {key, std::make_shared<Var>(std::move(value))}); };
+
+  EXPECT_EQ(keyed(1, 2), keyed(1, 2));
+  EXPECT_NE(keyed(1, 2), keyed(2, 2));
+  EXPECT_NE(keyed(1, 2), keyed(1, 3));
+  EXPECT_NE(keyed(1, 2), Var(2));
+
+  // nested in another variant, in a list and in a map
+  EXPECT_EQ(keyed(1, keyed(2, 3)), keyed(1, keyed(2, 3)));
+  EXPECT_NE(keyed(1, keyed(2, 3)), keyed(1, keyed(2, 4)));
+  EXPECT_EQ(Var(VarList {keyed(1, 2)}), Var(VarList {keyed(1, 2)}));
+  EXPECT_NE(Var(VarList {keyed(1, 2)}), Var(VarList {keyed(1, 3)}));
+  EXPECT_EQ(Var(VarMap {{"field", keyed(1, 2)}}), Var(VarMap {{"field", keyed(1, 2)}}));
+  EXPECT_NE(Var(VarMap {{"field", keyed(1, 2)}}), Var(VarMap {{"field", keyed(1, 3)}}));
+
+  // a variant with no value equals only another one with the same key
+  const Var withNoValue(sen::KeyedVar {1, nullptr});
+  EXPECT_EQ(withNoValue, Var(sen::KeyedVar {1, nullptr}));
+  EXPECT_NE(withNoValue, Var(sen::KeyedVar {2, nullptr}));
+  EXPECT_NE(withNoValue, keyed(1, {}));
+  EXPECT_NE(keyed(1, {}), withNoValue);
+
+  // a copy shares the value
+  const auto notANumber = keyed(1, std::numeric_limits<float64_t>::quiet_NaN());
+  EXPECT_EQ(notANumber, Var(notANumber));
+}
+
+/// @test
 /// Finds a map entry by key through findElement and findElementAs, and throws when the key is
 /// absent or differs in case.
 /// @requirements(SEN-1053)

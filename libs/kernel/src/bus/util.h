@@ -26,6 +26,10 @@
 namespace sen::kernel::impl
 {
 
+/// How far a best-effort block is filled: one IPv4 datagram (65,507 bytes) less the transport's 8 and the 17 of an
+/// update's header.
+constexpr std::size_t maxBestEffortBlockSize = 65507U - 8U - 17U;
+
 template <typename T>
 [[nodiscard]] inline bool isPresent(const T& element, const std::vector<T>& list)
 {
@@ -143,7 +147,7 @@ template <typename Pool>
   }
 
   // add a buffer if there is none or if there's not enough space
-  if (!currentBuffer || currentBuffer->size() + maxMessageSize >= maxBestEffortMessageSize)
+  if (!currentBuffer || currentBuffer->size() + maxMessageSize > maxBestEffortBlockSize)
   {
     bufferList.emplace_back(pool.getBlockPtr());
     currentBuffer = bufferList.back();

@@ -1,0 +1,14 @@
+{
+  "classes": {
+    "open_calls.Clerk": {
+      "deferredMethods": [
+        "ask"
+      ]
+    },
+    "open_calls.Caller": {
+      "deferredMethods": [
+        "hold"
+      ]
+    }
+  }
+}

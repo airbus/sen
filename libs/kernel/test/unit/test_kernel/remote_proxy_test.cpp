@@ -12,6 +12,8 @@
 #include "sen/core/base/span.h"
 #include "sen/core/base/timestamp.h"
 #include "sen/core/meta/type.h"
+#include "sen/core/meta/var.h"
+#include "sen/core/obj/callback.h"
 #include "sen/core/obj/detail/work_queue.h"
 #include "sen/core/obj/interest.h"
 #include "sen/core/obj/native_object.h"
@@ -389,6 +391,18 @@ protected:
   [[nodiscard]] sen::impl::WorkQueue* getReaderQueue() const noexcept { return readerQueue_; }
   void stepReader() { readerKernel_->step(); }
 
+  /// Asks the object that the reader sees for its prop, and notes the answers.
+  void askForProp(const Reader& reader, std::vector<std::string>& answers)
+  {
+    ASSERT_EQ(reader.list.getObjects().size(), 1U);
+    auto& object = (*reader.list.getObjects().begin())->asObject();
+    object.invokeUntyped(object.getClass()->searchMethodByName("getProp"),
+                         {},
+                         {readerQueue_,
+                          [&answers](const sen::MethodResult<sen::Var>& result)
+                          { answers.emplace_back(result.isOk() ? "answered" : "error"); }});
+  }
+
 private:
   std::shared_ptr<Link> link_ = std::make_shared<Link>();
   std::shared_ptr<MyClassImpl> object_ = std::make_shared<MyClassImpl>("myObject", sen::VarMap {});
@@ -636,6 +650,55 @@ TEST_F(RemoteProxy, ASecondInterestReportsNoChange)
   ASSERT_EQ(second.list.getObjects().size(), 1U);
   EXPECT_EQ(*second.list.getObjects().begin(), object);
   EXPECT_EQ(changes, 0);
+}
+
+/// @test
+/// A call stays open when its object goes and comes back between two cycles of the reader.
+TEST_F(RemoteProxy, ACallToAnObjectThatComesBackIsAnswered)
+{
+  std::vector<std::string> answers;
+  Reader reader;
+  subscribe(reader, "SELECT test.MyClass FROM net.test WHERE prop > 5");
+
+  for (const int prop: {4, 7})
+  {
+    getObject().setNextProp(prop);
+    stepOwner();
+  }
+  askForProp(reader, answers);
+  stepReader();
+  stepReader();
+  EXPECT_TRUE(answers.empty());
+
+  // the first gets the call, the second its answer
+  stepOwner();
+  stepOwner();
+  stepReader();
+  EXPECT_EQ(answers, std::vector<std::string> {"answered"});
+}
+
+/// @test
+/// A call ends once, with an error, when its object goes, comes back and goes again between two cycles of the reader.
+TEST_F(RemoteProxy, ACallToAnObjectThatGoesTwiceEndsOnce)
+{
+  std::vector<std::string> answers;
+  Reader reader;
+  subscribe(reader, "SELECT test.MyClass FROM net.test WHERE prop > 5");
+
+  for (const int prop: {4, 7, 4})
+  {
+    getObject().setNextProp(prop);
+    stepOwner();
+  }
+  askForProp(reader, answers);
+  stepReader();
+  stepReader();
+  EXPECT_EQ(answers, std::vector<std::string> {"error"});
+
+  stepOwner();
+  stepOwner();
+  stepReader();
+  EXPECT_EQ(answers.size(), 1U);
 }
 
 /// @test
