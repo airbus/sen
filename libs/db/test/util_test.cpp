@@ -7,27 +7,34 @@
 
 // sen
 #include "db_test_helpers.h"
+#include "requested_bytes.h"
 #include "sen/core/meta/class_type.h"
 #include "sen/core/meta/event.h"
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/type.h"
+#include "stl/sen/kernel/basic_types.stl.h"
 
 // google test
 #include <gtest/gtest.h>
 
 // std
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <ios>
 #include <tuple>
+#include <vector>
 
 namespace sen::db
 {
 FILE* openFile(const std::filesystem::path& path);
 const ::sen::ClassType* searchOwner(const ::sen::ClassType* classType, const ::sen::Property* property) noexcept;
 const ::sen::ClassType* searchOwner(const ::sen::ClassType* classType, const ::sen::Event* event) noexcept;
+void writeToCompressedBuffer(const std::vector<uint8_t>& memBuf, kernel::Buffer& lz4Buf);
+void uncompressBuffer(const std::vector<uint8_t>& lz4Buf, std::vector<uint8_t>& memBuf, std::size_t decompressedSize);
 MemberHash computePlatformDependentPropertyId(const ::sen::ClassType* classType, const ::sen::Property* property);
 MemberHash computePlatformDependentEventId(const ::sen::ClassType* classType, const ::sen::Event* event);
 }  // namespace sen::db
@@ -195,6 +202,35 @@ TEST(UtilTest, ComputePlatformDependentEventIdThrowsForWrongClass)
   ASSERT_NE(event, nullptr);
 
   EXPECT_ANY_THROW(std::ignore = computePlatformDependentEventId(otherClass, event));
+}
+
+/// @test
+/// Bytes that LZ4 packs as tightly as it can are unpacked again, and a larger size than theirs is refused.
+/// @requirements(SEN-364)
+TEST(UtilTest, WhatIsPackedMostTightlyIsUnpacked)
+{
+  const std::vector<uint8_t> zeros(16U * 1024U * 1024U, 0U);
+  kernel::Buffer packed;
+  writeToCompressedBuffer(zeros, packed);
+  ASSERT_GT(zeros.size(), packed.size() * 250U) << "the bytes are not packed tightly enough to say anything";
+
+  std::vector<uint8_t> unpacked;
+  uncompressBuffer(packed.asVector(), unpacked, zeros.size());
+  EXPECT_TRUE(unpacked == zeros);
+
+  EXPECT_ANY_THROW(uncompressBuffer(packed.asVector(), unpacked, zeros.size() + 1U));
+}
+
+/// @test
+/// A size above what LZ4 packs at once is refused also when there are enough packed bytes for it.
+/// @requirements(SEN-364)
+TEST(UtilTest, ASizeThatLz4DoesNotPackIsRefused)
+{
+  const std::vector<uint8_t> packed(17U * 1024U * 1024U, 0U);
+  std::vector<uint8_t> unpacked;
+  const RequestedBytes requested;
+  EXPECT_ANY_THROW(uncompressBuffer(packed, unpacked, 0xffffffffU));
+  EXPECT_LT(requested.get(), requestBound);
 }
 
 }  // namespace sen::db::test

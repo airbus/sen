@@ -26,6 +26,7 @@
 // std
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <thread>
@@ -142,6 +143,67 @@ template <typename Condition>
 }
 
 }  // namespace
+
+/// @test
+/// A kernel drops messages that it cannot read and delivers the next ones.
+TEST(EventDelivery, aMessageThatCannotBeReadIsDropped)
+{
+  constexpr uint8_t categories = 8U;
+  constexpr int emissions = 5;
+  sen::kernel::test::MemoryNetwork network;
+
+  auto object = std::make_shared<Emitter>("north");
+  std::shared_ptr<sen::ObjectSource> source;
+  std::atomic<int> toEmit {0};
+
+  sen::kernel::TestComponent owner;
+  owner.onRun(
+    [&](auto& api)
+    {
+      source = api.getSource("session.bus");
+      source->add(object);
+      return api.execLoop(std::chrono::milliseconds(10),
+                          [&]()
+                          {
+                            if (toEmit > 0)
+                            {
+                              --toEmit;
+                              object->somethingElseHappened(1);
+                            }
+                          });
+    });
+  owner.onUnload(
+    [&](auto&& /*api*/)
+    {
+      source.reset();
+      return sen::kernel::done();
+    });
+
+  sen::kernel::test::MemoryNetwork::Connector ownerConnector(network, 1U);
+  sen::kernel::KernelConfig ownerConfig;
+  addComponent(ownerConfig, ownerConnector, "network");
+  addComponent(ownerConfig, owner, "owner");
+
+  Reader reader("north", 50);
+  sen::kernel::test::MemoryNetwork::Connector readerConnector(network, 2U);
+  sen::kernel::KernelConfig readerConfig;
+  addComponent(readerConfig, readerConnector, "network");
+  addComponent(readerConfig, reader.getComponent(), "reader");
+
+  sen::kernel::TestKernel ownerKernel(std::move(ownerConfig));
+  sen::kernel::TestKernel readerKernel(std::move(readerConfig));
+  ASSERT_TRUE(stepUntil(ownerKernel, readerKernel, [&]() { return reader.hasFoundItsObject(); }));
+
+  network.broadcast("bus", {});
+  for (uint8_t category = 0U; category < categories; ++category)
+  {
+    network.broadcast("bus", {category});
+    network.broadcast("bus", {category, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU});
+  }
+
+  toEmit = emissions;
+  EXPECT_TRUE(stepUntil(ownerKernel, readerKernel, [&]() { return reader.getEventCount() == emissions; }));
+}
 
 /// @test
 /// Two components of a process that look at different objects each get the events of theirs.

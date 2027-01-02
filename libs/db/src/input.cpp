@@ -437,9 +437,14 @@ private:
     InputStream in(buffer);
     tryReadMagicAndHeader(in, filePath, beginMagic, v1::FileKind::indexesFile);
 
-    // reserve according to summary
-    keyframeIndexes_.reserve(summary_.keyframeCount);
-    objectIndexDefinitions_.reserve(summary_.indexedObjectCount);
+    // reserve according to summary, but not more than the file can hold
+    const auto reserve = [&buffer](auto& list, std::size_t count, const v1::IndexFileEntry& smallest)
+    {
+      const auto smallestSize = SerializationTraits<v1::IndexFileEntry>::serializedSize(smallest);
+      list.reserve(std::min(count, buffer.size() / smallestSize));
+    };
+    reserve(keyframeIndexes_, summary_.keyframeCount, v1::Index {});
+    reserve(objectIndexDefinitions_, summary_.indexedObjectCount, v1::IndexDefinition {});
 
     // read the content
     tryReadIndexes(in);
@@ -728,8 +733,7 @@ private:
         in.readUInt32(entrySize);
       }
 
-      buffer.resize(entrySize);
-      if (fread(buffer.data(), 1U, buffer.size(), file) != buffer.size())
+      if (!readBytes(file, entrySize, buffer))
       {
         if (feof(file) != 0)
         {
@@ -799,8 +803,7 @@ private:
         in.readUInt32(entrySize);
       }
 
-      buffer.resize(entrySize);
-      if (fread(buffer.data(), 1U, buffer.size(), file) != buffer.size())
+      if (!readBytes(file, entrySize, buffer))
       {
         // If we hit EOF mid-entry, the recording was truncated here
         if (feof(file) != 0)

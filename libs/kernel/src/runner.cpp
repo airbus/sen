@@ -422,6 +422,7 @@ FuncResult Runner::run()
   {
     std::string msg;
     msg.append("error creating thread for component '");
+    msg.append(component_.info.name);
     msg.append("': ");
     msg.append(StringConversionTraits<ThreadCreateErr>::toString(threadCreationResult.getError()));
 
@@ -431,7 +432,10 @@ FuncResult Runner::run()
   }
 
   thread_ = threadCreationResult.getValue();
-  state_.store(ComponentState::running);
+
+  // The component's thread may already have stored an error, which "running" must not hide.
+  auto expected = ComponentState::initialized;
+  std::ignore = state_.compare_exchange_strong(expected, ComponentState::running);
   return Ok();
 }
 

@@ -13,6 +13,7 @@
 
 // std
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 
@@ -243,6 +244,37 @@ TEST(PropertyFlags, setValues)
     flags.setValue(buff, value);
     EXPECT_EQ(buff[0], value);
   }
+}
+
+/// @test
+/// A next value that could not be filled leaves the property as it was, with no change recorded.
+/// @requirements(SEN-579)
+TEST(PropertyFlags, fillNextKeepsTheValueWhenItFails)
+{
+  PropBuffer<std::string> buff({"oldest", ""});
+  PropertyFlags flags;
+
+  flags.fillNext(buff, [](auto& next) { next = "newest"; });
+  flags.advanceCurrent();
+  EXPECT_TRUE(flags.changedInLastCycle());
+  EXPECT_EQ(buff.at(flags.currentIndex()), "newest");
+
+  const auto failHalfway = [](auto& next)
+  {
+    next = "half";
+    throw std::runtime_error("no more data");
+  };
+
+  EXPECT_THROW(flags.fillNext(buff, failHalfway), std::runtime_error);
+  flags.advanceCurrent();
+  EXPECT_FALSE(flags.changedInLastCycle());
+  EXPECT_EQ(buff.at(flags.currentIndex()), "newest");
+
+  // the same when a value was waiting for the end of the cycle
+  flags.fillNext(buff, [](auto& next) { next = "waiting"; });
+  EXPECT_THROW(flags.fillNext(buff, failHalfway), std::runtime_error);
+  flags.advanceCurrent();
+  EXPECT_EQ(buff.at(flags.currentIndex()), "newest");
 }
 
 }  // namespace

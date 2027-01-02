@@ -32,6 +32,7 @@
 // std
 #include <algorithm>
 #include <cstdint>
+#include <exception>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -339,7 +340,14 @@ void Session::remoteMessageReceived(ObjectOwnerId to,
 
       if (auto itr = buses_.find(busId); itr != buses_.end())
       {
-        itr->second->remoteMessageReceived(to, std::move(msg));
+        try
+        {
+          itr->second->remoteMessageReceived(to, std::move(msg));
+        }
+        catch (const std::exception& err)
+        {
+          itr->second->messageDropped(err);
+        }
       }
       else
       {
@@ -366,7 +374,14 @@ void Session::remoteBroadcastMessageReceived(BusId busId, Span<const uint8_t> ms
       auto itr = buses_.find(busId);
       if (SEN_LIKELY(itr != buses_.end()))
       {
-        itr->second->remoteBroadcastMessageReceived(std::move(msg));
+        try
+        {
+          itr->second->remoteBroadcastMessageReceived(std::move(msg));
+        }
+        catch (const std::exception& err)
+        {
+          itr->second->messageDropped(err);
+        }
       }
       else
       {

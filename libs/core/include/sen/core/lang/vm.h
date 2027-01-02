@@ -52,7 +52,11 @@ enum OpCode : uint8_t
   opJumpIfTrue = 15,          ///< Jumps to an offset if the top-most value is true
   opJumpIfFalse = 16,         ///< Jumps to an offset if the top-most value is false
   opFetchVariable = 17,       ///< Fetches a variable in a given index and pushes the value
-  opBetween = 18              ///< Checks that the top and second values are <= and >= to the third value
+  opBetween = 18,             ///< Checks that the top and second values are <= and >= to the third value
+  opEqualToBelow = 19,        ///< Replaces the top-most value by whether the one below, which stays, equals it
+  opNotEqualToBelow = 20,     ///< Replaces the top-most value by whether the one below, which stays, does not equal it
+  opPop = 21,                 ///< Removes the top-most value
+  opPopBelow = 22             ///< Removes the value below the top-most one
 };
 
 /// Represents a variant that could not be accessed.
@@ -214,6 +218,9 @@ private:
   inline void jumpIfTrue(uint16_t offset);
   inline void fetchVariable(uint8_t index);
   inline void between();
+  inline void equalToBelow();
+  inline void notEqualToBelow();
+  inline void popBelow();
 
 private:
   template <typename C>

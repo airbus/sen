@@ -8,6 +8,7 @@
 // sen
 #include "constants.h"
 #include "db_test_helpers.h"
+#include "requested_bytes.h"
 #include "sen/core/base/numbers.h"
 #include "sen/core/io/buffer_writer.h"
 #include "sen/core/io/output_stream.h"
@@ -16,6 +17,7 @@
 #include "sen/core/meta/native_types.h"
 #include "sen/core/meta/property.h"
 #include "sen/core/meta/type.h"
+#include "sen/db/annotation.h"
 #include "sen/db/event.h"
 #include "sen/db/input.h"
 #include "sen/db/output.h"
@@ -33,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -1022,6 +1025,195 @@ TEST(InputTest, ASingleFlippedByteIsReadOrRefused)
                                    << "' produced more entries than the whole archive";
       }
     }
+  }
+}
+
+/// How many entries a cursor still gives. Goes on past the end once, which has to stay the end.
+template <typename CursorType>
+[[nodiscard]] static int countFrom(CursorType cursor)
+{
+  int entries = 0;
+  for (++cursor; !cursor.atEnd(); ++cursor)
+  {
+    ++entries;
+  }
+
+  ++cursor;
+  EXPECT_TRUE(cursor.atEnd());
+  return entries;
+}
+
+/// @test
+/// An entry that claims more bytes than its file still holds ends the reading, as in a file that was cut off there.
+/// Every kind of cursor gives the entries before it.
+/// @requirements(SEN-364)
+TEST(InputTest, AnEntryLargerThanTheRestOfItsFileEndsTheReading)
+{
+  TempDir tempDir;
+  SingleClassSetup setup;
+  const auto archive = makeArchivePath("test", tempDir);
+  {
+    Output output(makeArchiveSettings("test", tempDir), []() {});
+    output.creation(setup.kernel->getTime(), makeObjectInfo(setup.object), true);
+    setup.kernel->step();
+    output.keyframe(setup.kernel->getTime(), {makeObjectInfo(setup.object)});
+    setup.kernel->step();
+    output.deletion(setup.kernel->getTime(), setup.object->getId());
+
+    for (int i = 0; i < 2; ++i)
+    {
+      ::sen::kernel::Buffer annotation;
+      annotation.resize(sizeof(int32_t));
+      output.annotation(setup.kernel->getTime(), sen::Int32Type::get().type(), std::move(annotation));
+    }
+  }
+
+  // reads with every cursor: all entries, those from the keyframe on, those of the object, the annotations
+  const auto countAll = [&archive, &setup]() -> std::array<int, 4U>
+  {
+    Input input(archive.string(), setup.kernel->getTypes());
+    return {countFrom(input.begin()),
+            countFrom(input.at(input.getAllKeyframeIndexes()[0])),
+            countFrom(input.makeCursor(input.getObjectIndexDefinitions()[0])),
+            countFrom(input.annotationsBegin())};
+  };
+
+  {
+    const RequestedBytes requested;
+    EXPECT_EQ(countAll(), (std::array<int, 4U> {3, 2, 2, 2}));
+    EXPECT_LT(requested.get(), requestBound);
+    EXPECT_EQ(requested.get() > 0U, RequestedBytes::isAvailable()) << "what the library allocates is not seen";
+  }
+
+  // each entry starts with its size, so the next one follows from it
+  const auto runtime = archive / runtimeFileName;
+  const auto keyframe = firstEntryOffset + 4 + readUInt32At(runtime, firstEntryOffset);
+  const auto deletion = keyframe + 4 + readUInt32At(runtime, keyframe);
+  const auto annotations = archive / annotationsFileName;
+  const auto lastAnnotation = firstEntryOffset + 4 + readUInt32At(annotations, firstEntryOffset);
+
+  struct Damage
+  {
+    std::filesystem::path file;
+    std::streamoff entry;
+    std::array<int, 4U> entriesLeft;
+  };
+  const std::vector<Damage> damages {
+    {runtime, keyframe, {1, 0, 2, 2}}, {runtime, deletion, {2, 1, 1, 2}}, {annotations, lastAnnotation, {3, 2, 2, 1}}};
+
+  for (const auto& [file, entry, entriesLeft]: damages)
+  {
+    const auto rightSize = readUInt32At(file, entry);
+    const auto restOfFile = static_cast<uint32_t>(std::filesystem::file_size(file)) - static_cast<uint32_t>(entry) - 4U;
+    for (const auto size: {restOfFile + 1U, 0x04000000U, 0xffffffffU})
+    {
+      writeUInt32At(file, entry, size);
+      const RequestedBytes requested;
+      EXPECT_EQ(countAll(), entriesLeft) << size << " bytes claimed at " << entry << " of " << file;
+      EXPECT_LT(requested.get(), requestBound) << size << " bytes claimed at " << entry << " of " << file;
+    }
+    writeUInt32At(file, entry, rightSize);
+  }
+
+  EXPECT_EQ(countAll(), (std::array<int, 4U> {3, 2, 2, 2})) << "the archive was not put back as it was";
+}
+
+/// @test
+/// Entries of several megabytes are read whole, also the last one, which reaches to the end of its file.
+/// @requirements(SEN-364)
+TEST(InputTest, EntriesOfSeveralMegabytesAreReadWhole)
+{
+  TempDir tempDir;
+  auto kernel = sen::kernel::TestKernel::fromYamlString("");
+  const auto archive = createValidArchive(tempDir.path(), kernel);
+
+  constexpr std::size_t manyBytes = 3U * 1024U * 1024U;
+  const std::vector<std::vector<uint8_t>> written {
+    std::vector<uint8_t>(manyBytes, 1U), std::vector<uint8_t>(4U, 2U), std::vector<uint8_t>(manyBytes + 1U, 3U)};
+
+  Input input(archive.string(), kernel.getTypes());
+  for (auto value: written)
+  {
+    input.addAnnotation(kernel.getTime(), sen::Int32Type::get().type(), std::move(value));
+  }
+
+  std::vector<std::vector<uint8_t>> read;
+  auto cursor = input.annotationsBegin();
+  for (++cursor; !cursor.atEnd(); ++cursor)
+  {
+    const auto value = std::get<Annotation>(cursor.get().payload).getValueAsBuffer();
+    read.emplace_back(value.begin(), value.end());
+  }
+  EXPECT_TRUE(read == written);
+}
+
+/// @test
+/// A keyframe that claims an unpacked size other than its own is refused.
+/// @requirements(SEN-364)
+TEST(InputTest, AKeyframeWithAnUnpackedSizeThatCannotBeIsRefused)
+{
+  TempDir tempDir;
+  auto kernel = sen::kernel::TestKernel::fromYamlString("");
+  const auto archive = createValidArchive(tempDir.path(), kernel);
+
+  // the size of the entry and its kind come before the unpacked size, the packed bytes and their number after it
+  const auto runtime = archive / runtimeFileName;
+  constexpr auto unpackedSizeOffset = firstEntryOffset + 8;
+  const auto unpackedSize = readUInt32At(runtime, unpackedSizeOffset);
+  const auto packedSize = readUInt32At(runtime, unpackedSizeOffset + 4);
+
+  Input input(archive.string(), kernel.getTypes());
+  EXPECT_EQ(countFrom(input.begin()), 1);
+
+  for (const auto size: {unpackedSize + 1U, packedSize * 255U + 1U, 0x04000000U, 0x7e000000U, 0xffffffffU})
+  {
+    writeUInt32At(runtime, unpackedSizeOffset, size);
+    auto cursor = input.begin();
+    const RequestedBytes requested;
+    try
+    {
+      ++cursor;
+      ADD_FAILURE() << "the keyframe was read with an unpacked size of " << size << " bytes";
+    }
+    catch (const std::exception& error)
+    {
+      EXPECT_STREQ(error.what(), "could not correctly decompress buffer");
+    }
+    EXPECT_LT(requested.get(), requestBound) << "the keyframe claims " << size << " bytes";
+  }
+}
+
+/// @test
+/// The indexes are read as they are, whatever numbers of keyframes and of indexed objects the summary gives.
+/// @requirements(SEN-364)
+TEST(InputTest, TheIndexesAreReadWhateverTheSummaryCounts)
+{
+  TempDir tempDir;
+  SingleClassSetup setup;
+  const auto archive = makeArchivePath("test", tempDir);
+  {
+    Output output(makeArchiveSettings("test", tempDir), []() {});
+    output.creation(setup.kernel->getTime(), makeObjectInfo(setup.object), true);
+    output.keyframe(setup.kernel->getTime(), {makeObjectInfo(setup.object)});
+  }
+
+  // the counts follow the times of the first and the last entry
+  constexpr auto keyframeCountOffset = firstEntryOffset + 16;
+  constexpr auto indexedObjectCountOffset = keyframeCountOffset + 16;
+
+  for (const auto offset: {keyframeCountOffset, indexedObjectCountOffset})
+  {
+    ASSERT_EQ(readUInt32At(archive / summaryFileName, offset), 1U);
+    for (const auto count: {0x00100000U, 0xffffffffU})
+    {
+      writeUInt32At(archive / summaryFileName, offset, count);
+      const RequestedBytes requested;
+      Input input(archive.string(), setup.kernel->getTypes());
+      EXPECT_EQ(input.getAllKeyframeIndexes().size(), 1U);
+      EXPECT_EQ(input.getObjectIndexDefinitions().size(), 1U);
+      EXPECT_LT(requested.get(), requestBound) << "the summary claims " << count;
+    }
+    writeUInt32At(archive / summaryFileName, offset, 1U);
   }
 }
 

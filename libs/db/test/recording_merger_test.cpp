@@ -12,6 +12,9 @@
 #include "stl/sen/kernel/basic_types.stl.h"
 
 // sen
+#include "constants.h"
+#include "db_test_helpers.h"
+#include "requested_bytes.h"
 #include "sen/core/base/duration.h"
 #include "sen/core/base/numbers.h"
 #include "sen/core/base/timestamp.h"
@@ -37,7 +40,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
+#include <ios>
 #include <set>
 #include <string>
 #include <string_view>
@@ -636,6 +641,52 @@ TEST(RecordingMergerTest, RecordingFormatsFullName)
   RecordingMergeObject object("", 0U, "session", "bus", "object", "");
 
   EXPECT_EQ(object.formatFullName(), "session.bus.object");
+}
+
+/// @test
+/// Throws when an entry of an input claims more bytes than its file holds, or a keyframe an unpacked size that its
+/// packed bytes cannot give.
+/// @requirements(SEN-364)
+TEST(RecordingMergerTest, MergeFailsWhenAnInputClaimsASizeThatCannotBe)
+{
+  TempDir tempDir;
+  writeKeyframeRecording("keyframes", tempDir, {makeTime(10)});
+  writeAnnotationRecording("annotations", tempDir, {{makeTime(10), 1U}});
+
+  struct Claim
+  {
+    std::string archive;
+    std::string_view file;
+    std::streamoff offset;
+    std::string complaint;
+  };
+  const std::vector<Claim> claims {
+    {"keyframes", runtimeFileName, firstEntryOffset, "could not read runtime entry from '"},
+    {"keyframes", runtimeFileName, firstEntryOffset + 8, "could not correctly decompress buffer"},
+    {"annotations", annotationsFileName, firstEntryOffset, "could not read annotation entry from '"}};
+
+  for (const auto& claim: claims)
+  {
+    const auto input = makeArchivePath(claim.archive, tempDir);
+    const auto rightSize = readUInt32At(input / claim.file, claim.offset);
+    for (const auto size: {rightSize + 1U, 0x04000000U, 0xffffffffU})
+    {
+      writeUInt32At(input / claim.file, claim.offset, size);
+      const RequestedBytes requested;
+      try
+      {
+        mergeRecordings(makeMergeSettings({input}, makeArchivePath("merged", tempDir)));
+        ADD_FAILURE() << "merged with a size of " << size << " at " << claim.offset << " of " << claim.file;
+      }
+      catch (const std::exception& error)
+      {
+        EXPECT_NE(std::string(error.what()).find(claim.complaint), std::string::npos) << error.what();
+      }
+      EXPECT_LT(requested.get(), requestBound)
+        << "a size of " << size << " at " << claim.offset << " of " << claim.file;
+    }
+    writeUInt32At(input / claim.file, claim.offset, rightSize);
+  }
 }
 
 /// @test

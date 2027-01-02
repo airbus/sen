@@ -52,7 +52,7 @@ namespace
   return nlohmann::json {{"interestName", interestName},
                          {"objectName", objectName},
                          {"eventName", eventName},
-                         {"args", argListToWireJson(args, event.getArgs()).dump()},
+                         {"args", toText(argListToWireJson(args, event.getArgs()))},
                          {"timestamp", creationTime.toUtcStringNs()}};
 }
 

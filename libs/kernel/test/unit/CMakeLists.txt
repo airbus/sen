@@ -8,11 +8,14 @@
 add_sen_unit_test_suite(
   kernel_test
   bus/event_delivery_test.cpp
+  bus/pending_object_test.cpp
+  bus/remote_call_test.cpp
   bus/remote_interest_handler_test.cpp
   build_provenance_test.cpp
   configuration_numbers_test.cpp
   env_substitution_test.cpp
   logger_levels_test.cpp
+  bus/first_values_test.cpp
   stop_from_component_thread_test.cpp
   pipeline_frequency_test.cpp
   precision_sleeper_test.cpp
@@ -22,6 +25,7 @@ add_sen_unit_test_suite(
   step_duration_test.cpp
   type_specs_utils_test.cpp
   test_kernel/test_kernel_test.cpp
+  test_kernel/checked_property_test.cpp
   test_kernel/component_failure_test.cpp
   test_kernel/component_joins_test.cpp
   test_kernel/object_reentrancy_test.cpp
@@ -49,7 +53,8 @@ sen_add_build_info(kernel_test kernel_test)
 
 sen_generate_cpp(
   TARGET kernel_test
-  STL_FILES test_kernel/stl/my_class.stl
+  STL_FILES test_kernel/stl/my_class.stl test_kernel/stl/checked.stl
+  CODEGEN_SETTINGS test_kernel/stl/codegen_settings.json
   GEN_HDR_FILES public_generated_files
 )
 

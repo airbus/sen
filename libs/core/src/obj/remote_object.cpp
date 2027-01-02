@@ -288,20 +288,34 @@ void RemoteObject::propertyUpdatesReceived(const Span<const uint8_t>& properties
 
   uint32_t id;
   uint32_t size;
+  std::exception_ptr unreadable;
 
   while (!in.atEnd())
   {
     in.readUInt32(id);
     in.readUInt32(size);
 
-    if (!readPropertyFromStream(id, in, false))
+    // The next value begins where the size says, so one that cannot be read does not take the others with it.
+    InputStream value(makeConstSpan(in.advance(size), size));
+    try
     {
-      std::ignore = in.advance(size);
-      SPDLOG_TRACE("could not update matching property with id {} and size {} in the reading schema - ignoring", id);
+      if (!readPropertyFromStream(id, value, false))
+      {
+        SPDLOG_TRACE("could not update matching property with id {} and size {} in the reading schema - ignoring", id);
+      }
+    }
+    catch (const std::exception&)
+    {
+      unreadable = std::current_exception();
     }
   }
 
   lastCommitTime_ = commitTime;
+
+  if (unreadable)
+  {
+    std::rethrow_exception(unreadable);
+  }
 }
 
 RemoteObject::RemoteObject(RemoteObjectInfo&& info): info_(std::move(info)) {}

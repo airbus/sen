@@ -47,6 +47,11 @@ public:
   void setValue(std::array<T, 2>& buffer, const T& value) noexcept(std::is_nothrow_copy_constructible_v<T> &&
                                                                    std::is_nothrow_copy_assignable_v<T> &&
                                                                    noexcept(std::declval<T>() != std::declval<T>()));
+
+  /// Calls the function with the next value, to be filled. If it throws, the property keeps the value it has.
+  template <typename T, typename Fill>
+  void fillNext(PropBuffer<T>& buffer, Fill&& fill);
+
   [[nodiscard]] bool getTypesInSync() const noexcept { return (state_ & syncMask) != 0U; }
   void setTypesInSync(bool value) noexcept
   {
@@ -83,6 +88,23 @@ void PropertyFlags::setValue(std::array<T, 2>& buffer,
     {
       buffer[advanceNext()] = value;  // NOLINT
     }
+  }
+}
+
+template <typename T, typename Fill>
+void PropertyFlags::fillNext(PropBuffer<T>& buffer, Fill&& fill)
+{
+  const auto before = state_;
+  auto& next = buffer[advanceNext()];  // NOLINT
+  try
+  {
+    fill(next);
+  }
+  catch (...)
+  {
+    next = buffer[currentIndex()];  // NOLINT
+    state_ = before;
+    throw;
   }
 }
 

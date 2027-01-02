@@ -9,6 +9,7 @@
 #define SEN_CORE_IO_UTIL_H
 
 // sen
+#include "sen/core/base/assert.h"
 #include "sen/core/base/result.h"
 #include "sen/core/io/input_stream.h"
 #include "sen/core/io/output_stream.h"
@@ -244,36 +245,56 @@ inline void writeArray(::sen::OutputStream& out, const T& val)
   writeSequencePayload(out, val, val.size());
 }
 
+/// The most elements that are read when each of them takes no bytes.
+constexpr std::size_t maxElementsWithoutBytes = 1024U;
+
 template <typename T>
 inline void readSequencePayload(::sen::InputStream& in, T& val, std::size_t size)
 {
   val.clear();
 
-  // allocate space for the data
-  val.resize(size);
-
   using ValueType = typename T::value_type;
 
-  // read the data
+  // a bounded sequence does not grow past its limit
+  const auto checkFits = [&val](std::size_t expected)
+  {
+    if (val.size() != expected)
+    {
+      ::sen::throwRuntimeError("received more elements than the sequence can hold");
+    }
+  };
+
+  // the value grows with the data that is read
   if constexpr (::sen::impl::allowsContiguousIO<ValueType>)
   {
     const auto bytes = size * sizeof(ValueType);
-    std::memcpy(val.data(), in.advance(bytes), bytes);
+    const auto* source = in.advance(bytes);
+    val.resize(size);
+    checkFits(size);
+    std::memcpy(val.data(), source, bytes);
   }
   else if constexpr (std::is_same_v<bool, ValueType>)
   {
-    for (std::size_t i = 0; i < val.size(); ++i)
+    const auto* source = in.advance(size);
+    val.resize(size);
+    checkFits(size);
+    for (std::size_t i = 0; i < size; ++i)
     {
-      uint8_t elem = 0;
-      in.readUInt8(elem);
-      val[i] = (elem != 0);
+      val[i] = (source[i] != 0);  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     }
   }
   else
   {
-    for (auto& elem: val)
+    for (std::size_t i = 0; i < size; ++i)
     {
-      ::sen::SerializationTraits<ValueType>::read(in, elem);
+      const auto before = in.getPosition();
+      val.emplace_back();
+      checkFits(i + 1U);
+      ::sen::SerializationTraits<ValueType>::read(in, val.back());
+      if (size > maxElementsWithoutBytes && in.getPosition() == before)
+      {
+        ::sen::throwRuntimeError("a sequence says that it has more elements than there are bytes");
+      }
     }
   }
 }

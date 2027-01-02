@@ -90,6 +90,20 @@ TEST(Dispatcher, parseErrorRespondsWithNullId)
 }
 
 /// @test
+/// An error whose text is not UTF-8 is sent, with U+FFFD in place of what JSON cannot carry.
+TEST(Dispatcher, errorTextThatIsNotUtf8IsSentWithReplacements)
+{
+  DispatcherFixture f;
+  f.connect(clientId);
+  f.pushFrame(clientId, "\xC3\xA9");
+
+  const auto envelope = f.popJsonAfterStepping();
+  const auto& err = envelope["error"];
+  EXPECT_EQ(err["code"], static_cast<int>(JsonRpcErrorCode::parseError));
+  EXPECT_NE(err["data"].get<std::string>().find("\xEF\xBF\xBD"), std::string::npos) << envelope.dump();
+}
+
+/// @test
 /// A non-object envelope, here a bare number, is rejected with Invalid Request (-32600) and
 /// id null.
 TEST(Dispatcher, nonObjectEnvelopeIsInvalidRequest)
