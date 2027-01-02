@@ -98,11 +98,14 @@ RemoteInterestsManager::RemoteInterestsManager(ObjectOwnerId ownerIdRef, LocalPa
     {
       owner_->getLogger().debug("Interest {} removed", interestId.get());
 
-      const auto orphanUpdates = remoteInterestsHandler_.removeInterest(interestId);
-      for (auto* update: orphanUpdates)
+      // One step: the thread that sends erases updates without an interest. Their receivers must be unlinked by then.
+      std::lock_guard lock(objectsMutex_);
+      for (auto* update: remoteInterestsHandler_.removeInterest(interestId))
       {
-        update->applyToNativeObject([&](auto* localObject)
-                                    { removeObjectUpdatesByInterest(localObject->getId(), interestId); });
+        if (const auto* objectId = updatesObjectIdsBiMap_.tryGet(update); objectId != nullptr)
+        {
+          unlinkObjectUpdate(*objectId, interestId);
+        }
       }
     });
 }
@@ -434,7 +437,11 @@ void RemoteInterestsManager::objectsRemoved(std::shared_ptr<Interest> interest, 
 void RemoteInterestsManager::removeObjectUpdatesByInterest(ObjectId objectId, InterestId interestId)
 {
   std::lock_guard lock(objectsMutex_);
+  unlinkObjectUpdate(objectId, interestId);
+}
 
+void RemoteInterestsManager::unlinkObjectUpdate(ObjectId objectId, InterestId interestId)
+{
   const auto updateItr = objectIdToUpdateItr_.find(objectId);
   if (updateItr == objectIdToUpdateItr_.end())
   {

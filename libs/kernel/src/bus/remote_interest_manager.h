@@ -121,6 +121,8 @@ protected:  // implements ObjectFilter
 private:
   /// Only removes updates linked to a certain interest (the updates could be linked to other interests as well)
   void removeObjectUpdatesByInterest(ObjectId objectId, InterestId interestId);
+  /// The same, for callers that hold objectsMutex_.
+  void unlinkObjectUpdate(ObjectId objectId, InterestId interestId);
   void applyPendingUpdateRemovals();
   void sendEvents(const std::list<::sen::impl::SerializableEvent>& events);
   void sendObjectUpdates();

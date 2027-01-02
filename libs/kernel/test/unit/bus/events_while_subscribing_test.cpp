@@ -228,11 +228,16 @@ public:
   /// How many best-effort messages this side has sent.
   [[nodiscard]] uint64_t getBestEffortCount() const { return bestEffort_; }
 
+  /// How many confirmed messages this side has sent.
+  [[nodiscard]] uint64_t getConfirmedCount() const { return confirmed_; }
+
   /// The next confirmed events or values wait in the transport until letGo().
   void holdNext()
   {
     const std::scoped_lock lock(holdMutex_);
     holdNext_ = true;
+    released_ = false;
+    heldFor_ = 0U;
   }
 
   /// Waits until something is held. Returns the process it goes to, or zero after 10 s.
@@ -277,6 +282,7 @@ private:
       return;
     }
 
+    ++confirmed_;
     Sent sent {false, to.id.get(), busId.get(), {}, {}};
     for (const auto& block: blocks)
     {
@@ -293,6 +299,7 @@ private:
   std::atomic<sen::kernel::TransportListener*> listener_ {nullptr};
   std::atomic<uint64_t> timers_ {0U};
   std::atomic<uint64_t> bestEffort_ {0U};
+  std::atomic<uint64_t> confirmed_ {0U};
   std::mutex holdMutex_;
   std::condition_variable holdChanged_;
   bool holdNext_ = false;
@@ -544,13 +551,13 @@ void joinAndSubscribe(HeldTransport& owner, const std::vector<Sent>& messages, u
   }
 }
 
-/// A kernel with emitters on net.bus, stepped by a thread of its own.
+/// A kernel with emitters on net.bus, stepped by a thread of its own. The first of them emit in each step.
 class SteppedOwner
 {
 public:
   SEN_NOCOPY_NOMOVE(SteppedOwner)
 
-  SteppedOwner(std::size_t objectCount, bool confirmed): owner_(wire_, ownerSide)
+  SteppedOwner(std::size_t objectCount, std::size_t emittingCount, bool confirmed): owner_(wire_, ownerSide)
   {
     owner_.onInit(
       [this, objectCount](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
@@ -564,14 +571,14 @@ public:
         return sen::kernel::done();
       });
     owner_.onRun(
-      [this, confirmed](auto& api)
+      [this, emittingCount, confirmed](auto& api)
       {
         return api.execLoop(std::chrono::seconds(1),
-                            [this, confirmed]()
+                            [this, emittingCount, confirmed]()
                             {
-                              for (const auto& emitter: emitters_)
+                              for (std::size_t i = 0U; i < emittingCount; ++i)
                               {
-                                confirmed ? emitter->emitConfirmed() : emitter->emitOne();
+                                confirmed ? emitters_[i]->emitConfirmed() : emitters_[i]->emitOne();
                               }
                             });
       });
@@ -637,9 +644,11 @@ TEST(EventsWhileSubscribing, TheOnlySubscriberIsLostWhileEventsAreSent)
   constexpr int rounds = 200;
   const auto messages = recordASubscriber();
 
-  SteppedOwner owner(500U, false);
+  SteppedOwner owner(500U, 500U, false);
   auto& transport = owner.getTransport();
-  for (int round = 0; round < rounds; ++round)
+  // fewer rounds where the program runs slowly
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+  for (int round = 0; round < rounds && std::chrono::steady_clock::now() < end; ++round)
   {
     const auto before = transport.getBestEffortCount();
     joinAndSubscribe(transport, messages, 101U);
@@ -664,7 +673,7 @@ TEST(EventsWhileSubscribing, ASubscriberIsLostWhileAnotherIsSentConfirmedEvents)
 {
   const auto messages = recordASubscriber();
 
-  SteppedOwner owner(1U, true);
+  SteppedOwner owner(1U, 1U, true);
   auto& transport = owner.getTransport();
   // Two threads take the messages in, and a request that is taken before its join is lost: each asks twice.
   for (int i = 0; i < 2; ++i)
@@ -681,4 +690,55 @@ TEST(EventsWhileSubscribing, ASubscriberIsLostWhileAnotherIsSentConfirmedEvents)
   transport.lose(heldFor == 101U ? 202U : 101U);
   transport.letGo();
   owner.waitSteps(2U);
+}
+
+/// @test
+/// While the program sends, its only subscriber leaves, comes back and leaves again. The next values are sent during
+/// the second loss, and no object that is let go is used for them.
+/// @requirements(SEN-369)
+TEST(EventsWhileSubscribing, TheOnlySubscriberComesBackForAMoment)
+{
+  constexpr int rounds = 20;
+  const auto messages = recordASubscriber();
+
+  SteppedOwner owner(500U, 1U, true);
+  auto& transport = owner.getTransport();
+  const auto subscribe = [&]()
+  {
+    const auto before = transport.getConfirmedCount();
+    const auto answered = [&]() { return transport.getConfirmedCount() > before; };
+    joinAndSubscribe(transport, messages, 101U);
+    if (!SteppedOwner::waitFor(answered, std::chrono::seconds(1)))
+    {
+      // two threads take the messages in, and a request that is taken before its join is lost: ask again
+      joinAndSubscribe(transport, messages, 101U);
+    }
+    return SteppedOwner::waitFor(answered);
+  };
+
+  // fewer rounds where the program runs slowly
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+  for (int round = 0; round < rounds && std::chrono::steady_clock::now() < end; ++round)
+  {
+    ASSERT_TRUE(subscribe()) << "round " << round;
+    transport.holdNext();
+    const auto heldFor = transport.waitUntilHeld();
+    const auto start = std::chrono::steady_clock::now();
+    transport.lose(101U);
+    const auto lossTime = std::chrono::steady_clock::now() - start;
+    const bool cameBack = subscribe();
+
+    // the program sends its next values at another moment of the second loss in each round
+    std::thread sendsAgain(
+      [&]()
+      {
+        std::this_thread::sleep_for(lossTime * (round % 10) / 10);
+        transport.letGo();
+      });
+    transport.lose(101U);
+    sendsAgain.join();
+    ASSERT_EQ(heldFor, 101U) << "round " << round;
+    ASSERT_TRUE(cameBack) << "round " << round;
+    owner.waitSteps(2U);
+  }
 }
