@@ -24,10 +24,12 @@
 #include <spdlog/logger.h>
 
 // std
+#include <algorithm>
 #include <cstdint>
 #include <stdexcept>
 #include <tuple>
 #include <variant>
+#include <vector>
 
 #ifdef __linux
 #  include <sys/socket.h>
@@ -40,6 +42,51 @@ namespace sen::components::ether
 {
 
 std::shared_ptr<spdlog::logger> getLogger() { return kernel::KernelApi::getOrCreateLogger("ether"); }
+
+std::vector<asio::ip::tcp::endpoint> orderEndpoints(const BeamInfo& beam,
+                                                    uint32_t ownHostId,
+                                                    const std::vector<NetworkInterfaceInfo>& interfaces)
+{
+  enum class Place : uint8_t
+  {
+    sender,
+    thisComputer,
+    ownNetwork,
+    elsewhere,
+    takenHere,
+  };
+
+  auto findPlace = [&](const asio::ip::tcp::endpoint& endpoint)
+  {
+    const auto address = endpoint.address().to_v4();
+    if (address == beam.sender)
+    {
+      return Place::sender;
+    }
+    if (address.is_loopback() ||
+        std::any_of(interfaces.begin(), interfaces.end(), [&](const auto& elem) { return elem.address == address; }))
+    {
+      return beam.process.hostId == ownHostId ? Place::thisComputer : Place::takenHere;
+    }
+    const auto isNear =
+      std::any_of(interfaces.begin(),
+                  interfaces.end(),
+                  [&](const auto& elem)
+                  { return ((elem.address.to_v4().to_uint() ^ address.to_uint()) & elem.netmask.to_uint()) == 0U; });
+    return isNear ? Place::ownNetwork : Place::elsewhere;
+  };
+
+  std::vector<asio::ip::tcp::endpoint> result;
+  result.reserve(beam.endpoints.size());
+  for (const auto& elem: beam.endpoints)
+  {
+    result.push_back(getAsioTcpEndpoint(elem));
+  }
+  std::stable_sort(result.begin(),
+                   result.end(),
+                   [&](const auto& left, const auto& right) { return findPlace(left) < findPlace(right); });
+  return result;
+}
 
 uint16_t getBusDiscoveryPort(const Configuration& config) noexcept
 {
@@ -70,6 +117,7 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
       throw std::runtime_error(error.message());
     }
   }
+  ignoreRefusedDatagrams(socket);
 
   // we use any interface by default
   asio::ip::address_v4 interfaceAddress = asio::ip::address_v4::any();

@@ -272,7 +272,7 @@ void BusHandler::broadcast(MemBlockPtr&& data)
   auto hdr = makeHeaderBuffer(procId_, static_cast<uint32_t>(span.size()));
 
   outQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data)));
-  sendTask_.post(io_, [this]() { maybeSend(); });
+  sendTask_.post(io_, [us = shared_from_this()]() { us->maybeSend(); });
 }
 
 void BusHandler::broadcast(MemBlockPtr&& data1, MemBlockPtr&& data2)
@@ -288,7 +288,7 @@ void BusHandler::broadcast(MemBlockPtr&& data1, MemBlockPtr&& data2)
   auto hdr = makeHeaderBuffer(procId_, static_cast<uint32_t>(span1.size() + span2.size()));
 
   outQueue_.push(SharedBufferSequence(std::move(hdr), std::move(data1), std::move(data2)));
-  sendTask_.post(io_, [this]() { maybeSend(); });
+  sendTask_.post(io_, [us = shared_from_this()]() { us->maybeSend(); });
 }
 
 void BusHandler::maybeSend()
@@ -312,7 +312,7 @@ void BusHandler::maybeSend()
         logger_->trace("bus {} udp socket: {}", getName(), err.what());
       }
     }
-    sendTask_.post(io_, [this]() { maybeSend(); });
+    sendTask_.post(io_, [us = shared_from_this()]() { us->maybeSend(); });
   }
 }
 

@@ -27,12 +27,16 @@
 #include <asio/read.hpp>
 #include <asio/socket_base.hpp>
 
+// spdlog
+#include <spdlog/common.h>
+
 // std
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -71,7 +75,7 @@ TcpBeamTracker::TcpBeamTracker(asio::io_context& io,
   , timer_(io)
 {
   asio::ip::tcp::resolver resolver(io);
-  configureTcpSocket(socket_, config_);
+  openSocket();
 
   const auto& tcpDiscoveryConfig = std::get<TcpDiscovery>(config_.discovery);
 
@@ -153,16 +157,7 @@ void TcpBeamTracker::connect()
       asio::error_code closeError;
       us->socket_.close(closeError);  // NOLINT(bugprone-unused-return-value)
 
-      us->timer_.cancel();
-      us->timer_.expires_after(reconnectTimeout);
-      us->timer_.async_wait(
-        [us](std::error_code ec)
-        {
-          if (!ec)
-          {
-            us->connect();
-          }
-        });
+      us->connectLater();
     }
     else
     {
@@ -179,11 +174,51 @@ void TcpBeamTracker::connect()
 
   if (!socket_.is_open())
   {
-    socket_.open(endpoint_.protocol());
+    try
+    {
+      openSocket();
+      isFailing_ = false;
+    }
+    catch (const std::exception& error)
+    {
+      // An exception would leave asio's run loop through a handler. It is said once until a connection is prepared
+      // again.
+      getLogger()->log(std::exchange(isFailing_, true) ? spdlog::level::debug : spdlog::level::warn,
+                       "could not prepare the connection to discovery hub {}:{} : {}",
+                       endpoint_.address().to_string(),
+                       endpoint_.port(),
+                       error.what());
+
+      asio::error_code closeError;
+      socket_.close(closeError);  // NOLINT(bugprone-unused-return-value)
+
+      connectLater();
+      return;
+    }
   }
 
   getLogger()->info("will start connection to discovery hub {}:{}", endpoint_.address().to_string(), endpoint_.port());
   socket_.async_connect(endpoint_, std::move(callback));
+}
+
+void TcpBeamTracker::connectLater()
+{
+  timer_.cancel();
+  timer_.expires_after(reconnectTimeout);
+  timer_.async_wait(
+    [us = shared_from_this()](std::error_code ec)
+    {
+      if (!ec)
+      {
+        us->connect();
+      }
+    });
+}
+
+void TcpBeamTracker::openSocket()
+{
+  socket_.open(asio::ip::tcp::v4());
+  configureTcpSocket(socket_, config_);
 }
 
 void TcpBeamTracker::receive()
@@ -255,7 +290,7 @@ void TcpBeamTracker::receiveBeam(std::size_t length)
     {
       const std::vector<uint8_t> beamData(us->buffer_.begin(),
                                           us->buffer_.begin() + static_cast<std::ptrdiff_t>(length));
-      us->beamReceived(*us->api_, readFromBuffer<SessionPresenceBeam>(beamData));
+      us->beamReceived(*us->api_, readFromBuffer<SessionPresenceBeam>(beamData), std::nullopt);
     }
     catch (const std::exception& error)
     {

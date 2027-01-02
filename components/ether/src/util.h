@@ -21,6 +21,7 @@
 
 // asio
 #include <asio/ip/address.hpp>
+#include <asio/ip/address_v4.hpp>
 #include <asio/ip/tcp.hpp>
 #include <asio/ip/udp.hpp>
 
@@ -28,6 +29,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace sen::components::ether
@@ -63,6 +65,7 @@ constexpr uint16_t defaultDiscoveryPort = 60543;
 struct NetworkInterfaceInfo
 {
   asio::ip::address address;
+  asio::ip::address_v4 netmask = asio::ip::address_v4::broadcast();
   std::string deviceName;
 };
 
@@ -96,13 +99,25 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
 
 void configureTcpSocket(asio::ip::tcp::socket& socket, const Configuration& config);
 
+/// Windows reports a datagram that nobody took as an error of a later read of the socket it was sent from. This ends
+/// that. On other systems there is nothing to do.
+void ignoreRefusedDatagrams(asio::ip::udp::socket& socket);
+
 [[nodiscard]] std::shared_ptr<spdlog::logger> getLogger();
 
 struct BeamInfo
 {
   ::sen::kernel::ProcessInfo process;
   EnpointList endpoints;
+  std::optional<asio::ip::address_v4> sender {std::nullopt};  // where it came from, which a discovery hub does not tell
 };
+
+/// The endpoints of a beam, the most promising one first, as one that leads nowhere can cost more than a minute. That
+/// is the one the beam came from, then those in a network of this computer, then the others as they are listed. An
+/// address that this computer has as well, like that of a container bridge, leads back here, so it comes last.
+[[nodiscard]] std::vector<asio::ip::tcp::endpoint> orderEndpoints(const BeamInfo& beam,
+                                                                  uint32_t ownHostId,
+                                                                  const std::vector<NetworkInterfaceInfo>& interfaces);
 
 }  // namespace sen::components::ether
 

@@ -10,6 +10,15 @@
 
 #include "util.h"
 
+// generated code
+#include "stl/discovery.stl.h"
+
+// asio
+#include <asio/ip/address_v4.hpp>
+
+// std
+#include <optional>
+
 namespace sen::components::ether
 {
 
@@ -33,7 +42,8 @@ public:
   virtual void start(kernel::RunApi& api) = 0;
 
 protected:
-  void beamReceived(kernel::RunApi& api, SessionPresenceBeam&& beam);
+  /// The sender is the computer that the beam is from, if known.
+  void beamReceived(kernel::RunApi& api, SessionPresenceBeam&& beam, const std::optional<asio::ip::address_v4>& sender);
 
 private:
   Track* findTrack(const kernel::ProcessInfo& process);

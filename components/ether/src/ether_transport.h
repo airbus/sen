@@ -26,6 +26,9 @@
 // generated code
 #include "stl/configuration.stl.h"
 
+// asio
+#include <asio/ip/tcp.hpp>
+
 // std
 #include <algorithm>
 #include <chrono>
@@ -51,7 +54,8 @@ public:
                  std::shared_ptr<DiscoverySystem> discovery,
                  std::unique_ptr<sen::kernel::Tracer> tracer,
                  const NetworkExclusions& exclusions,
-                 std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprintState);
+                 std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprintState,
+                 std::chrono::steady_clock::duration connectionPatience = std::chrono::seconds(10));
   ~EtherTransport() override;
 
 public:
@@ -89,6 +93,17 @@ private:
   void processConnected(asio::ip::tcp::socket socket);
   void processDisconnected(ProcessHandler* process);
   void detectedNewProcess(const BeamInfo& beam);
+
+  /// Tries these endpoints one after the other until that process answers at one.
+  void connectTo(const kernel::ProcessInfo& process, std::vector<asio::ip::tcp::endpoint> endpoints);
+
+  /// Gives a process that has to connect to this one some time to do it, and logs a warning if it does not.
+  void awaitConnection(const BeamInfo& beam);
+  void warnAboutMissingConnection(const BeamInfo& beam, std::chrono::nanoseconds waited);
+
+  /// The first message of a process has arrived, so nothing stands between it and this one.
+  void processIntroduced(const kernel::ProcessInfo& info);
+
   void lostExistingProcess(const kernel::ProcessInfo& info);
   kernel::ProcessId processReady(ProcessHandler* process);
   [[nodiscard]] BusHandler* getHandler(kernel::BusId& busId);
@@ -114,6 +129,20 @@ private:
     std::string name;
     std::vector<ObjectOwnerId> participants;
     std::shared_ptr<BusHandler> multicastHandler;
+  };
+
+  /// What came of the wait for another process to connect to this one.
+  enum class ConnectionWait : uint8_t
+  {
+    pending,
+    over,
+    reported,
+  };
+
+  struct AwaitedProcess
+  {
+    ConnectionWait state = ConnectionWait::pending;
+    TimerId timer {0ULL};
   };
 
 private:  // timers
@@ -142,6 +171,8 @@ private:
   RuntimeFootprintPortId acceptorPortId_ = invalidRuntimeFootprintPortId;
   std::vector<std::shared_ptr<ProcessHandler>> processes_;
   std::unordered_map<kernel::ProcessId, ProcessHandler*> readyProcesses_;
+  std::unordered_map<kernel::ProcessId, AwaitedProcess> awaitedProcesses_;
+  std::chrono::steady_clock::duration connectionPatience_;
   std::unordered_map<kernel::BusId, LocalBusState> localBuses_;
   std::recursive_mutex procMutex_;
   // The executor keeps a copy while run() is active. This prevents shutdown on the
@@ -149,6 +180,7 @@ private:
   std::shared_ptr<asio::io_context> io_;
   std::thread executor_;
   std::shared_ptr<Acceptor> acceptor_;
+  EnpointList endpoints_;  // the ones this transport beams
   std::shared_ptr<spdlog::logger> logger_;
   std::unique_ptr<sen::kernel::Tracer> tracer_;
   std::mutex ioMutex_;
@@ -183,21 +215,9 @@ inline BusHandler* EtherTransport::getHandler(kernel::BusId& busId)
 
 inline ProcessHandler* EtherTransport::getHandler(kernel::ParticipantAddr& participantAddr)
 {
-  ProcessHandler* handler = nullptr;
-  if (SEN_UNLIKELY(participantAddr.userData == nullptr))
-  {
-    if (auto itr = readyProcesses_.find(participantAddr.proc); itr != readyProcesses_.end())
-    {
-      handler = itr->second;
-      participantAddr.userData = handler;
-    }
-  }
-  else
-  {
-    handler = static_cast<ProcessHandler*>(participantAddr.userData);
-  }
-
-  return handler;
+  // looked up each time: the peer may have been lost since this address was last used
+  const auto itr = readyProcesses_.find(participantAddr.proc);
+  return itr != readyProcesses_.end() ? itr->second : nullptr;
 }
 
 inline void EtherTransport::sendTo(kernel::ParticipantAddr& to,

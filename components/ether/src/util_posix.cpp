@@ -93,6 +93,11 @@ std::vector<NetworkInterfaceInfo> getLocalInterfaces(const Configuration& config
     {
       auto* ifaAddr = reinterpret_cast<sockaddr_in*>(addr->ifa_addr);             // NOLINT NOSONAR
       info.address = asio::ip::make_address_v4(ntohl(ifaAddr->sin_addr.s_addr));  // NOLINT(misc-include-cleaner)
+      if (addr->ifa_netmask != nullptr)
+      {
+        auto* mask = reinterpret_cast<sockaddr_in*>(addr->ifa_netmask);          // NOLINT NOSONAR
+        info.netmask = asio::ip::make_address_v4(ntohl(mask->sin_addr.s_addr));  // NOLINT(misc-include-cleaner)
+      }
       info.deviceName = addr->ifa_name;
     }
 
@@ -102,6 +107,8 @@ std::vector<NetworkInterfaceInfo> getLocalInterfaces(const Configuration& config
   freeifaddrs(ifs);
   return res;
 }
+
+void ignoreRefusedDatagrams(asio::ip::udp::socket& /*socket*/) {}
 
 }  // namespace sen::components::ether
 

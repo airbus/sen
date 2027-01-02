@@ -122,7 +122,7 @@ void MulticastBeamTracker::receiveLoop(kernel::RunApi& api)
       // Only what arrived: the buffer is sized for the largest beam.
       const std::vector<uint8_t> beamData(ptr->buffer.begin(),
                                           ptr->buffer.begin() + static_cast<std::ptrdiff_t>(length));
-      beamReceived(api, readFromBuffer<SessionPresenceBeam>(beamData));
+      beamReceived(api, readFromBuffer<SessionPresenceBeam>(beamData), ptr->senderEndpoint.address().to_v4());
     }
     catch (const std::exception& error)
     {

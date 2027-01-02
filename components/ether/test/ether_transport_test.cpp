@@ -6,15 +6,22 @@
 // =====================================================================================================================
 
 // component
+#include "closed_connection.h"
 #include "discovery.h"
 #include "ether_transport.h"
+#include "log_lines.h"
 #include "network_exclusion.h"
 #include "network_footprint.h"
+#include "silent_listener.h"
+#include "util.h"
 
 // sen
 #include "sen/core/base/memory_block.h"
 #include "sen/core/base/scope_guard.h"
 #include "sen/core/base/span.h"
+#include "sen/core/io/buffer_writer.h"
+#include "sen/core/io/input_stream.h"
+#include "sen/core/io/output_stream.h"
 #include "sen/core/meta/type.h"
 #include "sen/core/obj/object_provider.h"
 #include "sen/kernel/tracer.h"
@@ -22,7 +29,9 @@
 
 // generated code
 #include "stl/configuration.stl.h"
+#include "stl/runtime.stl.h"
 #include "stl/sen/kernel/basic_types.stl.h"
+#include "stl/sen/kernel/network_footprint.stl.h"
 
 // google test
 #include <gtest/gtest.h>
@@ -33,9 +42,13 @@
 #include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/multicast.hpp>
+#include <asio/ip/tcp.hpp>
 #include <asio/ip/udp.hpp>
+#include <asio/read.hpp>   // NOLINT(misc-include-cleaner)
+#include <asio/write.hpp>  // NOLINT(misc-include-cleaner)
 
 // std
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -44,10 +57,13 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace sen::components::ether
@@ -78,6 +94,64 @@ protected:
       config_, "etherTransportTest", "etherTransportTest", discovery_, nullptr, exclusions_, runtimeFootprint_);
   }
 
+  /// A transport that can also hold connections.
+  [[nodiscard]] std::unique_ptr<EtherTransport> makeConnectingTransport() const
+  {
+    return std::make_unique<EtherTransport>(config_,
+                                            "etherTransportTest",
+                                            "etherTransportTest",
+                                            discovery_,
+                                            kernel::getDefaultTracerFactory()("etherTransportTest"),
+                                            exclusions_,
+                                            runtimeFootprint_);
+  }
+
+  /// Changes the configuration as if its network card had gone away, on the transport's thread, which reads it.
+  void loseTheCard(EtherTransport& transport)
+  {
+    std::promise<void> done;
+    std::ignore = transport.startTimer(std::chrono::milliseconds(0),
+                                       [&]()
+                                       {
+                                         config_.networkDevice = "noSuchCard";
+                                         done.set_value();
+                                       });
+    done.get_future().wait();
+  }
+
+  /// Where the running transport accepts connections.
+  [[nodiscard]] uint16_t getAcceptorPort() const
+  {
+    for (const auto& port: runtimeFootprint_->snapshot().ports)
+    {
+      if (port.kind == kernel::NetworkFootprintPortKind::tcpAcceptor && port.value.has_value())
+      {
+        return std::get<uint16_t>(*port.value);
+      }
+    }
+    throw std::logic_error("the transport accepts no connections");
+  }
+
+  /// A transport that can also hold connections, and says after this time that a process has not connected.
+  [[nodiscard]] std::unique_ptr<EtherTransport> makeTransport(
+    std::chrono::steady_clock::duration connectionPatience) const
+  {
+    return std::make_unique<EtherTransport>(config_,
+                                            "etherTransportTest",
+                                            "etherTransportTest",
+                                            discovery_,
+                                            kernel::getDefaultTracerFactory()("etherTransportTest"),
+                                            exclusions_,
+                                            runtimeFootprint_,
+                                            connectionPatience);
+  }
+
+  /// The beam period of the configuration, by which the transport reckons how long another side may need.
+  void setBeamPeriod(std::chrono::milliseconds period)
+  {
+    std::get<TcpDiscovery>(config_.discovery).beamPeriod = period;
+  }
+
 private:
   Configuration config_ = makeConfiguration();
   NetworkExclusions exclusions_;
@@ -85,6 +159,120 @@ private:
   std::shared_ptr<DiscoverySystem> discovery_;
   std::shared_ptr<RuntimeNetworkFootprintState> runtimeFootprint_;
 };
+
+/// The beam of a process that has to connect to the transport, because its number is the higher one.
+[[nodiscard]] BeamInfo makeBeam(const EtherTransport& transport, uint32_t number)
+{
+  BeamInfo beam {};
+  beam.process = transport.getOwnInfo();
+  beam.process.processId += number;
+  beam.process.appName = "process" + std::to_string(number);
+  beam.process.hostName = "otherHost";
+  beam.endpoints.push_back({asio::ip::make_address_v4("192.0.2.7").to_uint(), 4242U});
+  return beam;
+}
+
+/// The other end of a connection to a transport, played by hand.
+class RemoteProcess
+{
+public:
+  RemoteProcess(asio::io_context& io, uint16_t port): socket_(io)
+  {
+    socket_.connect({asio::ip::address_v4::loopback(), port});
+  }
+
+  /// Takes a connection of the transport.
+  explicit RemoteProcess(asio::ip::tcp::socket socket): socket_(std::move(socket)) {}
+
+  [[nodiscard]] asio::ip::tcp::socket& getSocket() noexcept { return socket_; }
+
+  /// Says who it is.
+  void sayHello(const kernel::ProcessInfo& info)
+  {
+    Hello hello {};
+    hello.info = info;
+    hello.udpPort = 4243U;
+    hello.version.kernel = kernel::getKernelProtocolVersion();
+    hello.version.ether = etherProtocolVersion;
+    send(ControlMessage {hello});
+  }
+
+  /// Says who it is, and returns once the transport has taken note of it.
+  void introduce(const kernel::ProcessInfo& info)
+  {
+    sayHello(info);
+    while (!std::holds_alternative<Ready>(receive()))
+    {
+      // the transport says hello first
+    }
+  }
+
+private:
+  static constexpr uint8_t controlMessage = 1U;
+
+  void send(const ControlMessage& message)
+  {
+    std::vector<uint8_t> bytes;
+    ResizableBufferWriter writer(bytes);
+    OutputStream out(writer);
+    out.writeUInt8(controlMessage);
+    out.writeUInt32(SerializationTraits<ControlMessage>::serializedSize(message));
+    SerializationTraits<ControlMessage>::write(out, message);
+    asio::write(socket_, asio::buffer(bytes));  // NOLINT(misc-include-cleaner)
+  }
+
+  [[nodiscard]] ControlMessage receive()
+  {
+    std::array<uint8_t, 5U> header {};
+    asio::read(socket_, asio::buffer(header));  // NOLINT(misc-include-cleaner)
+
+    uint8_t category = 0U;
+    uint32_t size = 0U;
+    InputStream in(header);
+    in.readUInt8(category);
+    in.readUInt32(size);
+
+    std::vector<uint8_t> payload(size);
+    asio::read(socket_, asio::buffer(payload));  // NOLINT(misc-include-cleaner)
+    return readFromBuffer<ControlMessage>(payload);
+  }
+
+private:
+  asio::ip::tcp::socket socket_;
+};
+
+/// A program that the transport has to connect to, at one of these ports of this machine.
+[[nodiscard]] BeamInfo makeBeamAt(const EtherTransport& transport, const std::vector<uint16_t>& ports)
+{
+  BeamInfo beam {};
+  beam.process = transport.getOwnInfo();
+  beam.process.processId -= 1U;
+  for (const auto port: ports)
+  {
+    beam.endpoints.push_back({asio::ip::address_v4::loopback().to_uint(), port});
+  }
+  return beam;
+}
+
+/// Waits for the transport to connect here.
+[[nodiscard]] std::optional<RemoteProcess> waitForTransport(asio::io_context& io, asio::ip::tcp::acceptor& acceptor)
+{
+  std::optional<RemoteProcess> result;
+  acceptor.async_accept(
+    [&](const asio::error_code& error, asio::ip::tcp::socket socket)
+    {
+      if (!error)
+      {
+        result.emplace(std::move(socket));
+      }
+    });
+  io.restart();
+  io.run_for(std::chrono::seconds(30));
+  acceptor.cancel();
+  io.restart();
+  io.poll();
+  return result;
+}
 
 }  // namespace
 
@@ -240,40 +428,6 @@ TEST_F(EtherTransportTest, TimerOperationsRemainSafeDuringShutdown)
   EXPECT_LE(callbacks, timerCount);
 }
 
-/// Gives the transport its buffers, and takes no notice of what arrives.
-class SilentListener final: public kernel::TransportListener
-{
-public:
-  ByteBufferManager& getBufferManager() override { return buffers_; }
-  void remoteProcessLost(kernel::ProcessId /*who*/) override {}
-  void remoteParticipantJoinedBus(kernel::ParticipantAddr /*addr*/,
-                                  const kernel::ProcessInfo& /*processInfo*/,
-                                  kernel::BusId /*bus*/,
-                                  std::string /*busName*/) override
-  {
-  }
-  void remoteParticipantLeftBus(kernel::ParticipantAddr /*addr*/,
-                                kernel::BusId /*bus*/,
-                                std::string /*busName*/) override
-  {
-  }
-  void remoteBroadcastMessageReceived(kernel::BusId /*busId*/,
-                                      Span<const uint8_t> /*msg*/,
-                                      ByteBufferHandle /*buffer*/) override
-  {
-  }
-  void remoteMessageReceived(ObjectOwnerId /*to*/,
-                             kernel::BusId /*busId*/,
-                             Span<const uint8_t> /*msg*/,
-                             ByteBufferHandle /*buffer*/,
-                             bool /*ensureNotDropped*/) override
-  {
-  }
-
-private:
-  ByteBufferManager buffers_;
-};
-
 /// A transport that has joined bus 7, whose group is 239.255.0.50, port 50997.
 class EtherTransportSendTest: public ::testing::Test
 {
@@ -420,6 +574,256 @@ TEST_F(EtherTransportSendTest, ABestEffortMessageIsOneDatagramUpToTheIpv4Limit)
   std::ignore = send(largestData + 1U);
   std::ignore = send(smallData);
   EXPECT_EQ(next(), busHeaderSize + kernelHeaderSize + smallData);
+}
+
+#ifdef __linux__
+
+/// @test
+/// A connection that cannot be bound to the network card is closed with a warning, and the next one is accepted again.
+TEST_F(EtherTransportTest, GoesOnAcceptingWhenItsCardIsGone)
+{
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeConnectingTransport();
+  transport->start(&listener);
+  loseTheCard(*transport);
+
+  asio::io_context io;
+  EXPECT_TRUE(isClosedByTheOther(io, getAcceptorPort()));
+  EXPECT_TRUE(isClosedByTheOther(io, getAcceptorPort()));
+
+  transport->stop();  // the last line may come after the last close
+  EXPECT_EQ(log.count("closed a connection from another program"), 2U);
+  EXPECT_EQ(log.count("i/o thread error"), 0U);
+}
+
+#endif
+
+/// @test
+/// A process that has to connect and does not is reported once, however often its beam comes and goes, and with what
+/// helps to find out why.
+TEST_F(EtherTransportTest, ReportsAProcessThatDoesNotConnect)
+{
+  const LogLines log;
+  auto transport = makeTransport(std::chrono::milliseconds(50));
+  transport->start(nullptr);
+
+  const auto silent = makeBeam(*transport, 1U);
+  transport->beamFound(silent);
+  ASSERT_TRUE(log.waitFor("process1 on otherHost (192.0.2.7)"));
+  EXPECT_EQ(log.count("TCP connections to port " + std::to_string(getAcceptorPort())), 1U);
+
+  transport->beamLost(silent.process);
+  transport->beamFound(silent);
+
+  // the waits end in the order they began in, so the second one of the first process is over by then
+  transport->beamFound(makeBeam(*transport, 2U));
+  ASSERT_TRUE(log.waitFor("process2"));
+  EXPECT_EQ(log.count("process1"), 1U);
+
+  transport->stop();
+}
+
+/// @test
+/// A process whose beam goes away before it had the time to connect is not reported.
+TEST_F(EtherTransportTest, SaysNothingAboutAProcessThatLeft)
+{
+  const LogLines log;
+  auto transport = makeTransport(std::chrono::milliseconds(50));
+  transport->start(nullptr);
+
+  // no wait can end while the thread of the transport is held here
+  std::promise<void> release;
+  std::ignore =
+    transport->startTimer(std::chrono::milliseconds(0), [held = release.get_future().share()]() { held.wait(); });
+
+  const auto leaving = makeBeam(*transport, 1U);
+  transport->beamFound(leaving);
+  transport->beamLost(leaving.process);
+  transport->beamFound(makeBeam(*transport, 2U));
+  release.set_value();
+
+  ASSERT_TRUE(log.waitFor("process2"));
+  EXPECT_EQ(log.count("process1"), 0U);
+
+  transport->stop();
+}
+
+/// @test
+/// A process that stays connected while its beam is lost for a while is not reported when the beam is back.
+TEST_F(EtherTransportTest, SaysNothingAboutAConnectedProcessWhoseBeamComesBack)
+{
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::milliseconds(50));
+  transport->start(&listener);
+
+  // a beam has the name of the executable, and a hello the one of the configuration
+  const auto beam = makeBeam(*transport, 1U);
+  auto info = beam.process;
+  info.appName = "configuredName";
+
+  asio::io_context io;
+  RemoteProcess remote(io, getAcceptorPort());
+  remote.introduce(info);
+  transport->beamFound(beam);
+  transport->beamLost(beam.process);
+  transport->beamFound(beam);
+
+  // the waits end in the order they began in
+  transport->beamFound(makeBeam(*transport, 2U));
+  ASSERT_TRUE(log.waitFor("process2"));
+  EXPECT_EQ(log.count("process1"), 0U);
+
+  transport->stop();
+}
+
+/// @test
+/// When a process that was reported connects after all, that is said too.
+TEST_F(EtherTransportTest, TakesTheReportBackWhenTheProcessConnects)
+{
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::milliseconds(50));
+  transport->start(&listener);
+
+  const auto late = makeBeam(*transport, 1U);
+  transport->beamFound(late);
+  ASSERT_TRUE(log.waitFor("process1 on otherHost (192.0.2.7)"));
+
+  asio::io_context io;
+  RemoteProcess remote(io, getAcceptorPort());
+  remote.introduce(late.process);
+  EXPECT_TRUE(log.waitFor("process1 on otherHost has connected to this program after all"));
+
+  transport->stop();
+}
+
+/// @test
+/// With rare beams the other side has more time, because it has to see one first.
+TEST_F(EtherTransportTest, WaitsLongerWhenItsBeamsAreRare)
+{
+  setBeamPeriod(std::chrono::milliseconds(200));
+  const LogLines log;
+  auto transport = makeTransport(std::chrono::milliseconds(50));
+  transport->start(nullptr);
+
+  transport->beamFound(makeBeam(*transport, 1U));
+  ASSERT_TRUE(log.waitFor("process1 on otherHost"));
+  EXPECT_EQ(log.count("has not done so within 1 s"), 1U);
+
+  transport->stop();
+}
+
+/// @test
+/// When another program answers at an address of the one that was found, it is left alone and the next address is
+/// tried.
+TEST_F(EtherTransportTest, GoesOnWhenAnotherProgramAnswers)
+{
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::seconds(10));
+  transport->start(&listener);
+
+  asio::io_context io;
+  asio::ip::tcp::acceptor neighbour(io, {asio::ip::address_v4::loopback(), 0U});
+  asio::ip::tcp::acceptor wanted(io, {asio::ip::address_v4::loopback(), 0U});
+  const auto beam = makeBeamAt(*transport, {neighbour.local_endpoint().port(), wanted.local_endpoint().port()});
+  transport->beamFound(beam);
+
+  auto wrong = waitForTransport(io, neighbour);
+  ASSERT_TRUE(wrong.has_value());
+  auto otherProcess = beam.process;
+  otherProcess.processId -= 1U;
+  wrong->sayHello(otherProcess);
+  EXPECT_TRUE(isClosedByTheOther(io, wrong->getSocket()));
+
+  auto right = waitForTransport(io, wanted);
+  ASSERT_TRUE(right.has_value());
+  right->introduce(beam.process);
+
+  transport->stop();
+}
+
+/// @test
+/// A program that announces no address is left out.
+TEST_F(EtherTransportTest, IgnoresAProgramWithoutAnAddress)
+{
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::seconds(10));
+  transport->start(&listener);
+
+  transport->beamFound(makeBeamAt(*transport, {}));
+  EXPECT_EQ(log.count("names no address"), 1U);
+
+  transport->stop();
+}
+
+/// @test
+/// When whatever answers at an address closes the connection before a hello, the next address is tried.
+TEST_F(EtherTransportTest, GoesOnWhenAnAddressClosesWithoutAHello)
+{
+  SilentListener listener;
+  auto transport = makeTransport(std::chrono::seconds(10));
+  transport->start(&listener);
+
+  asio::io_context io;
+  asio::ip::tcp::acceptor stranger(io, {asio::ip::address_v4::loopback(), 0U});
+  asio::ip::tcp::acceptor wanted(io, {asio::ip::address_v4::loopback(), 0U});
+  const auto beam = makeBeamAt(*transport, {stranger.local_endpoint().port(), wanted.local_endpoint().port()});
+  transport->beamFound(beam);
+
+  auto closing = waitForTransport(io, stranger);
+  ASSERT_TRUE(closing.has_value());
+  closing->getSocket().close();
+
+  auto right = waitForTransport(io, wanted);
+  ASSERT_TRUE(right.has_value());
+  right->introduce(beam.process);
+
+  transport->stop();
+}
+
+/// @test
+/// A process that has connected is not reported, whether its beam or its connection was there first.
+TEST_F(EtherTransportTest, SaysNothingAboutAProcessThatConnected)
+{
+  constexpr auto patience = std::chrono::seconds(1);
+
+  const LogLines log;
+  SilentListener listener;
+  auto transport = makeTransport(patience);
+  transport->start(&listener);
+
+  asio::io_context io;
+  std::vector<RemoteProcess> connected;
+
+  const auto early = makeBeam(*transport, 1U);
+  connected.emplace_back(io, getAcceptorPort()).introduce(early.process);
+  transport->beamFound(early);
+
+  // a busy machine can take longer than the patience, which proves nothing, and then another process tries
+  std::string inTime;
+  for (uint32_t number = 2U; inTime.empty() && number < 32U; ++number)
+  {
+    const auto beam = makeBeam(*transport, number);
+    const auto start = std::chrono::steady_clock::now();
+    transport->beamFound(beam);
+    connected.emplace_back(io, getAcceptorPort()).introduce(beam.process);
+    if (std::chrono::steady_clock::now() - start < patience)
+    {
+      inTime = beam.process.appName + " on ";
+    }
+  }
+  ASSERT_FALSE(inTime.empty());
+
+  // the waits end in the order they began in
+  transport->beamFound(makeBeam(*transport, 100U));
+  ASSERT_TRUE(log.waitFor("process100"));
+  EXPECT_EQ(log.count("process1 on "), 0U);
+  EXPECT_EQ(log.count(inTime), 0U);
+
+  transport->stop();
 }
 
 }  // namespace sen::components::ether
