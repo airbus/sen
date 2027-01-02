@@ -19,6 +19,7 @@
 #include "sen/core/io/input_stream.h"
 #include "sen/core/io/output_stream.h"
 #include "sen/core/io/util.h"
+#include "sen/core/lang/vm.h"
 #include "sen/core/meta/alias_type.h"
 #include "sen/core/meta/enum_type.h"
 #include "sen/core/meta/native_types.h"
@@ -72,17 +73,79 @@ void copyBytes(void* destination, const void* source, const size_t size)
   }
 }
 
+/// Throws if a path of field indexes ends at a struct or a variant, or names no field of one. As in a live object,
+/// indexes past a single value are ignored.
+class FieldPathVisitor: public TypeVisitor
+{
+public:
+  SEN_NOCOPY_NOMOVE(FieldPathVisitor)
+
+public:
+  explicit FieldPathVisitor(Span<uint16_t> path): path_(std::move(path)) {}
+
+  ~FieldPathVisitor() override = default;
+
+public:
+  void apply(const Type& type) override
+  {
+    std::string err;
+    err.append("trying to extract fields from the non-native type ");
+    err.append(type.getName());
+    throwRuntimeError(err);
+  }
+
+  void apply(const NativeType& /*type*/) override {}
+
+  void apply(const EnumType& /*type*/) override {}
+
+  void apply(const QuantityType& /*type*/) override {}
+
+  void apply(const StructType& type) override { enterField(type); }
+
+  void apply(const VariantType& type) override { enterField(type); }
+
+  void apply(const AliasType& type) override { type.getAliasedType()->accept(*this); }
+
+  void apply(const OptionalType& type) override { type.getType()->accept(*this); }
+
+private:
+  template <typename T>
+  void enterField(const T& type)
+  {
+    const auto& fields = type.getFields();
+    if (path_.empty() || path_[0] >= fields.size())
+    {
+      std::string err;
+      err.append("the query names no field of ");
+      err.append(type.getQualifiedName());
+      throwRuntimeError(err);
+    }
+
+    const auto& field = fields[path_[0]];
+    path_ = path_.subspan(1U);
+    field.type->accept(*this);
+  }
+
+private:
+  Span<uint16_t> path_;
+};
+
+/// Reads the value that a checked path of field indexes leads to. As in a live object, a property's enumeration is read
+/// as its name, and a field's as its number.
 class FieldGetterVisitor: public TypeVisitor
 {
 public:
   SEN_NOCOPY_NOMOVE(FieldGetterVisitor)
 
 public:
-  FieldGetterVisitor(Var value, Span<uint16_t> fields): value_(std::move(value)), fields_(std::move(fields)) {}
+  FieldGetterVisitor(Var value, Span<uint16_t> fields, bool isField = false)
+    : value_(std::move(value)), fields_(std::move(fields)), isField_(isField)
+  {
+  }
 
   ~FieldGetterVisitor() override = default;
 
-  [[nodiscard]] impl::FieldValueGetter&& takeResult() { return std::move(result_); }
+  [[nodiscard]] lang::Value&& takeResult() { return std::move(result_); }
 
 public:
   void apply(const Type& type) override
@@ -95,159 +158,106 @@ public:
 
   void apply(const EnumType& type) override
   {
-    uint32_t key =
-      value_.holds<std::string>() ? type.getEnumFromName(value_.get<std::string>())->key : value_.getCopyAs<uint32_t>();
-    result_.getterFunc = [key]() { return key; };
+    const auto* enumerator = value_.holds<std::string>() ? type.getEnumFromName(value_.get<std::string>())
+                                                         : type.getEnumFromKey(value_.getCopyAs<uint32_t>());
+    if (enumerator == nullptr)
+    {
+      result_ = lang::VariantAccessError {};
+    }
+    else if (isField_)
+    {
+      result_ = enumerator->key;
+    }
+    else
+    {
+      result_ = enumerator->name;
+    }
   }
 
-  void apply(const BoolType& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.get<bool>()]() { return val; };
-  }
+  void apply(const BoolType& /*type*/) override { result_ = value_.get<bool>(); }
 
-  void apply(const UInt8Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<uint8_t>()]() { return val; };
-  }
+  void apply(const UInt8Type& /*type*/) override { result_ = value_.getCopyAs<uint8_t>(); }
 
-  void apply(const Int16Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<int16_t>()]() { return val; };
-  }
+  void apply(const Int16Type& /*type*/) override { result_ = value_.getCopyAs<int16_t>(); }
 
-  void apply(const UInt16Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<uint16_t>()]() { return val; };
-  }
+  void apply(const UInt16Type& /*type*/) override { result_ = value_.getCopyAs<uint16_t>(); }
 
-  void apply(const Int32Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<int32_t>()]() { return val; };
-  }
+  void apply(const Int32Type& /*type*/) override { result_ = value_.getCopyAs<int32_t>(); }
 
-  void apply(const UInt32Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<uint32_t>()]() { return val; };
-  }
+  void apply(const UInt32Type& /*type*/) override { result_ = value_.getCopyAs<uint32_t>(); }
 
-  void apply(const Int64Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<int64_t>()]() { return val; };
-  }
+  void apply(const Int64Type& /*type*/) override { result_ = value_.getCopyAs<int64_t>(); }
 
-  void apply(const UInt64Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<uint64_t>()]() { return val; };
-  }
+  void apply(const UInt64Type& /*type*/) override { result_ = value_.getCopyAs<uint64_t>(); }
 
-  void apply(const Float32Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<float32_t>()]() { return val; };
-  }
+  void apply(const Float32Type& /*type*/) override { result_ = value_.getCopyAs<float32_t>(); }
 
-  void apply(const Float64Type& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<float64_t>()]() { return val; };
-  }
+  void apply(const Float64Type& /*type*/) override { result_ = value_.getCopyAs<float64_t>(); }
 
-  void apply(const DurationType& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<Duration>()]() { return val.getNanoseconds(); };
-  }
+  void apply(const DurationType& /*type*/) override { result_ = value_.getCopyAs<Duration>().toSeconds(); }
 
   void apply(const TimestampType& /*type*/) override
   {
-    result_.getterFunc = [val = value_.getCopyAs<TimeStamp>()]() { return val.sinceEpoch().getNanoseconds(); };
+    result_ = value_.getCopyAs<TimeStamp>().sinceEpoch().getNanoseconds();
   }
 
-  void apply(const StringType& /*type*/) override
-  {
-    result_.getterFunc = [val = value_.getCopyAs<std::string>()]() { return val; };
-  }
+  void apply(const StringType& /*type*/) override { result_ = value_.getCopyAs<std::string>(); }
 
   void apply(const StructType& type) override
   {
-    const auto& fields = type.getFields();
-
-    if (fields.empty())
-    {
-      std::string err;
-      err.append("cannot extract fields out of struct ");
-      err.append(type.getQualifiedName());
-      err.append(" because it has no fields");
-      throwRuntimeError(err);
-    }
-
-    auto index = fields_[0];
-    if (index >= fields.size())
-    {
-      std::string err;
-      err.append("invalid field index ");
-      err.append(std::to_string(index));
-      err.append(" for struct ");
-      err.append(type.getQualifiedName());
-      throwRuntimeError(err);
-    }
-
-    FieldGetterVisitor visitor(std::move(value_), fields_.subspan(1U));
-    fields[index].type->accept(visitor);
+    const auto& field = type.getFields()[fields_[0]];
+    FieldGetterVisitor visitor(value_.get<VarMap>().at(field.name), fields_.subspan(1U), true);
+    field.type->accept(visitor);
     result_ = visitor.takeResult();
   }
 
   void apply(const VariantType& type) override
   {
-    const auto& fields = type.getFields();
-
-    if (fields.empty())
+    const auto& field = type.getFields()[fields_[0]];
+    const auto& [key, held] = value_.get<KeyedVar>();
+    if (key != field.key)
     {
-      std::string err;
-      err.append("cannot extract fields out of variant ");
-      err.append(type.getQualifiedName());
-      err.append(" because it has no fields");
-      throwRuntimeError(err);
+      result_ = lang::VariantAccessError {};
+      return;
     }
 
-    auto index = fields_[0];
-    if (index >= fields.size())
-    {
-      std::string err;
-      err.append("invalid field index ");
-      err.append(std::to_string(index));
-      err.append(" for variant ");
-      err.append(type.getQualifiedName());
-      throwRuntimeError(err);
-    }
-
-    FieldGetterVisitor visitor(std::move(value_), fields_.subspan(1U));
-    fields[index].type->accept(visitor);
+    FieldGetterVisitor visitor(*held, fields_.subspan(1U), true);
+    field.type->accept(visitor);
     result_ = visitor.takeResult();
   }
 
   void apply(const QuantityType& type) override
   {
-    FieldGetterVisitor visitor(std::move(value_), fields_);
+    FieldGetterVisitor visitor(std::move(value_), fields_, isField_);
     type.getElementType()->accept(visitor);
     result_ = visitor.takeResult();
   }
 
   void apply(const AliasType& type) override
   {
-    FieldGetterVisitor visitor(std::move(value_), fields_);
+    FieldGetterVisitor visitor(std::move(value_), fields_, isField_);
     type.getAliasedType()->accept(visitor);
     result_ = visitor.takeResult();
   }
 
   void apply(const OptionalType& type) override
   {
-    FieldGetterVisitor visitor(std::move(value_), fields_);
+    if (value_.isEmpty())
+    {
+      result_ = lang::VariantAccessError {};
+      return;
+    }
+
+    FieldGetterVisitor visitor(std::move(value_), fields_, isField_);
     type.getType()->accept(visitor);
     result_ = visitor.takeResult();
   }
 
 private:
   Var value_;
-  impl::FieldValueGetter result_ {};
+  lang::Value result_;
   Span<uint16_t> fields_;
+  bool isField_;
 };
 
 }  // namespace
@@ -266,6 +276,7 @@ ReplayedObject::ReplayedObject(const db::Snapshot& snapshot, TimeStamp timeStamp
   for (const auto& prop: allProps_)
   {
     timeCache_.try_emplace(prop->getId(), timeStamp);
+    flags_.try_emplace(prop->getId());
 
     // create the buffer
     auto [iter, success] = bufferCache_.try_emplace(prop->getId());
@@ -349,6 +360,7 @@ void ReplayedObject::senImplCommitImpl(TimeStamp time)
 {
   // we ignore the 'real' time, but use the one set by the replay
   std::ignore = time;
+  dropCommittedChanges();
 
   if (!changedProperties_.empty())
   {
@@ -356,16 +368,37 @@ void ReplayedObject::senImplCommitImpl(TimeStamp time)
     {
       bufferCache_[propId->getId()] = propData->buffer;
       timeCache_[propId->getId()] = propData->time;
+
+      auto& flags = flags_[propId->getId()];
+      std::ignore = flags.advanceNext();
+      flags.advanceCurrent();
     }
+    changesCommitted_ = true;
 
     // replayed changes are set without createWriterLock
     senImplNoteNextValueSet();
   }
 }
 
+void ReplayedObject::dropCommittedChanges()
+{
+  if (!changesCommitted_)
+  {
+    return;
+  }
+
+  for (const auto& [prop, change]: changedProperties_)
+  {
+    flags_[prop->getId()].advanceCurrent();
+  }
+  changedProperties_.clear();
+  changesCommitted_ = false;
+}
+
 void ReplayedObject::flushPendingChanges(TimeStamp entryTime)
 {
-  changedProperties_.clear();
+  // a seek flushes more than once before the commit
+  dropCommittedChanges();
   for (const auto& change: pendingChanges_)
   {
     change();
@@ -475,6 +508,11 @@ void ReplayedObject::inject(TimeStamp entryTime, const db::Snapshot& snapshot)
           copyBytes(itr->second->buffer.data(), span.data(), span.size());
 
           itr->second->time = entryTime;
+        }
+        else
+        {
+          // the snapshot undoes a change that is not committed yet
+          changedProperties_.erase(prop.get());
         }
       }
 
@@ -629,7 +667,7 @@ impl::FieldValueGetter ReplayedObject::senImplGetFieldValueGetter(MemberHash pro
   }
 
   auto bufItr = bufferCache_.find(propertyId);
-  if (bufItr == bufferCache_.end() || bufItr->second.empty())
+  if (bufItr == bufferCache_.end())
   {
     std::string err;
     err.append("no buffer found for property with id ");
@@ -639,14 +677,29 @@ impl::FieldValueGetter ReplayedObject::senImplGetFieldValueGetter(MemberHash pro
     throwRuntimeError(err);
   }
 
-  Var propVar;
-  InputStream in(bufItr->second);
-  ::sen::impl::readFromStream(propVar, in, *prop->getType());
+  FieldPathVisitor pathCheck(fields);
+  prop->getType()->accept(pathCheck);
 
-  FieldGetterVisitor visitor(std::move(propVar), fields);
-  prop->getType()->accept(visitor);
+  auto read = [prop,
+               buffer = &bufItr->second,
+               path = std::vector<uint16_t>(fields.begin(), fields.end())]() mutable -> lang::Value
+  {
+    // the recording holds no value yet
+    if (buffer->empty())
+    {
+      return lang::VariantAccessError {};
+    }
 
-  return visitor.takeResult();
+    Var value;
+    InputStream in(*buffer);
+    ::sen::impl::readFromStream(value, in, *prop->getType());
+
+    FieldGetterVisitor visitor(std::move(value), path);
+    prop->getType()->accept(visitor);
+    return visitor.takeResult();
+  };
+
+  return {std::move(read), &flags_.at(propertyId)};
 }
 
 Var ReplayedObject::senImplGetNextPropertyUntyped(::sen::MemberHash propertyId) const
