@@ -19,6 +19,7 @@
 #include "sen/core/base/assert.h"
 #include "sen/core/base/compiler_macros.h"
 #include "sen/core/base/move_only_function.h"
+#include "sen/core/base/scope_guard.h"
 #include "sen/core/base/span.h"
 #include "sen/core/meta/class_type.h"
 #include "sen/core/meta/var.h"
@@ -112,11 +113,13 @@ int KernelImpl::run(KernelBlockMode blockMode)
   isStopping_ = false;
   requestedExitCode_ = EXIT_SUCCESS;
   blockMode_ = blockMode;
+  const auto startEnds = makeScopeGuard([this]() { isStarting_ = false; });
   {
     const std::scoped_lock gate(stepGateMutex_);
     stepsClosed_ = false;
     flushOwed_ = false;
   }
+  isStarting_ = true;
   {
     Lock lock(usageMutex_);
 
@@ -141,16 +144,25 @@ int KernelImpl::run(KernelBlockMode blockMode)
   setCrashPhase("running");
 
   isRunning_ = true;
+  isStarting_ = false;
 
-  // requestStop ignores a request made before isRunning_ is set, and a component that fails while
-  // the groups come up makes one. Re-reading the states after the flag notices that failure.
+  // requestStop only records a request made while the groups come up, and a component that fails then
+  // makes one. Re-reading the states after the flag stops the kernel for it, also in doNotBlock.
   // Anything that fails later reaches requestStop directly.
   const auto& runners = getRunners();
   const bool aComponentFailed = std::any_of(
     runners.begin(), runners.end(), [](const auto& runner) { return runner->getState() == ComponentState::error; });
   if (aComponentFailed)
   {
+    // a stop asked for before that does not hide the failure
+    requestedExitCode_ = componentFailureExitCode;
     requestStop(componentFailureExitCode);
+  }
+  else if (blockMode == KernelBlockMode::doNotBlock && stopRequested_)
+  {
+    SPDLOG_LOGGER_WARN(getKernelLogger(),
+                       "the kernel was asked to stop while it started with doNotBlock. The request is "
+                       "recorded; shut the kernel down from the thread that started it.");
   }
 
   return applyRunMode(blockMode);
@@ -158,9 +170,13 @@ int KernelImpl::run(KernelBlockMode blockMode)
 
 void KernelImpl::requestStop(int exitCode)
 {
+  bool isUp = false;
   {
     std::unique_lock<std::mutex> lock(stopRequestedConditionMutex_);  // NOSONAR
-    if (!isRunning_ || isStopping_)
+    // read in this order, since run sets the one before it clears the other
+    const bool isComingUp = isStarting_;
+    isUp = isRunning_;
+    if ((!isComingUp && !isUp) || isStopping_)
     {
       return;
     }
@@ -180,6 +196,12 @@ void KernelImpl::requestStop(int exitCode)
   {
     // The step this was asked in is the last. In doNotBlock the embedder may go on stepping.
     closeSteps();
+    return;
+  }
+
+  // The thread that starts the kernel is still at work. Whoever started it shuts it down.
+  if (!isUp)
+  {
     return;
   }
 

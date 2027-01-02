@@ -238,6 +238,7 @@ private:
   bool stepsClosed_ = false;
   bool flushOwed_ = false;
   Executor executor_;
+  std::atomic_bool isStarting_ = false;
   std::atomic_bool isRunning_ = false;
   std::atomic_bool isStopping_ = false;
   std::atomic_bool stopRequested_ = false;

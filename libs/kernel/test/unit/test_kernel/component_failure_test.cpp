@@ -115,8 +115,7 @@ public:
     }
 
     // The unload cases need a shutdown to reach unload, and zero so a non-zero code there can only
-    // come from the failure. The call sits inside the loop because a stop requested while the
-    // kernel is still coming up is dropped, which would leave this waiting forever. See B-165.
+    // come from the failure.
     return api.execLoop(std::chrono::milliseconds(1), [&api] { api.requestKernelStop(0); });
   }
 
