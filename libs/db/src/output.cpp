@@ -40,6 +40,7 @@
 #include <array>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -72,6 +73,9 @@ namespace
 
 constexpr std::size_t workerBulkSize = 128U;
 constexpr std::size_t snapshotPropertiesBaseSize = 512U;
+
+// How long an entry can wait in our buffers before the system gets it.
+constexpr std::chrono::seconds flushPeriod {1};
 
 //--------------------------------------------------------------------------------------------------------------
 // Thread commands
@@ -133,10 +137,11 @@ public:
 
   [[nodiscard]] uint64_t getMaxSize() const { return maxSize_.load(); }
 
+  /// Returns zero when nothing arrives within the timeout.
   template <typename It>
-  [[nodiscard]] size_t dequeue(It itemFirst, size_t max)
+  [[nodiscard]] size_t dequeue(It itemFirst, size_t max, std::chrono::microseconds timeout)
   {
-    return queue_.wait_dequeue_bulk(itemFirst, max);
+    return queue_.wait_dequeue_bulk_timed(itemFirst, max, timeout);
   }
 
 private:
@@ -245,6 +250,19 @@ public:
   }
 
 public:
+  /// Hands the entries written so far to the system, so that they are in the files even if the program
+  /// does not reach our destructor. Only for the thread that writes them.
+  void flushEntries() const
+  {
+    for (auto* file: {dataFile_, indexesFile_, annotationsFile_})
+    {
+      if (fflush(file) != 0)
+      {
+        throwRuntimeError(strerror(errno));
+      }
+    }
+  }
+
   void keyframe(Queue& queue, TimeStamp time, const ObjectInfoList& objects, bool createIndex)
   {
     auto key = makeKeyframe(time, objects);
@@ -628,11 +646,12 @@ private:
 
     // do work
     OpResult result = OpResult::doNotStop;
+    auto nextFlush = std::chrono::steady_clock::now() + flushPeriod;
 
     while (result != OpResult::stop)
     {
-      // get work
-      auto count = queue_.dequeue(batch.begin(), batch.max_size());
+      // get work, or nothing after a while, so that the last entries are flushed too
+      auto count = queue_.dequeue(batch.begin(), batch.max_size(), flushPeriod);
 
       for (std::size_t i = 0U; i < count; ++i)
       {
@@ -672,6 +691,12 @@ private:
 
         // clear the command
         batch[i] = {};  // NOLINT
+      }
+
+      if (const auto now = std::chrono::steady_clock::now(); now >= nextFlush)
+      {
+        archive_->flushEntries();
+        nextFlush = now + flushPeriod;
       }
     }
   }

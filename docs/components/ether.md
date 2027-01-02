@@ -330,9 +330,10 @@ departure.
 
 ## UDP OS buffer sizes
 
-Some operating systems, most notably Linux, place restrictive limits on socket buffer sizes. Raise
-them to at least 8MB before pushing large amounts of UDP traffic through your instance. 8MB is a
-starting point rather than a ceiling, and can go higher.
+Sen asks for a receive buffer of 8MB for each UDP socket that reads data, and the log says once how
+much of it the system gave. Some operating systems, most notably Linux, place restrictive limits on
+socket buffer sizes. Raise them to at least 8MB before pushing large amounts of UDP traffic through
+your instance.
 
 ### Linux
 

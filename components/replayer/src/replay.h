@@ -53,6 +53,7 @@ private:
   void advanceCursor(Duration delta);
   void advanceCursorTo(TimeStamp target);
   void doStop();
+  void removeAllObjects();
   void applyCursor();
   void apply(TimeStamp time, std::monostate value) const;
   void apply(TimeStamp time, const db::End& value);

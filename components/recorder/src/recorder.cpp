@@ -264,9 +264,10 @@ void RecorderImpl::teardown()
   additionsAndRemovalsEnabled_ = false;
   guards_.clear();
   out_.reset();
-  mux_.reset();
+  mux_ = std::make_unique<sen::ObjectMux>();  // a later start subscribes with it
   trackedObjects_.reset();
   sources_.clear();
+  lastKeyframeTime_ = {};  // a later start does not wait a whole period for its first keyframe
 
   sen::components::recorder::getLogger()->debug("{} stopped", getName());
 }

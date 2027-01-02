@@ -106,7 +106,7 @@ private:
 
   void lostExistingProcess(const kernel::ProcessInfo& info);
   kernel::ProcessId processReady(ProcessHandler* process);
-  [[nodiscard]] BusHandler* getHandler(kernel::BusId& busId);
+  [[nodiscard]] BusHandler* getHandler(const kernel::BusId& busId);
   [[nodiscard]] ProcessHandler* getHandler(kernel::ParticipantAddr& participantAddr);
   [[nodiscard]] RuntimeFootprintPortId addRuntimePort(PortKind kind, uint16_t port);
   void removeRuntimePort(RuntimeFootprintPortId& portId);
@@ -197,20 +197,11 @@ private:
 // Inline implementation
 //----------------------------------------------------------------------------------------------------------------------
 
-inline BusHandler* EtherTransport::getHandler(kernel::BusId& busId)
+inline BusHandler* EtherTransport::getHandler(const kernel::BusId& busId)
 {
-  BusHandler* handler;
-  if (SEN_UNLIKELY(busId.userData == nullptr))
-  {
-    handler = localBuses_.find(busId)->second.multicastHandler.get();
-    busId.userData = handler;
-  }
-  else
-  {
-    handler = static_cast<BusHandler*>(busId.userData);
-  }
-
-  return handler;
+  // looked up each time: the bus may have been left, or joined again, since this id was last used
+  const auto itr = localBuses_.find(busId);
+  return itr != localBuses_.end() ? itr->second.multicastHandler.get() : nullptr;
 }
 
 inline ProcessHandler* EtherTransport::getHandler(kernel::ParticipantAddr& participantAddr)
@@ -242,7 +233,10 @@ inline void EtherTransport::sendTo(kernel::ParticipantAddr& to,
       }
       else
       {
-        getHandler(busId)->broadcast(std::move(data));
+        if (auto* handler = getHandler(busId); handler != nullptr)
+        {
+          handler->broadcast(std::move(data));
+        }
       }
     }
     break;
@@ -306,7 +300,10 @@ inline void EtherTransport::sendTo(kernel::ParticipantAddr& to,
       }
       else
       {
-        getHandler(busId)->broadcast(std::move(data1), std::move(data2));
+        if (auto* handler = getHandler(busId); handler != nullptr)
+        {
+          handler->broadcast(std::move(data1), std::move(data2));
+        }
       }
     }
     break;

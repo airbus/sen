@@ -26,6 +26,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -100,14 +101,22 @@ std::shared_ptr<::sen::impl::ProxyObject> ProxyManager::getOrCreateProxy(const O
 {
   if (auto existing = owner_.lookUpProxyByObjectId(id))
   {
-    if (auto* remote = existing->asRemoteObject())
+    auto* remote = existing->asRemoteObject();
+    if (remote == nullptr)
     {
-      if (auto participant = remote->getParticipant().lock())
-      {
-        participant->finishObjectResolution(id);
-      }
+      return existing;
     }
-    return existing;
+
+    // a proxy whose connection is gone is not given out again
+    if (auto participant = remote->getParticipant().lock())
+    {
+      participant->finishObjectResolution(id);
+
+      // show the values that it has just received
+      const std::lock_guard lock(*existing);
+      existing->drainInputs();
+      return existing;
+    }
   }
 
   ProxyMaker maker(&workQueue_, proxiesPrefix_, owner_.getId());
@@ -152,15 +161,25 @@ void ProxyManager::processPendingActions()
 
   const auto count = pendingActions_.try_dequeue_bulk(actions.begin(), actions.size());
 
+  // the objects this drain has removed and not yet told of
+  std::unordered_set<ObjectId> removedHere;
+
   for (std::size_t i = 0U; i < count; ++i)
   {
     std::visit(
       Overloaded {
-        [this](const ObjectAddition& addition)
+        [this, &removedHere](const ObjectAddition& addition)
         {
           // do not add repeated objects
           if (const auto id = getObjectId(addition); presentProxiesList_.find(id) == presentProxiesList_.end())
           {
+            // an object removed in this drain and added again: listeners hear of the removal first
+            if (removedHere.count(id) != 0U)
+            {
+              notifyGathered();
+              removedHere.clear();
+            }
+
             // create and store the proxy
             if (auto proxy = getOrCreateProxy(id, addition); proxy != nullptr)
             {
@@ -174,42 +193,46 @@ void ProxyManager::processPendingActions()
 
               // mark it as recently added for later notification
               recentlyAddedObjects_.push_back(discovery);
-
-              // remove it from the proxies to delete, if present
-              additionsToDelete_.erase(id);
             }
           }
         },
-        [this](const ObjectRemoval& removal)
+        [this, &removedHere](const ObjectRemoval& removal)
         {
-          // try to find a proxy, and remove it if present
-          presentProxiesList_.erase(removal.objectid);
-
-          // remove it from presentObjects_
+          // only its owner removes an object
           if (const auto presentObjectsItr = presentObjects_.find(removal.objectid);
-              presentObjectsItr != presentObjects_.end())
+              presentObjectsItr != presentObjects_.end() &&
+              getObjectOwnerId(presentObjectsItr->second) == removal.ownerId)
           {
-            additionsToDelete_.insert(*presentObjectsItr);
+            presentProxiesList_.erase(removal.objectid);
+            additionsToDelete_.push_back(presentObjectsItr->second);
             presentObjects_.erase(presentObjectsItr);
 
             // add it to recentlyDeleted for later notification
             recentlyDeletedObjects_.push_back(removal);
+            removedHere.insert(removal.objectid);
           }
         },
       },
       actions[i]);
   }
 
+  notifyGathered();
+}
+
+void ProxyManager::notifyGathered()
+{
   // notify additions
   if (!recentlyAddedObjects_.empty())
   {
     notifyObjectsAdded(recentlyAddedObjects_);
+    recentlyAddedObjects_.clear();
   }
 
   // notify removals
   if (!recentlyDeletedObjects_.empty())
   {
     notifyObjectsRemoved(recentlyDeletedObjects_);
+    recentlyDeletedObjects_.clear();
   }
 }
 

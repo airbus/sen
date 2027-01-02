@@ -17,6 +17,10 @@
 // sen
 #include "sen/core/base/compiler_macros.h"
 
+// std
+#include <filesystem>
+#include <system_error>
+
 namespace replayer::test
 {
 
@@ -35,6 +39,14 @@ public:
   using DummyReplayObjBase::DummyReplayObjBase;
   ~DummyReplayObjImpl() override = default;
 };
+
+/// Moves an archive that a replay has open. Returns false where the system does not allow that.
+[[nodiscard]] inline bool moveArchive(const std::filesystem::path& from, const std::filesystem::path& to)
+{
+  std::error_code error;
+  std::filesystem::rename(from, to, error);
+  return !error;
+}
 
 }  // namespace replayer::test
 

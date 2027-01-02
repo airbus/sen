@@ -164,6 +164,9 @@ public:
 
     /// Buffered updates for the object
     std::vector<BufferedObjectUpdate> updates;
+
+    /// True if no interest held the object when it was published, so its updates did not reach us before.
+    bool wasAway = false;
   };
 
   using ObjectIdToBufferedData = std::unordered_map<ObjectId, BufferedObjectData>;
@@ -173,7 +176,10 @@ public:
   void addUpdatesIfNeeded(const ObjectUpdateMessage& message);
 
   /// Stores the initial state of the object and enables its monitoring.
-  void startMonitoring(const ObjectAdded& addition, Transport& transport, std::function<void()>&& timeoutCallback);
+  void startMonitoring(const ObjectAdded& addition,
+                       bool wasAway,
+                       Transport& transport,
+                       std::function<void()>&& timeoutCallback);
 
   /// Stores the dynamic state of the object in the buffer
   void setDynamicProperties(const ObjectState& objState);
@@ -190,6 +196,10 @@ public:
   /// Applies any stored initial state and received updates, if any.
   /// Erases the associated data and stops monitoring the object.
   void applyStateAndStopMonitoring(sen::impl::RemoteObject& proxy, Transport& transport);
+
+  /// The requested state and the newer updates in one update, if the object was away. For proxies that
+  /// were there before it came back.
+  [[nodiscard]] std::optional<BufferedObjectUpdate> getMissedUpdate(ObjectId objectId) const;
 
   /// Returns the static state of the object, finding it using its object id. Returns nullptr if the object has not been
   /// found among the monitored objects
@@ -233,7 +243,8 @@ public:
   void sendEventsUnicast(BestEffortBufferList&& events, ObjectOwnerId owner);
   void sendEventsMulticast(BestEffortBufferList&& events, ObjectOwnerId owner);
   void sendEventsConfirmed(MemBlockPtr events, ObjectOwnerId owner);
-  /// Completes resolution when a previously created proxy satisfies another interest.
+  /// Completes resolution when a previously created proxy satisfies another interest. Gives the live proxies what
+  /// they missed while the object was away.
   void finishObjectResolution(ObjectId objectId);
 
 public:  // implements Participant
@@ -264,6 +275,8 @@ private:
   std::shared_ptr<::sen::impl::RemoteObject> startTrackingProxy(const ClassType& proxyClass,
                                                                 ::sen::impl::RemoteObjectInfo&& info);
   void stopTrackingProxy(ObjectId objectId);
+  /// True if an interest of ours holds the object. Needs usageMutex_.
+  [[nodiscard]] bool isHeld(ObjectId objectId) const;
   void proxyAboutToBeDeleted(::sen::impl::RemoteObject* proxy);
   void sendUpdates(ObjectOwnerId ownerId,
                    const NativeObject* object,
@@ -396,6 +409,9 @@ private:
 
   /// Objects that are left out because their first values could not be read
   std::unordered_set<ObjectId> unreadableObjects_;
+
+  /// The objects that each of our started interests holds. Guarded by usageMutex_.
+  std::unordered_map<InterestId, std::unordered_set<ObjectId>> heldObjects_;
 
   /// Caches property counts per meta-type. Used when transferring object states between remote participants
   std::unordered_map<MemberHash, PropertyCount> classIdToPropertyCountMap_;

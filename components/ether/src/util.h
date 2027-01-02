@@ -97,6 +97,17 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
                               const Configuration& config,
                               spdlog::logger* logger);
 
+/// The receive room asked for each UDP socket that reads ether's data, in bytes.
+constexpr int askedReceiveRoom = 8 * 1024 * 1024;
+
+/// The send room asked for each UDP socket that sends ether's data, in bytes. A UDP datagram is at most
+/// 65,507 bytes over IPv4, so it takes any.
+constexpr int askedSendRoom = 64 * 1024;
+
+/// Asks the system for askedReceiveRoom and askedSendRoom for a UDP socket that carries ether's data, where the
+/// socket has less, and logs what was given. A refusal leaves the socket's room as it was.
+void askForSocketRoom(asio::ip::udp::socket& socket, spdlog::logger* logger);
+
 void configureTcpSocket(asio::ip::tcp::socket& socket, const Configuration& config);
 
 /// Windows reports a datagram that nobody took as an error of a later read of the socket it was sent from. This ends

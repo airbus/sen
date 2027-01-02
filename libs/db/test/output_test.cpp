@@ -21,7 +21,12 @@
 #include <gtest/gtest.h>
 
 // std
+#include <chrono>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <ios>
+#include <thread>
 #include <utility>
 
 namespace sen::db::test
@@ -53,6 +58,47 @@ TEST(OutputTest, CreatesArchiveFiles)
   EXPECT_TRUE(std::filesystem::exists(archivePath / "types"));
   EXPECT_TRUE(std::filesystem::exists(archivePath / "runtime"));
   EXPECT_TRUE(std::filesystem::exists(archivePath / "indexes"));
+}
+
+/// @test
+/// Hands an entry to the system soon after it was written, with nothing behind it and the archive still
+/// open, so that a program that ends early leaves the entry in its files.
+/// @requirements(SEN-364)
+TEST(OutputTest, AnEntryReachesTheFilesWhileTheArchiveIsOpen)
+{
+  constexpr std::chrono::seconds longEnough {20};
+  TempDir tempDir;
+
+  auto kernel = sen::kernel::TestKernel::fromYamlString("");
+
+  OutSettings settings;
+  settings.name = "test";
+  settings.folder = tempDir.path().string();
+  settings.indexKeyframes = true;
+
+  const auto archivePath = tempDir.path() / settings.name;
+
+  // Opened each time: the size in the folder's listing can be an old one while another handle writes.
+  const auto sizeOf = [&archivePath](const char* name)
+  { return static_cast<std::int64_t>(std::ifstream(archivePath / name, std::ios::binary | std::ios::ate).tellg()); };
+
+  Output output(std::move(settings), []() {});
+  const auto runtimeAtTheStart = sizeOf("runtime");
+  const auto indexesAtTheStart = sizeOf("indexes");
+  ASSERT_GT(runtimeAtTheStart, 0);
+  ASSERT_GT(indexesAtTheStart, 0);
+
+  output.keyframe(kernel.getTime(), {});
+
+  const auto deadline = std::chrono::steady_clock::now() + longEnough;
+  while ((sizeOf("runtime") == runtimeAtTheStart || sizeOf("indexes") == indexesAtTheStart) &&
+         std::chrono::steady_clock::now() < deadline)
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+
+  EXPECT_GT(sizeOf("runtime"), runtimeAtTheStart);
+  EXPECT_GT(sizeOf("indexes"), indexesAtTheStart);
 }
 
 /// @test

@@ -23,6 +23,8 @@
 // std
 #include <memory>
 #include <mutex>
+#include <unordered_map>
+#include <vector>
 
 namespace sen::kernel::impl
 {
@@ -60,6 +62,7 @@ public:  // actions towards participants
 public:  // implements ObjectProvider (public methods)
   void addListener(ObjectProviderListener* listener, bool notifyAboutExistingObjects) override;
   void removeListener(ObjectProviderListener* listener, bool notifyAboutExistingObjects) override;
+  void replaceListener(ObjectProviderListener* oldListener, ObjectProviderListener* newListener) override;
   [[nodiscard]] bool hasListener(ObjectProviderListener* listener) const noexcept override;
   [[nodiscard]] bool hasListeners() const noexcept override;
 
@@ -77,6 +80,7 @@ private:
   [[nodiscard]] std::shared_ptr<::sen::impl::ProxyObject> getOrCreateProxy(ObjectId id,
                                                                            const ObjectAddition& discovery) const;
   void processPendingActions();
+  void notifyGathered();
 
 private:
   using Lock = std::scoped_lock<std::recursive_mutex>;
@@ -91,7 +95,7 @@ private:
   std::vector<ObjectAddition> recentlyAddedObjects_;
   std::unordered_map<ObjectId, ObjectAddition> presentObjects_;
   std::unordered_map<ObjectId, std::shared_ptr<::sen::impl::ProxyObject>> presentProxiesList_;
-  std::unordered_map<ObjectId, ObjectAddition> additionsToDelete_;
+  std::vector<ObjectAddition> additionsToDelete_;
   mutable std::recursive_mutex listenersMutex_;
   moodycamel::ConcurrentQueue<Action> pendingActions_;
 };
@@ -112,6 +116,13 @@ inline void ProxyManager::removeListener(ObjectProviderListener* listener, bool 
   // protect the call with a mutex
   Lock listenersLock(listenersMutex_);
   ObjectProvider::removeListener(listener, notifyAboutExistingObjects);
+}
+
+inline void ProxyManager::replaceListener(ObjectProviderListener* oldListener, ObjectProviderListener* newListener)
+{
+  // protect the call with a mutex
+  Lock listenersLock(listenersMutex_);
+  ObjectProvider::replaceListener(oldListener, newListener);
 }
 
 inline void ProxyManager::notifyObjectsAdded(const ObjectAdditionList& additions)

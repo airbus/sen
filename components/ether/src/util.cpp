@@ -19,12 +19,14 @@
 #include <asio/ip/multicast.hpp>
 #include <asio/ip/tcp.hpp>
 #include <asio/ip/udp.hpp>
+#include <asio/socket_base.hpp>
 
 // spdlog
 #include <spdlog/logger.h>
 
 // std
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <stdexcept>
 #include <tuple>
@@ -42,6 +44,66 @@ namespace sen::components::ether
 {
 
 std::shared_ptr<spdlog::logger> getLogger() { return kernel::KernelApi::getOrCreateLogger("ether"); }
+
+namespace
+{
+
+#if defined(__linux__)
+constexpr const char* moreReceiveRoom = " (net.core.rmem_max set to 8388608 gives all of it)";
+#elif defined(__APPLE__)
+constexpr const char* moreReceiveRoom = " (kern.ipc.maxsockbuf sets the most the system gives)";
+#else
+constexpr const char* moreReceiveRoom = "";
+#endif
+
+// Every socket asks alike and a stock system answers alike, so the answer is told once for the process.
+std::atomic<bool> receiveRoomTold {false};
+
+}  // namespace
+
+void askForSocketRoom(asio::ip::udp::socket& socket, spdlog::logger* logger)
+{
+  asio::error_code error;
+
+  // A stock macOS gives a UDP socket 9,216 bytes to send with, and refuses a larger datagram.
+  asio::socket_base::send_buffer_size sendRoom;
+  std::ignore = socket.get_option(sendRoom, error);
+  if (!error && sendRoom.value() < askedSendRoom)
+  {
+    std::ignore = socket.set_option(asio::socket_base::send_buffer_size(askedSendRoom), error);
+    std::ignore = socket.get_option(sendRoom, error);
+  }
+
+  if (!error)
+  {
+    logger->debug("UDP socket send buffer: {} bytes asked, {} given", askedSendRoom, sendRoom.value());
+  }
+
+  asio::socket_base::receive_buffer_size room;
+  std::ignore = socket.get_option(room, error);
+
+  // Asking for less than the socket has would lower its room on macOS, so a socket with enough is left as it is.
+  if (!error && room.value() < askedReceiveRoom)
+  {
+    std::ignore = socket.set_option(asio::socket_base::receive_buffer_size(askedReceiveRoom), error);
+    std::ignore = socket.get_option(room, error);
+  }
+
+  if (error)
+  {
+    logger->debug("could not read the size of the receive buffer of a UDP socket: {}", error.message());
+    return;
+  }
+
+  logger->debug("UDP socket receive buffer: {} bytes asked, {} given", askedReceiveRoom, room.value());
+  if (!receiveRoomTold.exchange(true))
+  {
+    logger->info("UDP sockets that read data ask for a receive buffer of {} bytes and are given {}{}",
+                 askedReceiveRoom,
+                 room.value(),
+                 room.value() < askedReceiveRoom ? moreReceiveRoom : "");
+  }
+}
 
 std::vector<asio::ip::tcp::endpoint> orderEndpoints(const BeamInfo& beam,
                                                     uint32_t ownHostId,

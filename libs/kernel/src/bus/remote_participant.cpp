@@ -343,15 +343,20 @@ void UpdatesBufferStorage::addUpdatesIfNeeded(const ObjectUpdateMessage& message
 }
 
 void UpdatesBufferStorage::startMonitoring(const ObjectAdded& addition,
+                                           bool wasAway,
                                            Transport& transport,
                                            std::function<void()>&& timeoutCallback)
 {
   // only start one timer per object (we can receive the same addition for different interests in the
   // remoteObjectsPublished message)
-  if (data_.find(addition.id) == data_.end())
+  if (const auto itr = data_.find(addition.id); itr != data_.end())
+  {
+    itr->second.wasAway = itr->second.wasAway || wasAway;
+  }
+  else
   {
     const auto timerId = transport.startTimer(remoteObjectResolutionTimeout, std::move(timeoutCallback));
-    data_.emplace(addition.id, BufferedObjectData {timerId, addition, {}, {}});
+    data_.emplace(addition.id, BufferedObjectData {timerId, addition, {}, {}, wasAway});
   }
 }
 
@@ -405,6 +410,36 @@ void UpdatesBufferStorage::applyStateAndStopMonitoring(sen::impl::RemoteObject& 
 
     stopMonitoring(proxy.getId(), transport);
   }
+}
+
+std::optional<UpdatesBufferStorage::BufferedObjectUpdate> UpdatesBufferStorage::getMissedUpdate(ObjectId objectId) const
+{
+  const auto itr = data_.find(objectId);
+  if (itr == data_.end() || !itr->second.wasAway)
+  {
+    return std::nullopt;
+  }
+
+  const auto& dynamicState = itr->second.dynamicState;
+  const auto& state = dynamicState.state.asVector();
+
+  // properties are written one after the other, so the updates can follow the state
+  // one with the time of the state counts too: a cycle can commit twice, both with the same time
+  BufferedObjectUpdate result {dynamicState.timestamp, {state.begin(), state.end()}};
+  for (const auto& update: itr->second.updates)
+  {
+    if (update.time >= dynamicState.timestamp)
+    {
+      result.buffer.insert(result.buffer.end(), update.buffer.begin(), update.buffer.end());
+      result.time = update.time;
+    }
+  }
+
+  if (result.buffer.empty())
+  {
+    return std::nullopt;
+  }
+  return result;
 }
 
 const ObjectAdded* UpdatesBufferStorage::getStaticState(const ObjectId& id) const noexcept
@@ -467,6 +502,7 @@ void RemoteParticipant::leaveBus() noexcept
 void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std::shared_ptr<Interest> interest)
 {
   Lock usageLock(usageMutex_);
+  heldObjects_.try_emplace(interest->getId());
 
   InterestStarted msg {interest->getQueryString(), interest->getId().get()};
 
@@ -598,6 +634,7 @@ const RemoteParticipant::PropertyCount& RemoteParticipant::getOrComputePropertyC
 void RemoteParticipant::localInterestStopped(const LocalParticipant& source, InterestId interestId)
 {
   Lock usageLock(usageMutex_);
+  heldObjects_.erase(interestId);
   const auto interestIdVal = interestId.get();
 
   logger_->debug(
@@ -892,15 +929,53 @@ void RemoteParticipant::rcvObjectUpdate(const ObjectUpdateMessage& message)
   }
 }
 
+bool RemoteParticipant::isHeld(ObjectId objectId) const
+{
+  return std::any_of(heldObjects_.begin(),
+                     heldObjects_.end(),
+                     [objectId](const auto& entry) { return entry.second.count(objectId) != 0U; });
+}
+
 void RemoteParticipant::finishObjectResolution(ObjectId objectId)
 {
   Lock lock(usageMutex_);
-  if (const auto it = trackedProxies_.find(objectId);
-      it != trackedProxies_.end() &&
-      std::any_of(it->second->begin(), it->second->end(), [](const auto& proxy) { return !proxy.expired(); }))
+  const auto itr = trackedProxies_.find(objectId);
+  if (itr == trackedProxies_.end())
   {
-    monitoredObjects_.stopMonitoring(objectId, session_->getTransport());
+    return;
   }
+
+  // collected first: a proxy that ends here leaves the list
+  std::vector<std::shared_ptr<::sen::impl::RemoteObject>> proxies;
+  for (const auto& elem: *itr->second)
+  {
+    if (auto proxy = elem.lock())
+    {
+      proxies.push_back(std::move(proxy));
+    }
+  }
+
+  if (proxies.empty())
+  {
+    return;
+  }
+
+  if (const auto missed = monitoredObjects_.getMissedUpdate(objectId))
+  {
+    for (const auto& proxy: proxies)
+    {
+      try
+      {
+        proxy->propertyUpdatesReceived(missed->buffer, missed->time);
+      }
+      catch (const std::exception& err)
+      {
+        logger_->error(
+          "RP {}: a value of the object '{}' cannot be read: {}", getDebugName(), proxy->getName(), err.what());
+      }
+    }
+  }
+  monitoredObjects_.stopMonitoring(objectId, session_->getTransport());
 }
 
 void RemoteParticipant::rcvMethodCall(TransportMode mode, InputStream& in)
@@ -1235,6 +1310,7 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
   for (const auto& interestObjectsRemoval: msg.removals)
   {
     const InterestId interestId(interestObjectsRemoval.interestId);
+    const auto held = heldObjects_.find(interestId);
 
     std::vector<ObjectRemoval> removals;
     removals.reserve(interestObjectsRemoval.ids.size());
@@ -1244,7 +1320,18 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
       ObjectRemoval removal;
       removal.interestId = interestId;
       removal.objectid = ObjectId(elem);
+      removal.ownerId = ownerAddress_.id;
       removals.push_back(removal);
+
+      if (held != heldObjects_.end())
+      {
+        held->second.erase(removal.objectid);
+      }
+
+      if (!unreadableObjects_.empty() && !isHeld(removal.objectid))
+      {
+        unreadableObjects_.erase(removal.objectid);
+      }
     }
 
     logger_->debug("RP {}: processing remotely removed objects", getDebugName());
@@ -1471,25 +1558,11 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
 {
   bool repeated = false;
 
-  // see if we know any object with the same name
-  for (const auto& [id, obj]: knownLocalObjects_)
+  // the bus knows the names of all our objects, those that this participant knows among them
+  if (const auto registrationTime = bus_->isObjectNameUsedLocally(object.name); registrationTime.has_value())
   {
-    if (obj->getName() == object.name)
-    {
-      repeated = true;
-      rejectionResponse.rejections.push_back({object.id, interestId, RepeatedName {obj->getRegistrationTime()}});
-      break;
-    }
-  }
-
-  if (!repeated)
-  {
-    // we also ask the bus, in case there's any object with the same name
-    if (const auto registrationTime = bus_->isObjectNameUsedLocally(object.name); registrationTime.has_value())
-    {
-      repeated = true;
-      rejectionResponse.rejections.push_back({object.id, interestId, RepeatedName {registrationTime.value()}});
-    }
+    repeated = true;
+    rejectionResponse.rejections.push_back({object.id, interestId, RepeatedName {registrationTime.value()}});
   }
 
   // we reject the object if the types are incompatible.
@@ -1521,11 +1594,18 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
       // erase stored data for the object
       us->monitoredObjects_.eraseMonitoredData(id);
 
+      // the owner stops sending the object for all our interests
+      for (auto& [interest, objects]: us->heldObjects_)
+      {
+        objects.erase(id);
+      }
+
       // send object rejection (reason: timeout)
       us->sendControlMessage(us->getRemoteAddress(ownerId), PublicationRejection {{{id, interestId, Timeout {}}}});
     };
 
-    monitoredObjects_.startMonitoring(object, session_->getTransport(), std::move(timeoutCallback));
+    const bool wasAway = !isHeld(object.id);
+    monitoredObjects_.startMonitoring(object, wasAway, session_->getTransport(), std::move(timeoutCallback));
 
     additions.emplace_back(object.id);
   }
@@ -1593,6 +1673,15 @@ void RemoteParticipant::objectsStateResponse(const ObjectsStateResponse& msg)
       else if (auto discovery = makeRemoteObjectDiscoveryFromProxy(objectState.id, interestId))
       {
         additions.emplace_back(std::move(discovery).value());
+      }
+    }
+
+    // an answer can come after its interest has ended
+    if (const auto held = heldObjects_.find(InterestId(interestId)); held != heldObjects_.end())
+    {
+      for (const auto& addition: additions)
+      {
+        held->second.insert(getObjectId(addition));
       }
     }
 
@@ -2025,18 +2114,27 @@ std::shared_ptr<::sen::impl::RemoteObject> RemoteParticipant::startTrackingProxy
     remotes = mapItr->second;
   }
 
+  std::shared_ptr<::sen::impl::RemoteObject> otherProxy;
+  for (const auto& elem: *remotes)
+  {
+    if (otherProxy = elem.lock(); otherProxy)
+    {
+      break;
+    }
+  }
+
   // if we already have a proxy for this object, we take the initial state out of it.
   // otherwise, we take it from what we have received so far
-  if (!remotes->empty())
+  if (otherProxy)
   {
-    if (const auto otherProxy = remotes->front().lock())
+    finishObjectResolution(proxy->getId());
     {
       // The source is live and the session thread can be inside propertyUpdatesReceived on it.
       // rcvObjectUpdate already takes these two in this order.
       const std::lock_guard otherLock(*otherProxy);
       proxy->copyStateFrom(*otherProxy);
     }
-    monitoredObjects_.stopMonitoring(proxy->getId(), session_->getTransport());
+    proxy->drainInputs();  // the copy can hold values that the other proxy does not show yet
   }
   else
   {

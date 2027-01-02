@@ -87,6 +87,9 @@ component publishes. Those objects offer an interface to control and monitor the
 --8<-- "snippets/recorder.stl"
 ```
 
+A recording that was stopped can start again. It then writes to a new folder, with a number after
+its name: `kernel_recording_1` in the example above.
+
 ## Inspecting the recorded data
 
 Recordings are stored in their own folder. Those folders contain multiple files that store different

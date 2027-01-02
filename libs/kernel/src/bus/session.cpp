@@ -56,11 +56,16 @@ Session::Session(SessionManager* owner,
   , kernel_(kernel)
   , logger_(KernelImpl::getKernelLogger())
 {
-  transport_->start(this);
 }
 
 Session::~Session()
 {
+  // Nobody has been told about a session whose transport did not start.
+  if (!started_)
+  {
+    return;
+  }
+
   auto guard = owner_->makeDeletionGuard(this);
 
   transport_->stop();
@@ -70,6 +75,12 @@ Session::~Session()
   {
     closeBus(buses_.begin()->second.get());
   }
+}
+
+void Session::start()
+{
+  transport_->start(this);
+  started_ = true;
 }
 
 void Session::lock() { busesMutex_.lock(); }

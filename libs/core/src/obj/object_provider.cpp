@@ -8,6 +8,7 @@
 #include "sen/core/obj/object_provider.h"
 
 // sen
+#include "sen/core/base/compiler_macros.h"
 #include "sen/core/obj/detail/proxy_object.h"
 
 // xenium
@@ -16,6 +17,7 @@
 #include <xenium/reclamation/generic_epoch_based.hpp>
 
 // std
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <tuple>
@@ -23,6 +25,59 @@
 
 namespace sen
 {
+
+//--------------------------------------------------------------------------------------------------------------
+// Helpers
+//--------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+
+class ListenerWalk;
+
+/// The walk that this thread is in, if any. A callback can begin another one inside it.
+thread_local ListenerWalk* innermostWalk = nullptr;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+/// A walk of this thread over the listeners of a provider, to tell them of a change. A listener that a callback adds
+/// meanwhile hears of all the present objects at once. The walk must not tell it of the change once more.
+class ListenerWalk final
+{
+public:
+  SEN_NOCOPY_NOMOVE(ListenerWalk)
+
+public:
+  explicit ListenerWalk(const ObjectProvider* provider) noexcept: provider_(provider), outer_(innermostWalk)
+  {
+    innermostWalk = this;
+  }
+
+  ~ListenerWalk() { innermostWalk = outer_; }
+
+public:
+  [[nodiscard]] bool isUpToDate(const ObjectProviderListener* listener) const noexcept
+  {
+    return std::find(upToDate_.begin(), upToDate_.end(), listener) != upToDate_.end();
+  }
+
+  /// Marks a listener that hears of all the present objects of the provider.
+  static void setUpToDate(const ObjectProvider* provider, const ObjectProviderListener* listener)
+  {
+    for (auto* walk = innermostWalk; walk != nullptr; walk = walk->outer_)
+    {
+      if (walk->provider_ == provider)
+      {
+        walk->upToDate_.push_back(listener);
+      }
+    }
+  }
+
+private:
+  const ObjectProvider* provider_;
+  ListenerWalk* outer_;
+  std::vector<const ObjectProviderListener*> upToDate_;
+};
+
+}  // namespace
 
 //--------------------------------------------------------------------------------------------------------------
 // ObjectProviderListener
@@ -148,6 +203,7 @@ void ObjectProvider::addListener(ObjectProviderListener* listener, bool notifyAb
 
     if (notifyAboutExistingObjects)
     {
+      ListenerWalk::setUpToDate(this, listener);
       notifyAddedOnExistingObjects(listener);
     }
 
@@ -174,17 +230,25 @@ void ObjectProvider::listenerDeleted(ObjectProviderListener* listener) { listene
 
 void ObjectProvider::notifyObjectsAdded(const ObjectAdditionList& additions)
 {
+  const ListenerWalk walk(this);
   for (auto* listener: *listeners_)
   {
-    callOnObjectsAdded(listener, additions);
+    if (!walk.isUpToDate(listener))
+    {
+      callOnObjectsAdded(listener, additions);
+    }
   }
 }
 
 void ObjectProvider::notifyObjectsRemoved(const ObjectRemovalList& removals)
 {
+  const ListenerWalk walk(this);
   for (auto* listener: *listeners_)
   {
-    callOnObjectsRemoved(listener, removals);
+    if (!walk.isUpToDate(listener))
+    {
+      callOnObjectsRemoved(listener, removals);
+    }
   }
 }
 

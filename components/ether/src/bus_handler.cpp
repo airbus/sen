@@ -245,6 +245,7 @@ BusHandler::BusHandler(uint32_t sessionId,
 
   endpoint_ = asio::ip::udp::endpoint(group, config.busConfig.multicastPort);
   configureMulticastSocket(socket_, endpoint_, config.networkDevice, config, logger_.get());
+  askForSocketRoom(socket_, logger_.get());
 
   // start reading
   readBuffer_.resize(kernel::maxBestEffortMessageSize);
@@ -324,6 +325,12 @@ void BusHandler::readMessage()
 
   auto cb = [us = shared_from_this(), buffer = std::move(nextBuffer)](const auto& err, auto bytesReceived) mutable
   {
+    // the bus was left while this message waited
+    if (!us->socket_.is_open())
+    {
+      return;
+    }
+
     if (err)
     {
       // log only if we get a strange error

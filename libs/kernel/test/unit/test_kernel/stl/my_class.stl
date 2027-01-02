@@ -6,6 +6,9 @@ class MyClass
   // can be set by others
   var prop : i32;
 
+  // can be set apart from the other
+  var note : i32;
+
   // fired when something happened
   event somethingHappened();
 

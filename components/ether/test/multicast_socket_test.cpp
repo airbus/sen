@@ -15,21 +15,27 @@
 #include "stl/configuration.stl.h"
 #include "util.h"
 
+#include <asio/buffer.hpp>
+#include <asio/error_code.hpp>
 #include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
 #include <asio/ip/multicast.hpp>
 #include <asio/ip/udp.hpp>
+#include <asio/socket_base.hpp>
 #include <gtest/gtest.h>
 #include <spdlog/logger.h>
 #include <spdlog/sinks/null_sink.h>
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <future>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 namespace sen::components::ether
 {
@@ -155,6 +161,55 @@ TEST(MulticastBeamer, GoesOnWhenItsBeamsCannotBeSent)
   EXPECT_TRUE(result.wentOn) << result.error;
   // some 30 waits and 30 sends run in 300 ms; the waits alone stay below 40
   EXPECT_GT(result.handlersRun, 40U);
+}
+
+/// @test
+/// A socket that reads ether's data is given more receive room than a fresh socket has.
+TEST(MulticastSocketTest, AReadingSocketGetsMoreReceiveRoom)
+{
+  asio::io_context io;
+  asio::ip::udp::socket fresh(io, asio::ip::udp::v4());
+  asio::socket_base::receive_buffer_size stock;
+  fresh.get_option(stock);
+  if (stock.value() >= askedReceiveRoom)
+  {
+    GTEST_SKIP() << "a fresh socket already has " << stock.value() << " bytes of receive room";
+  }
+
+  asio::ip::udp::socket socket(io, asio::ip::udp::v4());
+  auto sink = std::make_shared<spdlog::sinks::null_sink_mt>();
+  spdlog::logger logger("multicast_socket_test", sink);
+  askForSocketRoom(socket, &logger);
+
+  asio::socket_base::receive_buffer_size given;
+  socket.get_option(given);
+  EXPECT_GT(given.value(), stock.value());
+}
+
+/// @test
+/// A socket that sends ether's data can send the largest datagram, also where the system starts it with the
+/// 9,216 bytes of send room a stock macOS gives.
+TEST(MulticastSocketTest, ASendingSocketHasRoomForTheLargestDatagram)
+{
+  constexpr int stockMacSendRoom = 9216;
+  constexpr int largestDatagram = 65507;
+
+  asio::io_context io;
+  asio::ip::udp::socket socket(io, asio::ip::udp::v4());
+  socket.set_option(asio::socket_base::send_buffer_size(stockMacSendRoom));
+  auto sink = std::make_shared<spdlog::sinks::null_sink_mt>();
+  spdlog::logger logger("multicast_socket_test", sink);
+  askForSocketRoom(socket, &logger);
+
+  asio::socket_base::send_buffer_size given;
+  socket.get_option(given);
+  EXPECT_GE(given.value(), largestDatagram);
+
+  asio::ip::udp::socket receiver(io, asio::ip::udp::endpoint(asio::ip::address_v4::loopback(), 0));
+  const std::vector<uint8_t> datagram(largestDatagram);
+  asio::error_code error;
+  std::ignore = socket.send_to(asio::buffer(datagram), receiver.local_endpoint(), 0, error);
+  EXPECT_FALSE(error) << error.message();
 }
 
 }  // namespace
