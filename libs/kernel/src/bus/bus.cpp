@@ -66,6 +66,10 @@ Bus::Bus(std::string_view name, BusId id, Session* session, CustomTypeRegistry& 
 Bus::~Bus()
 {
   Lock lock(remotesMutex_);
+  for (const auto& [id, remote]: remotes_)
+  {
+    remote->leaveBus();
+  }
   remotes_.clear();
 }
 

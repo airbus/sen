@@ -442,8 +442,7 @@ RemoteParticipant::RemoteParticipant(ProcessInfo processInfo, ParticipantAddr ad
 
 RemoteParticipant::~RemoteParticipant()
 {
-  bus_->remoteSubscriberRemoved(this, false);
-  bus_->remoteParticipantRemoved(this);
+  leaveBus();
 
   while (!trackedProxies_.empty())
   {
@@ -452,6 +451,17 @@ RemoteParticipant::~RemoteParticipant()
 
   // objects that never got a proxy
   monitoredObjects_.stopAll(session_->getTransport());
+}
+
+void RemoteParticipant::leaveBus() noexcept
+{
+  if (!std::exchange(onBus_, false))
+  {
+    return;
+  }
+
+  bus_->remoteSubscriberRemoved(this, false);
+  bus_->remoteParticipantRemoved(this);
 }
 
 void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std::shared_ptr<Interest> interest)
@@ -1805,9 +1815,19 @@ RemoteParticipant::createProxyMaker(const std::string& name,
                                     MaybeConstTypeHandle<ClassType> proxyClass,
                                     MaybeConstTypeHandle<ClassType> writerSchema)
 {
-  return [this, name, id, proxyClassType = proxyClass.value(), writerSchema](
-           ::sen::impl::WorkQueue* workQueue, const std::string& localPrefix, ObjectOwnerId ownerId)
+  // The maker runs later, on the thread of a component, and the object it makes can be kept for long.
+  // This participant can be gone by then.
+  return [us = weak_from_this(), name, id, proxyClassType = proxyClass.value(), writerSchema](
+           ::sen::impl::WorkQueue* workQueue,
+           const std::string& localPrefix,
+           ObjectOwnerId ownerId) -> std::shared_ptr<::sen::impl::RemoteObject>
   {
+    const auto participant = us.lock();
+    if (!participant)
+    {
+      return nullptr;
+    }
+
     std::string localName;
     if (localPrefix.empty())
     {
@@ -1820,21 +1840,27 @@ RemoteParticipant::createProxyMaker(const std::string& name,
       localName.append(name);
     }
 
-    auto deletionFunc = [this](auto instance) { proxyAboutToBeDeleted(instance); };
+    auto deletionFunc = [us](auto instance)
+    {
+      if (const auto stillHere = us.lock())
+      {
+        stillHere->proxyAboutToBeDeleted(instance);
+      }
+    };
 
     ::sen::impl::RemoteObjectInfo info {
       proxyClassType,
       name,
       id,
       workQueue,
-      getProxyCallFunc(writerSchema.has_value() ? writerSchema->type() : proxyClassType.type()),
+      participant->getProxyCallFunc(writerSchema.has_value() ? writerSchema->type() : proxyClassType.type()),
       localName,
       deletionFunc,
       ownerId,
-      weak_from_this(),
+      us,
       writerSchema};
 
-    return startTrackingProxy(*proxyClassType, std::move(info));
+    return participant->startTrackingProxy(*proxyClassType, std::move(info));
   };
 }
 

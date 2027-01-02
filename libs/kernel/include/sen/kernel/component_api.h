@@ -212,7 +212,7 @@ public:
   [[nodiscard]] SessionsDiscoverer& getSessionsDiscoverer() noexcept;
 
   /// Gets information about the process where an object is.
-  /// Returns nullptr if the object resides in the current process.
+  /// Returns nullptr if the object resides in the current process, or if that process has left.
   [[nodiscard]] const ProcessInfo* fetchOwnerInfo(const Object* object) const noexcept;
 
   /// Gets the (optional) application name passed to the kernel as a configuration parameter

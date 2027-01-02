@@ -16,6 +16,7 @@
 // bus
 #include "bus/bus.h"
 #include "bus/local_participant.h"
+#include "bus/remote_participant.h"
 
 // sen
 #include "sen/core/base/assert.h"
@@ -35,6 +36,7 @@
 #include <exception>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -196,10 +198,10 @@ void Session::localParticipantLeftBus(const LocalParticipant* participant, BusId
 
 void Session::remoteProcessLost(ProcessId who)
 {
-  // Declared before the lock so these are destroyed after it: ~RemoteParticipant takes a
-  // local participant's teardown lock.
+  // Taken off their buses and let go at the end, with no lock of ours held: that takes a local
+  // participant's teardown lock.
   std::vector<std::shared_ptr<RemoteParticipant>> leaving;
-  Lock busesLock(busesMutex_);
+  std::unique_lock busesLock(busesMutex_);
 
   // notify the buses
   for (const auto& [id, bus]: buses_)
@@ -232,6 +234,13 @@ void Session::remoteProcessLost(ProcessId who)
   {
     detectedPendingRemotes_.erase(emptySlots.back());
     emptySlots.pop_back();
+  }
+
+  busesLock.unlock();
+  for (auto& remote: leaving)
+  {
+    remote->leaveBus();
+    remote.reset();
   }
 }
 
@@ -284,10 +293,9 @@ void Session::remoteParticipantLeftBus(ParticipantAddr addr, BusId bus, std::str
         return;
       }
 
-      // ~RemoteParticipant calls back into the bus. Declared before the lock so it is destroyed
-      // after it, with no lock of ours held.
+      // Taken off the bus and let go at the end, with no lock of ours held.
       std::shared_ptr<RemoteParticipant> leaving;
-      Lock busesLock(busesMutex_);
+      std::unique_lock busesLock(busesMutex_);
 
       // find the bus
       auto busItr = buses_.find(bus);
@@ -316,6 +324,12 @@ void Session::remoteParticipantLeftBus(ParticipantAddr addr, BusId bus, std::str
 
       // notify the bus
       leaving = busItr->second->remoteParticipantLeft(addr);
+
+      busesLock.unlock();
+      if (leaving)
+      {
+        leaving->leaveBus();
+      }
     },
     /*ensureNotDropped=*/true));
 }
