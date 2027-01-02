@@ -246,6 +246,7 @@ BusHandler::BusHandler(uint32_t sessionId,
   endpoint_ = asio::ip::udp::endpoint(group, config.busConfig.multicastPort);
   configureMulticastSocket(socket_, endpoint_, config.networkDevice, config, logger_.get());
   askForSocketRoom(socket_, logger_.get());
+  std::ignore = dropOwnDatagrams(socket_, procId_.get(), logger_.get());  // the reader still skips any that come
 
   // start reading
   readBuffer_.resize(kernel::maxBestEffortMessageSize);

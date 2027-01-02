@@ -7,6 +7,10 @@
 
 #include "multicast_beamer.h"
 #include "sen/core/base/duration.h"
+#include "sen/core/base/span.h"
+#include "sen/core/io/buffer_writer.h"
+#include "sen/core/io/input_stream.h"
+#include "sen/core/io/output_stream.h"
 #include "sen/core/meta/var.h"
 #include "sen/kernel/component_api.h"
 #include "sen/kernel/kernel.h"
@@ -16,6 +20,7 @@
 #include "util.h"
 
 #include <asio/buffer.hpp>
+#include <asio/error.hpp>
 #include <asio/error_code.hpp>
 #include <asio/io_context.hpp>
 #include <asio/ip/address_v4.hpp>
@@ -26,6 +31,7 @@
 #include <spdlog/logger.h>
 #include <spdlog/sinks/null_sink.h>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +39,7 @@
 #include <future>
 #include <memory>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -210,6 +217,92 @@ TEST(MulticastSocketTest, ASendingSocketHasRoomForTheLargestDatagram)
   asio::error_code error;
   std::ignore = socket.send_to(asio::buffer(datagram), receiver.local_endpoint(), 0, error);
   EXPECT_FALSE(error) << error.message();
+}
+
+#ifdef __linux__
+/// A bus datagram: the sender's process id, the payload size, the payload.
+std::vector<uint8_t> makeBusDatagram(uint32_t processId, uint32_t payload)
+{
+  std::vector<uint8_t> datagram;
+  ResizableBufferWriter writer(datagram);
+  OutputStream out(writer);
+  out.writeUInt32(processId);
+  out.writeUInt32(4U);
+  out.writeUInt32(payload);
+  return datagram;
+}
+#endif
+
+/// @test
+/// The system drops our own datagrams and those too short, and the socket reads the others in order.
+/// @requirements(SEN-909)
+TEST(MulticastSocketTest, OwnDatagramsAreDroppedBeforeTheyAreRead)
+{
+#ifndef __linux__
+  GTEST_SKIP() << "the system drops our own datagrams only on Linux";
+#else
+  asio::io_context io;
+  asio::ip::udp::socket receiver(io, asio::ip::udp::endpoint(asio::ip::address_v4::loopback(), 0));
+  asio::ip::udp::socket sender(io, asio::ip::udp::endpoint(asio::ip::address_v4::loopback(), 0));
+  auto sink = std::make_shared<spdlog::sinks::null_sink_mt>();
+  spdlog::logger logger("multicast_socket_test", sink);
+
+  constexpr uint32_t ourId = 0x11223344U;
+  constexpr uint32_t otherId = 0x11223345U;
+  ASSERT_TRUE(dropOwnDatagrams(receiver, ourId, &logger));
+
+  const std::array<uint8_t, 2> tooShort {0x44U, 0x33U};
+  const auto to = receiver.local_endpoint();
+  sender.send_to(asio::buffer(makeBusDatagram(ourId, 1U)), to);
+  sender.send_to(asio::buffer(tooShort), to);
+  sender.send_to(asio::buffer(makeBusDatagram(otherId, 2U)), to);
+  sender.send_to(asio::buffer(makeBusDatagram(ourId, 3U)), to);
+  sender.send_to(asio::buffer(makeBusDatagram(otherId, 4U)), to);
+
+  // the last one sent must arrive, so all kept before it have arrived
+  receiver.non_blocking(true);
+  std::vector<uint32_t> payloads;
+  std::array<uint8_t, 64> buffer {};
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+  while ((payloads.empty() || payloads.back() != 4U) && std::chrono::steady_clock::now() < deadline)
+  {
+    asio::error_code error;
+    const auto size = receiver.receive(asio::buffer(buffer), 0, error);
+    if (error == asio::error::would_block)
+    {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      continue;
+    }
+    ASSERT_FALSE(error) << error.message();
+    ASSERT_EQ(size, 12U);
+
+    InputStream in(makeConstSpan(buffer.data(), size));
+    uint32_t processId = 0U;
+    uint32_t payloadSize = 0U;
+    uint32_t payload = 0U;
+    in.readUInt32(processId);
+    in.readUInt32(payloadSize);
+    in.readUInt32(payload);
+    EXPECT_EQ(processId, otherId);
+    payloads.push_back(payload);
+  }
+
+  EXPECT_EQ(payloads, (std::vector<uint32_t> {2U, 4U}));
+#endif
+}
+
+/// @test
+/// A refused filter throws nothing and leaves the socket as it was.
+/// @requirements(SEN-909)
+TEST(MulticastSocketTest, ARefusedFilterChangesNothing)
+{
+  asio::io_context io;
+  asio::ip::udp::socket socket(io);
+  auto sink = std::make_shared<spdlog::sinks::null_sink_mt>();
+  spdlog::logger logger("multicast_socket_test", sink);
+
+  EXPECT_FALSE(dropOwnDatagrams(socket, 1U, &logger));
+  EXPECT_FALSE(socket.is_open());
 }
 
 }  // namespace

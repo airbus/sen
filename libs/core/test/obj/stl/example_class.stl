@@ -6,6 +6,17 @@ class ExampleClass
   var prop2 : u32 [writable];
 }
 
+// Three classes, one derived from the other
+class ExampleChild : extends ExampleClass
+{
+  var childProp : i32 [writable];
+}
+
+class ExampleGrandchild : extends ExampleChild
+{
+  var grandchildProp : i32 [writable];
+}
+
 // Two classes whose cfg struct orders the same fields in opposite ways
 struct ConfigAB
 {

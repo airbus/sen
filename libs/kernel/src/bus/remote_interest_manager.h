@@ -26,6 +26,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <type_traits>
 #include <vector>
 
 namespace sen::kernel::impl
@@ -186,14 +187,24 @@ inline void ObjectUpdate::collect(FixedMemoryBlockPool<maxBestEffortMessageSize>
   ResizableBufferWriter reliableWriter(*reliableProperties_);
   OutputStream reliableStream(reliableWriter);
 
-  BestEffortBlockPtr uniBuffer;
-  BestEffortBlockPtr multiBuffer;
+  struct Buffers
+  {
+    ObjectUpdate* update;
+    FixedMemoryBlockPool<maxBestEffortMessageSize>* pool;
+    BestEffortBlockPtr uni;
+    BestEffortBlockPtr multi;
+  };
+  Buffers buffers {this, &bestEffortPool, {}, {}};
 
-  auto uni = [this, &bestEffortPool, &uniBuffer](std::size_t size)
-  { return getBestEffortBuffer(bestEffortPool, uniBuffer, unicastProperties_, size); };
+  // One pointer each, so std::function holds them without allocating.
+  auto uni = [b = &buffers](std::size_t size)
+  { return getBestEffortBuffer(*b->pool, b->uni, b->update->unicastProperties_, size); };
 
-  auto multi = [this, &bestEffortPool, &multiBuffer](std::size_t size)
-  { return getBestEffortBuffer(bestEffortPool, multiBuffer, multicastProperties_, size); };
+  auto multi = [b = &buffers](std::size_t size)
+  { return getBestEffortBuffer(*b->pool, b->multi, b->update->multicastProperties_, size); };
+
+  static_assert(sizeof(uni) == sizeof(void*) && std::is_trivially_copyable_v<decltype(uni)>);
+  static_assert(sizeof(multi) == sizeof(void*) && std::is_trivially_copyable_v<decltype(multi)>);
 
   applyToNativeObject([&](auto* nativeObject)
                       { nativeObject->senImplWriteChangedPropertiesToStream(reliableStream, uni, multi); });

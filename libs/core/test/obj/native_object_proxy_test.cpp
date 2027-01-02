@@ -230,6 +230,111 @@ TEST(NativeObjectProxy, DrainInputsSeesValuesSetUnderTheWriterLock)
 }
 
 /// @test
+/// Shows a change of any of the classes an object is made of, alone or together with others, also after more commits
+/// than the owner keeps account of.
+/// @requirements(SEN-573, SEN-574)
+TEST(NativeObjectProxy, DrainInputsFollowsEveryClassOfTheOwner)
+{
+  struct Owner final: example_class::ExampleGrandchildBase<>
+  {
+    explicit Owner(std::string name): ExampleGrandchildBase<>(std::move(name)) {}
+    using ExampleGrandchildBase<>::commit;
+  };
+
+  const auto owner = std::make_shared<Owner>("owner");
+  sen::impl::getWorkQueue(owner.get())->enable();
+  const auto proxy = std::make_shared<example_class::ExampleGrandchildLocalProxy>(owner.get(), "local");
+
+  int64_t time = 0;
+  int32_t value = 0;
+  const auto commitChangeOf = [&](unsigned classes)
+  {
+    ++value;
+    if ((classes & 1U) != 0U)
+    {
+      owner->setNextProp1(std::to_string(value));
+    }
+    if ((classes & 2U) != 0U)
+    {
+      owner->setNextChildProp(value);
+    }
+    if ((classes & 4U) != 0U)
+    {
+      owner->setNextGrandchildProp(value);
+    }
+    owner->commit(TimeStamp {++time});
+  };
+  const auto expectSame = [&](const std::string& when)
+  {
+    proxy->drainInputs();
+    EXPECT_EQ(proxy->getProp1(), owner->getProp1()) << when;
+    EXPECT_EQ(proxy->getChildProp(), owner->getChildProp()) << when;
+    EXPECT_EQ(proxy->getGrandchildProp(), owner->getGrandchildProp()) << when;
+  };
+
+  expectSame("before any commit");
+
+  // every set of classes, on its own
+  for (unsigned classes = 0U; classes < 8U; ++classes)
+  {
+    commitChangeOf(classes);
+    expectSame("after a change of " + std::to_string(classes));
+  }
+
+  // one commit changes one class, and the commits after it another one
+  for (unsigned commits = 1U; commits < 12U; ++commits)
+  {
+    for (const auto& [first, others]: {std::pair {1U, 4U}, std::pair {2U, 1U}, std::pair {4U, 2U}})
+    {
+      commitChangeOf(first);
+      for (unsigned i = 1U; i < commits; ++i)
+      {
+        commitChangeOf(others);
+      }
+      expectSame("after " + std::to_string(commits) + " commits, first " + std::to_string(first));
+    }
+  }
+
+  // a reader that comes late starts with every value
+  const auto late = std::make_shared<example_class::ExampleGrandchildLocalProxy>(owner.get(), "late");
+  late->drainInputs();
+  EXPECT_EQ(late->getProp1(), owner->getProp1());
+  EXPECT_EQ(late->getChildProp(), owner->getChildProp());
+  EXPECT_EQ(late->getGrandchildProp(), owner->getGrandchildProp());
+}
+
+/// @test
+/// The first drain of a proxy reads the values that the owner got at its creation, whatever changed since.
+/// @requirements(SEN-573)
+TEST(NativeObjectProxy, FirstDrainReadsTheValuesOfTheOwnersCreation)
+{
+  struct Owner final: example_class::ExampleGrandchildBase<>
+  {
+    Owner(std::string name, const sen::VarMap& args): ExampleGrandchildBase<>(std::move(name), args) {}
+    using ExampleGrandchildBase<>::commit;
+  };
+
+  for (int32_t commits = 0; commits < 6; ++commits)
+  {
+    const auto owner = std::make_shared<Owner>(
+      "owner", sen::VarMap {{"prop1", std::string("first")}, {"childProp", 7}, {"grandchildProp", 8}});
+    sen::impl::getWorkQueue(owner.get())->enable();
+
+    for (int32_t i = 1; i <= commits; ++i)
+    {
+      owner->setNextGrandchildProp(100 + i);
+      owner->commit(TimeStamp {i});
+    }
+
+    const auto proxy = std::make_shared<example_class::ExampleGrandchildLocalProxy>(owner.get(), "local");
+    proxy->drainInputs();
+    EXPECT_EQ(proxy->getProp1(), "first") << commits;
+    EXPECT_EQ(proxy->getChildProp(), 7) << commits;
+    EXPECT_EQ(proxy->getGrandchildProp(), commits == 0 ? 8 : 100 + commits) << commits;
+  }
+}
+
+/// @test
 /// Delivers an owner property change to an untyped per-property subscription on the proxy once
 /// drainInputs runs.
 /// @requirements(SEN-573, SEN-574)

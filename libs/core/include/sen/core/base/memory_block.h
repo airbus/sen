@@ -352,7 +352,8 @@ template <std::size_t blockSize>
 SEN_ALWAYS_INLINE void FixedMemoryBlockPool<blockSize>::doFree(uint8_t* ptr) noexcept  // NOLINT
 {
   auto nextFree = firstBlock_;
-  firstBlock_ = new (static_cast<void*>(ptr)) Block();  // NOLINT(cppcoreguidelines-owning-memory)
+  // Not value-initialised: that would zero the whole block, and a free block uses only its link to the next.
+  firstBlock_ = new (static_cast<void*>(ptr)) Block;  // NOLINT(cppcoreguidelines-owning-memory)
   firstBlock_->setNext(nextFree);
 }
 
@@ -369,7 +370,7 @@ inline void FixedMemoryBlockPool<blockSize>::resize()
   auto bucketPtr = std::make_unique<std::vector<Block>>(blocksPerBucket_);
 
   // set the _next_ pointer on all the blocks of the bucket
-  for (std::size_t i = 0; i < bucketPtr->size() - 2U; ++i)
+  for (std::size_t i = 0; i < bucketPtr->size() - 1U; ++i)
   {
     (*bucketPtr)[i].setNext(&(*bucketPtr)[i + 1U]);  // NOLINT
   }

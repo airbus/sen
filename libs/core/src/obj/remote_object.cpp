@@ -288,6 +288,9 @@ void RemoteObject::initializeState(Span<const uint8_t> state, const TimeStamp& t
   uint32_t id = 0U;
   uint32_t size = 0U;
 
+  // set first: a read that throws leaves values to drain
+  drainsNeeded_ = drainsAfterNewValues;
+
   // read all the properties from the stream
   while (!in.atEnd())
   {
@@ -332,6 +335,8 @@ void RemoteObject::propertyUpdatesReceived(const Span<const uint8_t>& properties
   uint32_t size;
   std::exception_ptr unreadable;
 
+  // set first: a read that throws leaves values to drain
+  drainsNeeded_ = drainsAfterNewValues;
   while (!in.atEnd())
   {
     in.readUInt32(id);
@@ -360,6 +365,17 @@ void RemoteObject::propertyUpdatesReceived(const Span<const uint8_t>& properties
   }
 }
 
+void RemoteObject::drainInputsIfNeeded()
+{
+  if (drainsNeeded_ == 0U)
+  {
+    return;
+  }
+
+  --drainsNeeded_;
+  drainInputs();
+}
+
 RemoteObject::RemoteObject(RemoteObjectInfo&& info): info_(std::move(info)) {}
 
 RemoteObject::~RemoteObject()
@@ -370,7 +386,11 @@ RemoteObject::~RemoteObject()
   }
 }
 
-void RemoteObject::copyStateFrom(const RemoteObject& other) { lastCommitTime_ = other.getLastCommitTime(); }
+void RemoteObject::copyStateFrom(const RemoteObject& other)
+{
+  lastCommitTime_ = other.getLastCommitTime();
+  drainsNeeded_ = drainsAfterNewValues;
+}
 
 bool RemoteObject::isRemote() const noexcept { return true; }
 

@@ -9,6 +9,7 @@
 #define SEN_LIBS_KERNEL_SRC_BUS_REMOTE_PARTICIPANT_H
 
 // implementation
+#include "announced_object_ids.h"
 #include "bus/bus.h"
 #include "bus/session.h"
 #include "bus_protocol.stl.h"
@@ -69,12 +70,11 @@ public:
   SEN_NOCOPY_NOMOVE(RemoteProvider)
 
 public:
-  explicit RemoteProvider(std::shared_ptr<Interest> interest): interest_(std::move(interest)) {}
+  RemoteProvider() = default;
 
   ~RemoteProvider() override { notifyRemovedOnExistingObjectsForAllListeners(); }
 
 public:
-  [[nodiscard]] const Interest& getInterest() const noexcept { return *interest_; }
   [[nodiscard]] bool contains(ObjectId id) const noexcept
   {
     return currentAdditions_.find(id) != currentAdditions_.end();
@@ -89,7 +89,6 @@ protected:  // implements ObjectProvider
   void notifyRemovedOnExistingObjects(ObjectProviderListener* listener) override;
 
 private:
-  std::shared_ptr<Interest> interest_;
   std::unordered_map<ObjectId, ObjectAddition> currentAdditions_;
 };
 
@@ -275,8 +274,10 @@ private:
   std::shared_ptr<::sen::impl::RemoteObject> startTrackingProxy(const ClassType& proxyClass,
                                                                 ::sen::impl::RemoteObjectInfo&& info);
   void stopTrackingProxy(ObjectId objectId);
-  /// True if an interest of ours holds the object. Needs usageMutex_.
+  /// True if an interest of ours holds the object. Needs usageMutex_, as the two below.
   [[nodiscard]] bool isHeld(ObjectId objectId) const;
+  void hold(std::unordered_set<ObjectId>& objects, ObjectId objectId);
+  void letGo(std::unordered_set<ObjectId>& objects, ObjectId objectId);
   void proxyAboutToBeDeleted(::sen::impl::RemoteObject* proxy);
   void sendUpdates(ObjectOwnerId ownerId,
                    const NativeObject* object,
@@ -410,8 +411,15 @@ private:
   /// Objects that are left out because their first values could not be read
   std::unordered_set<ObjectId> unreadableObjects_;
 
+  /// The ids of the objects this participant ever announced. An object is monitored, and then tracked, only after its
+  /// announcement. Guarded by the bus, which holds its lock on the remote participants while it hands over a message.
+  AnnouncedObjectIds announcedIds_;
+
   /// The objects that each of our started interests holds. Guarded by usageMutex_.
   std::unordered_map<InterestId, std::unordered_set<ObjectId>> heldObjects_;
+
+  /// How many of our interests hold each object. Guarded by usageMutex_.
+  std::unordered_map<ObjectId, std::size_t> holders_;
 
   /// Caches property counts per meta-type. Used when transferring object states between remote participants
   std::unordered_map<MemberHash, PropertyCount> classIdToPropertyCountMap_;

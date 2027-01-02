@@ -86,6 +86,7 @@ set(obj_public_headers
 
 set(obj_detail_headers
     include/sen/core/obj/detail/work_queue.h
+    include/sen/core/obj/detail/class_levels.h
     include/sen/core/obj/detail/native_object_proxy.h
     include/sen/core/obj/detail/native_object_impl.h
     include/sen/core/obj/detail/property_flags.h
@@ -93,6 +94,7 @@ set(obj_detail_headers
     include/sen/core/obj/detail/remote_object.h
     include/sen/core/obj/detail/event_buffer.h
     include/sen/core/obj/detail/gen.h
+    include/sen/core/obj/detail/interest_index.h
 )
 
 set(obj_sources

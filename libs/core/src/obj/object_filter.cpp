@@ -57,7 +57,7 @@ public:
   ~FilteredProvider() override
   {
     notifyRemovedOnExistingObjectsForAllListeners();
-    owner_->providerDeleted(this);
+    owner_->providerDeleted();
   }
 
 public:
@@ -460,21 +460,6 @@ private:
 namespace sen
 {
 
-namespace
-{
-
-// Not done from providerDeleted, which is where it looks like it belongs: a provider can die at
-// the end of a loop body that walks providers_ directly, and erasing there invalidates that
-// loop's iterator. Every caller below holds the lock and is about to start such a walk.
-void pruneExpiredProviders(std::vector<std::weak_ptr<impl::FilteredProvider>>& providers)
-{
-  providers.erase(
-    std::remove_if(providers.begin(), providers.end(), [](const auto& providerw) { return providerw.expired(); }),
-    providers.end());
-}
-
-}  // namespace
-
 ObjectFilter::ObjectFilter(ObjectOwnerId ownerId): ownerId_(ownerId) {}
 
 ObjectFilter::~ObjectFilter()
@@ -484,6 +469,23 @@ ObjectFilter::~ObjectFilter()
   // while it is alive, by swap rather than clear because a listener can re-enter removeSubscriber.
   std::vector<std::shared_ptr<impl::FilteredProvider>> dying;
   dying.swap(ownedProviders_);
+  ownedProvidersIndex_.clear();
+}
+
+// Not done from providerDeleted, which is where it looks like it belongs: a provider can die at
+// the end of a loop body that walks providers_ directly, and erasing there invalidates that
+// loop's iterator. Every caller below holds the lock and is about to start such a walk.
+void ObjectFilter::pruneExpiredProviders()
+{
+  if (!providersMayHaveExpired_)
+  {
+    return;
+  }
+
+  providersMayHaveExpired_ = false;
+  providers_.erase(
+    std::remove_if(providers_.begin(), providers_.end(), [](const auto& providerw) { return providerw.expired(); }),
+    providers_.end());
 }
 
 std::shared_ptr<ObjectProvider> ObjectFilter::getOrCreateNamedProvider(const std::string& name,
@@ -491,7 +493,7 @@ std::shared_ptr<ObjectProvider> ObjectFilter::getOrCreateNamedProvider(const std
 {
   std::scoped_lock<std::recursive_mutex> lock(usageMutex_);
 
-  pruneExpiredProviders(providers_);
+  pruneExpiredProviders();
 
   // check if the provider for this interest already exists
   for (const auto& providerw: providers_)
@@ -553,17 +555,27 @@ void ObjectFilter::removeNamedProvider(std::string_view name)
   }
 }
 
-void ObjectFilter::providerDeleted(impl::FilteredProvider* provider)
+void ObjectFilter::providerDeleted()
 {
   std::scoped_lock<std::recursive_mutex> lock(usageMutex_);
-  providers_.erase(std::remove_if(providers_.begin(),
-                                  providers_.end(),
-                                  [provider](auto providerw)
-                                  {
-                                    auto providerinner = providerw.lock();
-                                    return providerinner.get() == provider;
-                                  }),
-                   providers_.end());
+  providersMayHaveExpired_ = true;
+}
+
+template <typename Predicate>
+void ObjectFilter::removeOwnedProviders(Predicate isUnused)
+{
+  ownedProviders_.erase(std::remove_if(ownedProviders_.begin(),
+                                       ownedProviders_.end(),
+                                       [&](const auto& elem) -> bool
+                                       {
+                                         if (!isUnused(*elem))
+                                         {
+                                           return false;
+                                         }
+                                         ownedProvidersIndex_.remove(*elem);
+                                         return true;
+                                       }),
+                        ownedProviders_.end());
 }
 
 void ObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
@@ -572,20 +584,18 @@ void ObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
 {
   std::scoped_lock<std::recursive_mutex> lock(usageMutex_);
 
-  pruneExpiredProviders(providers_);
+  pruneExpiredProviders();
 
   // check if the provider for this interest already exists
-  for (const auto& provider: ownedProviders_)
+  if (auto* existing = ownedProvidersIndex_.find(*interest); existing != nullptr)
   {
-    if (provider->getInterest() == *interest)
-    {
-      provider->addListener(listener, notifyAboutExisting);
-      return;
-    }
+    existing->addListener(listener, notifyAboutExisting);
+    return;
   }
 
   // create the provider
   ownedProviders_.push_back(std::make_shared<impl::FilteredProvider>(this, interest));
+  ownedProvidersIndex_.add(*ownedProviders_.back());
   providers_.push_back(ownedProviders_.back());
   const auto provider = providers_.back().lock();
   provider->addListener(listener, notifyAboutExisting);
@@ -618,11 +628,7 @@ void ObjectFilter::removeSubscriber(std::shared_ptr<Interest> interest,
   }
 
   // delete the provider if there are no listeners and is not named
-  ownedProviders_.erase(
-    std::remove_if(ownedProviders_.begin(),
-                   ownedProviders_.end(),
-                   [](const auto& elem) -> bool { return !elem->hasName() && !elem->hasListeners(); }),
-    ownedProviders_.end());
+  removeOwnedProviders([](const auto& elem) { return !elem.hasName() && !elem.hasListeners(); });
 }
 
 void ObjectFilter::removeSubscriber(ObjectProviderListener* listener, bool notifyAboutExisting)
@@ -641,10 +647,7 @@ void ObjectFilter::removeSubscriber(ObjectProviderListener* listener, bool notif
     provider->removeListener(listener, notifyAboutExisting);
   }
 
-  ownedProviders_.erase(
-    std::remove_if(
-      ownedProviders_.begin(), ownedProviders_.end(), [](const auto& elem) -> bool { return !elem->hasListeners(); }),
-    ownedProviders_.end());
+  removeOwnedProviders([](const auto& elem) { return !elem.hasListeners(); });
 }
 
 void ObjectFilter::replaceSubscriber(ObjectProviderListener* oldListener, ObjectProviderListener* newListener)
@@ -662,7 +665,7 @@ void ObjectFilter::evaluate(const ObjectSet& objects)
 {
   std::scoped_lock<std::recursive_mutex> lock(usageMutex_);
 
-  pruneExpiredProviders(providers_);
+  pruneExpiredProviders();
 
   // Comparing is cheaper than copying the whole set.
   const auto snapshotIsCurrent = [&]()

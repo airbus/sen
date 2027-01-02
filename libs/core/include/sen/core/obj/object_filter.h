@@ -10,6 +10,7 @@
 
 // sen
 #include "sen/core/base/class_helpers.h"
+#include "sen/core/obj/detail/interest_index.h"
 #include "sen/core/obj/interest.h"
 #include "sen/core/obj/object.h"
 #include "sen/core/obj/object_provider.h"
@@ -121,15 +122,24 @@ protected:  // notification to subclasses
   virtual void objectsAdded(std::shared_ptr<Interest> interest, ObjectAdditionList additions);
   virtual void objectsRemoved(std::shared_ptr<Interest> interest, ObjectRemovalList removals);
 
+private:
+  void pruneExpiredProviders();
+
+  /// Deletes the owned providers that the predicate selects.
+  template <typename Predicate>
+  void removeOwnedProviders(Predicate isUnused);
+
 private:  // Interface towards FilteredProvider
   friend class impl::FilteredProvider;
 
-  void providerDeleted(impl::FilteredProvider* provider);
+  void providerDeleted();
 
 private:
   ObjectOwnerId ownerId_;
   std::vector<std::weak_ptr<impl::FilteredProvider>> providers_;
   std::vector<std::shared_ptr<impl::FilteredProvider>> ownedProviders_;
+  impl::InterestIndex<impl::FilteredProvider> ownedProvidersIndex_;
+  bool providersMayHaveExpired_ = false;
   std::unordered_map<ObjectId, std::shared_ptr<Object>> lastPresentObjects_;
   std::recursive_mutex usageMutex_;
 };

@@ -98,6 +98,7 @@ else()
 endif()
 
 set(bus_sources
+    src/bus/announced_object_ids.h
     src/bus/bus.h
     src/bus/bus.cpp
     src/bus/participant.h

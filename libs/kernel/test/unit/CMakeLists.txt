@@ -8,12 +8,15 @@
 add_sen_unit_test_suite(
   kernel_test
   bus/early_answer_test.cpp
+  bus/announced_object_ids_test.cpp
   bus/event_delivery_test.cpp
   bus/object_name_test.cpp
   bus/pending_object_test.cpp
   bus/proxy_manager_test.cpp
+  bus/remote_broadcast_test.cpp
   bus/remote_call_test.cpp
   bus/remote_interest_handler_test.cpp
+  bus/remote_object_filter_test.cpp
   bus/session_start_test.cpp
   bus/value_set_while_flushing_test.cpp
   build_provenance_test.cpp
@@ -45,6 +48,7 @@ add_sen_unit_test_suite(
   sen::core
   sen::kernel
   spdlog::spdlog
+  xenium::xenium
   # MonitoringDuringShutdownDoesNotDeadlock hangs rather than fails when the deadlock it names
   # comes back. The nightly repeats this suite without --timeout, where ctest's default is 1500
   # seconds; the slowest case here is under two.

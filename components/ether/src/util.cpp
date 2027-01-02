@@ -26,14 +26,19 @@
 
 // std
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <cerrno>
 #include <cstdint>
 #include <stdexcept>
+#include <system_error>
 #include <tuple>
 #include <variant>
 #include <vector>
 
-#ifdef __linux
+#ifdef __linux__
+#  include <linux/bpf_common.h>
+#  include <linux/filter.h>
 #  include <sys/socket.h>
 #endif
 
@@ -329,6 +334,46 @@ void configureMulticastSocket(asio::ip::udp::socket& socket,
     }
 #endif
   }
+}
+
+bool dropOwnDatagrams(asio::ip::udp::socket& socket, uint32_t processId, spdlog::logger* logger)
+{
+#ifdef __linux__
+  // The id is sent low byte first; the filter reads high byte first, after the 8 bytes of the UDP header.
+  const uint32_t idAsRead =
+    ((processId & 0xFFU) << 24U) | ((processId & 0xFF00U) << 8U) | ((processId >> 8U) & 0xFF00U) | (processId >> 24U);
+  constexpr uint32_t udpHeaderSize = 8U;
+  constexpr uint32_t keepAll = 0xFFFFFFFFU;
+
+  // NOLINTBEGIN(hicpp-signed-bitwise)
+  std::array<sock_filter, 4> code {{
+    {BPF_ABS, 0, 0, udpHeaderSize},  // load (BPF_LD) a word (BPF_W): the first four bytes after the UDP header
+    {BPF_JMP | BPF_JEQ | BPF_K, 0, 1, idAsRead},  // ours: next line; not ours: the line after
+    {BPF_RET | BPF_K, 0, 0, 0},                   // drop
+    {BPF_RET | BPF_K, 0, 0, keepAll},             // keep
+  }};
+  // NOLINTEND(hicpp-signed-bitwise)
+
+  const sock_fprog program {static_cast<uint16_t>(code.size()), code.data()};
+  if (::setsockopt(socket.native_handle(),
+                   SOL_SOCKET,        // NOLINT(misc-include-cleaner)
+                   SO_ATTACH_FILTER,  // NOLINT(misc-include-cleaner)
+                   &program,
+                   sizeof(program)) != 0)
+  {
+    logger->debug("the system does not drop our own datagrams: {}",
+                  std::error_code(errno, std::system_category()).message());
+    return false;
+  }
+
+  logger->debug("the system drops our own datagrams");
+  return true;
+#else
+  std::ignore = socket;
+  std::ignore = processId;
+  std::ignore = logger;
+  return false;
+#endif
 }
 
 void configureTcpSocket(asio::ip::tcp::socket& socket, const Configuration& config)

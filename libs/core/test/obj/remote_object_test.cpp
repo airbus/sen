@@ -57,6 +57,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -108,6 +109,40 @@ public:
     noteCall(ticket);
     return sen::Ok(ticket);
   };
+}
+
+/// Counts the drains that reach the generated code.
+class DrainCountingRemoteObject final: public example_class::ExampleClassRemoteProxy
+{
+public:
+  using ExampleClassRemoteProxy::ExampleClassRemoteProxy;
+  using RemoteObject::drainInputsIfNeeded;
+  using RemoteObject::propertyUpdatesReceived;
+
+  void drainInputs() override
+  {
+    ++drainCount_;
+    ExampleClassRemoteProxy::drainInputs();
+  }
+
+  [[nodiscard]] int getDrainCount() const noexcept { return drainCount_; }
+
+private:
+  int drainCount_ = 0;
+};
+
+/// The bytes of an update that sets prop2, as the owner sends them.
+std::vector<uint8_t> makeProp2Update(uint32_t value)
+{
+  const auto* prop2 = example_class::ExampleClassInterface::meta().type()->searchPropertyByName("prop2");
+
+  std::vector<uint8_t> payload;
+  sen::ResizableBufferWriter writer(payload);
+  sen::OutputStream out(writer);
+  out.writeUInt32(prop2->getId().get());
+  out.writeUInt32(4U);
+  out.writeUInt32(value);
+  return payload;
 }
 
 RemoteObjectInfo createTestInfo(WorkQueue* queue, sen::impl::SendCallFunc sendFunc = nullptr)
@@ -1758,4 +1793,146 @@ TEST(RemoteObject, AValueThatCannotBeReadLeavesItsPropertyAsItWas)
   {
   }
   EXPECT_EQ(changes, 2);
+}
+
+/// @test
+/// A proxy is drained twice after new values: an update, a first state or a copy.
+/// @requirements(SEN-351)
+TEST(RemoteObject, DrainsOnlyAfterNewValues)
+{
+  WorkQueue queue(50, false);
+  const auto obj = std::make_shared<DrainCountingRemoteObject>(createTestInfo(&queue));
+  const auto drainFiveTimes = [&obj]()
+  {
+    for (int i = 0; i < 5; ++i)
+    {
+      obj->drainInputsIfNeeded();
+    }
+  };
+
+  drainFiveTimes();
+  EXPECT_EQ(obj->getDrainCount(), 2);
+
+  const auto update = makeProp2Update(7U);
+  obj->propertyUpdatesReceived(sen::makeConstSpan(update), sen::TimeStamp {1});
+  drainFiveTimes();
+  EXPECT_EQ(obj->getDrainCount(), 4);
+
+  obj->initializeState(sen::makeConstSpan(update), sen::TimeStamp {2});
+  drainFiveTimes();
+  EXPECT_EQ(obj->getDrainCount(), 6);
+
+  const auto other = std::make_shared<TestRemoteObject>(createTestInfo(&queue));
+  static_cast<sen::impl::RemoteObject&>(*obj).copyStateFrom(*other);
+  drainFiveTimes();
+  EXPECT_EQ(obj->getDrainCount(), 8);
+}
+
+/// @test
+/// A proxy drained only when needed shows and tells the same as one drained every cycle.
+/// @requirements(SEN-351)
+TEST(RemoteObject, ASkippedDrainChangesNothing)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+
+  const auto always = std::make_shared<DrainCountingRemoteObject>(createTestInfo(&queue));
+  const auto whenNeeded = std::make_shared<DrainCountingRemoteObject>(createTestInfo(&queue));
+  const auto* prop2 = example_class::ExampleClassInterface::meta().type()->searchPropertyByName("prop2");
+
+  int alwaysTold = 0;
+  int whenNeededTold = 0;
+  auto alwaysGuard = always->onPropertyChangedUntyped(
+    prop2, EventCallback<VarList>(&queue, [&](const auto&, const auto&) { ++alwaysTold; }));
+  auto whenNeededGuard = whenNeeded->onPropertyChangedUntyped(
+    prop2, EventCallback<VarList>(&queue, [&](const auto&, const auto&) { ++whenNeededTold; }));
+
+  // the value that arrives in each cycle, 0 for none
+  const std::vector<uint32_t> arrivals {0U, 5U, 0U, 0U, 6U, 7U, 7U, 0U, 0U, 8U, 0U, 0U};
+
+  for (std::size_t cycle = 0; cycle < arrivals.size(); ++cycle)
+  {
+    if (arrivals[cycle] != 0U)
+    {
+      const auto update = makeProp2Update(arrivals[cycle]);
+      always->propertyUpdatesReceived(sen::makeConstSpan(update), sen::TimeStamp {static_cast<int64_t>(cycle)});
+      whenNeeded->propertyUpdatesReceived(sen::makeConstSpan(update), sen::TimeStamp {static_cast<int64_t>(cycle)});
+    }
+
+    always->drainInputs();
+    whenNeeded->drainInputsIfNeeded();
+    std::ignore = queue.executeAll();
+
+    EXPECT_EQ(whenNeeded->getProp2(), always->getProp2()) << "cycle " << cycle;
+    EXPECT_EQ(whenNeededTold, alwaysTold) << "cycle " << cycle;
+  }
+
+  EXPECT_EQ(alwaysTold, 5);
+  EXPECT_LT(whenNeeded->getDrainCount(), always->getDrainCount());
+}
+
+namespace
+{
+
+/// prop2 whole, then only a part of prop1.
+std::vector<uint8_t> makeCutShortUpdate(uint32_t value)
+{
+  const auto* prop1 = example_class::ExampleClassInterface::meta().type()->searchPropertyByName("prop1");
+
+  std::vector<uint8_t> cut;
+  sen::ResizableBufferWriter writer(cut);
+  sen::OutputStream out(writer);
+  out.writeUInt32(prop1->getId().get());
+  out.writeUInt32(104U);  // the size of the value
+  out.writeUInt32(100U);  // the length of the string
+
+  auto update = makeProp2Update(value);
+  update.insert(update.end(), cut.begin(), cut.end());
+  return update;
+}
+
+}  // namespace
+
+/// @test
+/// An update of which only a part can be read is still drained: what was read before it shows.
+/// @requirements(SEN-351)
+TEST(RemoteObject, AHalfReadUpdateIsStillDrained)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+
+  const auto obj = std::make_shared<DrainCountingRemoteObject>(createTestInfo(&queue));
+  for (int i = 0; i < 5; ++i)  // use up the drains a new proxy has
+  {
+    obj->drainInputsIfNeeded();
+  }
+
+  const auto update = makeCutShortUpdate(7U);
+  EXPECT_ANY_THROW(obj->propertyUpdatesReceived(sen::makeConstSpan(update), sen::TimeStamp {1}));
+  obj->drainInputsIfNeeded();
+
+  EXPECT_EQ(obj->getProp2(), 7U);
+}
+
+/// @test
+/// A first state of which only a part can be read is still drained.
+/// @requirements(SEN-351)
+TEST(RemoteObject, AHalfReadFirstStateIsStillDrained)
+{
+  WorkQueue queue(50, false);
+  queue.enable();
+
+  const auto obj = std::make_shared<DrainCountingRemoteObject>(createTestInfo(&queue));
+  for (int i = 0; i < 5; ++i)  // use up the drains a new proxy has
+  {
+    obj->drainInputsIfNeeded();
+  }
+  const auto drainsBefore = obj->getDrainCount();
+
+  const auto state = makeCutShortUpdate(7U);
+  EXPECT_ANY_THROW(obj->initializeState(sen::makeConstSpan(state), sen::TimeStamp {1}));
+  obj->drainInputsIfNeeded();
+
+  EXPECT_EQ(obj->getDrainCount(), drainsBefore + 1);
+  EXPECT_EQ(obj->getProp2(), 7U);
 }

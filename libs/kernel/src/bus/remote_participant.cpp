@@ -205,34 +205,17 @@ void RemoteObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
                                        ObjectProviderListener* listener,
                                        bool notifyAboutExisting)
 {
-  // try to find an existing provider, and use it if available
-  for (const auto& [first, second]: providers_)
+  // The other process knows an interest by its id only, so the id finds the provider.
+  auto& provider = providers_[interest->getId()];
+  if (!provider)
   {
-    if (second->getInterest() == *interest)
-    {
-      second->addListener(listener, notifyAboutExisting);
-
-      // notify the other process
-      if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
-      {
-        owner_->localInterestStarted(*localParticipant, interest);
-      }
-      return;
-    }
+    provider = std::make_unique<RemoteProvider>();
   }
 
-  // if here, it is the first time we have seen interest in this one,
-  // so we need to notify the other process about it in order for it to
-  // start sending us objects that satisfy it.
-
-  // create and save the provider
-  auto provider = std::make_unique<RemoteProvider>(interest);
-  auto [itr, done] = providers_.insert({interest->getId(), std::move(provider)});
-
   // add the listener
-  itr->second->addListener(listener, notifyAboutExisting);
+  provider->addListener(listener, notifyAboutExisting);
 
-  // notify the other process
+  // notify the other process, so that it starts sending us the objects that satisfy the interest
   if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
   {
     owner_->localInterestStarted(*localParticipant, interest);
@@ -243,25 +226,23 @@ void RemoteObjectFilter::removeSubscriber(std::shared_ptr<Interest> interest,
                                           ObjectProviderListener* listener,
                                           bool notifyAboutExisting)
 {
-  // try to find an existing provider, and use it if available
-  for (const auto& [id, provider]: providers_)
+  const auto itr = providers_.find(interest->getId());
+  if (itr == providers_.end())
   {
-    if (provider->getInterest() == *interest)
+    return;
+  }
+
+  itr->second->removeListener(listener, notifyAboutExisting);
+
+  if (!itr->second->hasListeners())
+  {
+    // it was the last listener for this provider, we don't need it anymore
+    if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
     {
-      provider->removeListener(listener, notifyAboutExisting);
-
-      if (!provider->hasListeners())
-      {
-        // it was the last listener for this provider, we don't need it anymore
-        if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
-        {
-          owner_->localInterestStopped(*localParticipant, id);
-        }
-
-        providers_.erase(id);
-      }
-      return;
+      owner_->localInterestStopped(*localParticipant, itr->first);
     }
+
+    providers_.erase(itr);
   }
 }
 
@@ -638,7 +619,14 @@ const RemoteParticipant::PropertyCount& RemoteParticipant::getOrComputePropertyC
 void RemoteParticipant::localInterestStopped(const LocalParticipant& source, InterestId interestId)
 {
   Lock usageLock(usageMutex_);
-  heldObjects_.erase(interestId);
+  if (const auto held = heldObjects_.find(interestId); held != heldObjects_.end())
+  {
+    while (!held->second.empty())
+    {
+      letGo(held->second, *held->second.begin());
+    }
+    heldObjects_.erase(held);
+  }
   const auto interestIdVal = interestId.get();
 
   logger_->debug(
@@ -903,6 +891,12 @@ void RemoteParticipant::rcvControlMessage(InputStream& in)
 
 void RemoteParticipant::rcvObjectUpdate(const ObjectUpdateMessage& message)
 {
+  // A broadcast reaches every remote participant of the bus, and most of them do not own the object.
+  if (!announcedIds_.mayContain(message.objectId))
+  {
+    return;
+  }
+
   Lock lock(usageMutex_);
 
   monitoredObjects_.addUpdatesIfNeeded(message);
@@ -933,11 +927,26 @@ void RemoteParticipant::rcvObjectUpdate(const ObjectUpdateMessage& message)
   }
 }
 
-bool RemoteParticipant::isHeld(ObjectId objectId) const
+bool RemoteParticipant::isHeld(ObjectId objectId) const { return holders_.count(objectId) != 0U; }
+
+void RemoteParticipant::hold(std::unordered_set<ObjectId>& objects, ObjectId objectId)
 {
-  return std::any_of(heldObjects_.begin(),
-                     heldObjects_.end(),
-                     [objectId](const auto& entry) { return entry.second.count(objectId) != 0U; });
+  if (objects.insert(objectId).second)
+  {
+    ++holders_[objectId];
+  }
+}
+
+void RemoteParticipant::letGo(std::unordered_set<ObjectId>& objects, ObjectId objectId)
+{
+  if (objects.erase(objectId) == 0U)
+  {
+    return;
+  }
+  if (const auto itr = holders_.find(objectId); --itr->second == 0U)
+  {
+    holders_.erase(itr);
+  }
 }
 
 void RemoteParticipant::finishObjectResolution(ObjectId objectId)
@@ -1180,6 +1189,11 @@ void RemoteParticipant::rcvEvents(InputStream& in)
   {
     readEventFromStream(in, eventData);
 
+    if (!announcedIds_.mayContain(eventData.producerId))
+    {
+      continue;
+    }
+
     // find the associated proxies
     RemoteObjectListPtr remotes;
     {
@@ -1344,7 +1358,7 @@ void RemoteParticipant::remoteObjectsRemoved(const ObjectsRemoved& msg)
 
       if (held != heldObjects_.end())
       {
-        held->second.erase(removal.objectid);
+        letGo(held->second, removal.objectid);
       }
 
       if (!unreadableObjects_.empty() && !isHeld(removal.objectid))
@@ -1616,13 +1630,14 @@ void RemoteParticipant::processObjectAddition(ObjectIdList& additions,
       // the owner stops sending the object for all our interests
       for (auto& [interest, objects]: us->heldObjects_)
       {
-        objects.erase(id);
+        us->letGo(objects, id);
       }
 
       // send object rejection (reason: timeout)
       us->sendControlMessage(us->getRemoteAddress(ownerId), PublicationRejection {{{id, interestId, Timeout {}}}});
     };
 
+    announcedIds_.add(object.id);
     const bool wasAway = !isHeld(object.id);
     monitoredObjects_.startMonitoring(object, wasAway, session_->getTransport(), std::move(timeoutCallback));
 
@@ -1700,7 +1715,7 @@ void RemoteParticipant::objectsStateResponse(const ObjectsStateResponse& msg)
     {
       for (const auto& addition: additions)
       {
-        held->second.insert(getObjectId(addition));
+        hold(held->second, getObjectId(addition));
       }
     }
 
