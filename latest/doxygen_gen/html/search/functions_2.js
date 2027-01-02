@@ -78,7 +78,7 @@ var searchData=
   ['createnewtypeset_75',['createNewTypeSet',['../classsen_1_1lang_1_1_type_set_context.html#aeeec8dff6766f90f60ee3503cde0c6cd',1,'sen::lang::TypeSetContext']]],
   ['createreaderlock_76',['createReaderLock',['../classsen_1_1_native_object.html#a36cf7f935b7d764fa393e1639dcee987',1,'sen::NativeObject']]],
   ['createremoteproxy_77',['createRemoteProxy',['../classsen_1_1_class_type.html#a4582777b69ec474837f9c8809e8f7832',1,'sen::ClassType']]],
-  ['createwriterlock_78',['createWriterLock',['../classsen_1_1_native_object.html#a7f7fdbf57f3bb3eba1540e1691bba679',1,'sen::NativeObject']]],
+  ['createwriterlock_78',['createWriterLock',['../classsen_1_1_native_object.html#af96d4d0d97fd529ff757553cc02e13fb',1,'sen::NativeObject']]],
   ['creation_79',['creation',['../classsen_1_1db_1_1_output.html#a4f85dd585624dfd7e141977ac5df904b',1,'sen::db::Output']]],
   ['customtype_80',['CustomType',['../classsen_1_1_custom_type.html#a13ede1de6cb24f387abc92212e9549d2',1,'sen::CustomType']]],
   ['customtyperegistry_81',['CustomTypeRegistry',['../classsen_1_1_custom_type_registry.html#a5eb245294f9c00a31bf89bf718e0e75c',1,'sen::CustomTypeRegistry']]],

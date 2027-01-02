@@ -1,5 +1,9 @@
 var NAVTREEINDEX19 =
 {
+"structsen_1_1_variant_spec.html#a7fd0115a4b9a7ef96fa93c024ffb5c1a":[0,0,2,1,40,2],
+"structsen_1_1_variant_spec.html#aeea1ba2310f1fefa09fa66b45a02b1c5":[0,0,2,1,40,5],
+"structsen_1_1_variant_traits_3_01_duration_01_4.html":[1,0,1,154],
+"structsen_1_1_variant_traits_3_01_duration_01_4.html":[2,0,1,154],
 "structsen_1_1_variant_traits_3_01_time_stamp_01_4.html":[1,0,1,155],
 "structsen_1_1_variant_traits_3_01_time_stamp_01_4.html":[2,0,1,155],
 "structsen_1_1_variant_traits_base.html":[0,0,2,0,20],
@@ -202,6 +206,6 @@ var NAVTREEINDEX19 =
 "vec3_8h_source.html":[3,0,0,4,1,0,4],
 "vm_8h.html":[3,0,0,0,0,0,0,2,10],
 "vm_8h_source.html":[3,0,0,0,0,0,0,2,10],
-"work__queue_8h.html":[3,0,0,0,0,0,0,4,0,7],
-"work__queue_8h_source.html":[3,0,0,0,0,0,0,4,0,7]
+"work__queue_8h.html":[3,0,0,0,0,0,0,4,0,9],
+"work__queue_8h_source.html":[3,0,0,0,0,0,0,4,0,9]
 };

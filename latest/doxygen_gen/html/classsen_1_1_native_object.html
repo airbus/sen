@@ -233,10 +233,10 @@ Protected Member Functions</h2></td></tr>
 <tr class="memitem:a7668489996d769ce974a848d8f221a23" id="r_a7668489996d769ce974a848d8f221a23"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7668489996d769ce974a848d8f221a23">addWorkToQueue</a> (<a class="el" href="namespacesen_1_1std__util.html#aaea089b38ac05157e62c53d1e4489f70">sen::std_util::move_only_function</a>&lt; void()&gt; &amp;&amp;call, bool forcePush) const</td></tr>
 <tr class="memdesc:a7668489996d769ce974a848d8f221a23"><td class="mdescLeft">&#160;</td><td class="mdescRight">Queues a function (no specific task) into the work queue.  <br /></td></tr>
 <tr class="memitem:ae38ba94b3ecf4a40a59e49077a536e54" id="r_ae38ba94b3ecf4a40a59e49077a536e54"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae38ba94b3ecf4a40a59e49077a536e54">senImplNoteNextValueSet</a> () noexcept</td></tr>
-<tr class="memdesc:ae38ba94b3ecf4a40a59e49077a536e54"><td class="mdescLeft">&#160;</td><td class="mdescRight">Notes that the next commit changes a value. Called under the writer lock.  <br /></td></tr>
+<tr class="memdesc:ae38ba94b3ecf4a40a59e49077a536e54"><td class="mdescLeft">&#160;</td><td class="mdescRight">Notes that the next commit changes values, of whatever classes. Called under the writer lock.  <br /></td></tr>
 <tr class="memitem:aad2bdba5919a03a4a677ec67f7a9565f" id="r_aad2bdba5919a03a4a677ec67f7a9565f"><td class="memItemLeft">impl::SerializableEventQueue *&#160;</td><td class="memItemRight"><a class="el" href="#aad2bdba5919a03a4a677ec67f7a9565f">getOutputEventQueue</a> () noexcept</td></tr>
-<tr class="memitem:a7f7fdbf57f3bb3eba1540e1691bba679" id="r_a7f7fdbf57f3bb3eba1540e1691bba679"><td class="memItemLeft">std::lock_guard&lt; std::shared_mutex &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7f7fdbf57f3bb3eba1540e1691bba679">createWriterLock</a> () const</td></tr>
-<tr class="memdesc:a7f7fdbf57f3bb3eba1540e1691bba679"><td class="mdescLeft">&#160;</td><td class="mdescRight">Locks the object to set a value, and notes that the next commit changes one.  <br /></td></tr>
+<tr class="memitem:af96d4d0d97fd529ff757553cc02e13fb" id="r_af96d4d0d97fd529ff757553cc02e13fb"><td class="memItemLeft">std::lock_guard&lt; std::shared_mutex &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af96d4d0d97fd529ff757553cc02e13fb">createWriterLock</a> (impl::ClassLevels levels=impl::allClassLevels) const</td></tr>
+<tr class="memdesc:af96d4d0d97fd529ff757553cc02e13fb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Locks the object to set a value, and notes that the next commit changes one in the given classes.  <br /></td></tr>
 <tr class="memitem:a36cf7f935b7d764fa393e1639dcee987" id="r_a36cf7f935b7d764fa393e1639dcee987"><td class="memItemLeft">std::shared_lock&lt; std::shared_mutex &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a36cf7f935b7d764fa393e1639dcee987">createReaderLock</a> () const</td></tr>
 <tr class="memitem:a38127dd558952753f13678ceb5d32773" id="r_a38127dd558952753f13678ceb5d32773"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_object.html#a38127dd558952753f13678ceb5d32773">senImplRemoveTypedConnection</a> (ConnId id)=0</td></tr>
 <tr class="memitem:a289c891eb13f712d62435c70d8ca08af" id="r_a289c891eb13f712d62435c70d8ca08af"><td class="memItemLeft">ObjectId&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1_object.html#a289c891eb13f712d62435c70d8ca08af">senImplMakeId</a> (std::string_view objectName) const</td></tr>
@@ -1609,7 +1609,7 @@ template&lt;typename... T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Notes that the next commit changes a value. Called under the writer lock. </p>
+<p>Notes that the next commit changes values, of whatever classes. Called under the writer lock. </p>
 
 </div>
 </div>
@@ -1638,8 +1638,8 @@ template&lt;typename... T&gt; </div>
 
 </div>
 </div>
-<a id="a7f7fdbf57f3bb3eba1540e1691bba679" name="a7f7fdbf57f3bb3eba1540e1691bba679"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7f7fdbf57f3bb3eba1540e1691bba679">&#9670;&#160;</a></span>createWriterLock()</h2>
+<a id="af96d4d0d97fd529ff757553cc02e13fb" name="af96d4d0d97fd529ff757553cc02e13fb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af96d4d0d97fd529ff757553cc02e13fb">&#9670;&#160;</a></span>createWriterLock()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1650,7 +1650,7 @@ template&lt;typename... T&gt; </div>
         <tr>
           <td class="memname">std::lock_guard&lt; std::shared_mutex &gt; sen::NativeObject::createWriterLock </td>
           <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td class="paramtype">impl::ClassLevels</td>          <td class="paramname"><span class="paramname"><em>levels</em></span><span class="paramdefsep"> = </span><span class="paramdefval">impl::allClassLevels</span></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
@@ -1661,7 +1661,7 @@ template&lt;typename... T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Locks the object to set a value, and notes that the next commit changes one. </p>
+<p>Locks the object to set a value, and notes that the next commit changes one in the given classes. </p>
 
 </div>
 </div>

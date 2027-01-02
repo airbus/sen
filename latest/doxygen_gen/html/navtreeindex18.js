@@ -1,5 +1,9 @@
 var NAVTREEINDEX18 =
 {
+"structsen_1_1_enum_spec.html#a98b7be88fdb41652bb22b59b1e2623c8":[0,0,2,1,9,1],
+"structsen_1_1_enum_spec.html#aa1554cf64c651385796de0fdde647611":[0,0,2,1,9,0],
+"structsen_1_1_enum_spec.html#ae7298d7371a45c676529c3a1912a4827":[0,0,2,1,9,4],
+"structsen_1_1_enum_traits_base.html":[0,0,2,0,2],
 "structsen_1_1_enum_traits_base.html#aab66b62a4c0ed3585554093869a6e390":[0,0,2,0,2,0],
 "structsen_1_1_enumerator.html":[0,0,2,1,8],
 "structsen_1_1_enumerator.html#a2166d547373c7217b414938827e3c0aa":[0,0,2,1,8,4],
@@ -245,9 +249,5 @@ var NAVTREEINDEX18 =
 "structsen_1_1_variant_spec.html#a0e1b76bd79bfd3ae0b6f230ca99a01e5":[0,0,2,1,40,4],
 "structsen_1_1_variant_spec.html#a463e43669e2cb4032499baacc49368fe":[0,0,2,1,40,3],
 "structsen_1_1_variant_spec.html#a49e66f97e245e0838b2efaf1cd00c6a2":[0,0,2,1,40,1],
-"structsen_1_1_variant_spec.html#a65dd891391977f7570b2f6c021b43486":[0,0,2,1,40,0],
-"structsen_1_1_variant_spec.html#a7fd0115a4b9a7ef96fa93c024ffb5c1a":[0,0,2,1,40,2],
-"structsen_1_1_variant_spec.html#aeea1ba2310f1fefa09fa66b45a02b1c5":[0,0,2,1,40,5],
-"structsen_1_1_variant_traits_3_01_duration_01_4.html":[1,0,1,154],
-"structsen_1_1_variant_traits_3_01_duration_01_4.html":[2,0,1,154]
+"structsen_1_1_variant_spec.html#a65dd891391977f7570b2f6c021b43486":[0,0,2,1,40,0]
 };

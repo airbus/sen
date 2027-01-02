@@ -1,5 +1,7 @@
 var NAVTREEINDEX11 =
 {
+"classsen_1_1util_1_1_vec3.html#afab766e66a8c4aea95b7f20f458278ee":[1,0,1,7,21,8],
+"classsen_1_1util_1_1_vec3.html#afab766e66a8c4aea95b7f20f458278ee":[2,0,1,7,21,8],
 "classsen_1_1util_1_1_vec3.html#afbe3429728d94f456dbb0bc0ffe3f593":[1,0,1,7,21,17],
 "classsen_1_1util_1_1_vec3.html#afbe3429728d94f456dbb0bc0ffe3f593":[2,0,1,7,21,17],
 "code__location_8h.html":[3,0,0,0,0,0,0,2,0],
@@ -156,8 +158,8 @@ var NAVTREEINDEX11 =
 "enum__type_8h_source.html":[3,0,0,0,0,0,0,3,7],
 "error__reporter_8h.html":[3,0,0,0,0,0,0,2,1],
 "error__reporter_8h_source.html":[3,0,0,0,0,0,0,2,1],
-"event__buffer_8h.html":[3,0,0,0,0,0,0,4,0,0],
-"event__buffer_8h_source.html":[3,0,0,0,0,0,0,4,0,0],
+"event__buffer_8h.html":[3,0,0,0,0,0,0,4,0,1],
+"event__buffer_8h_source.html":[3,0,0,0,0,0,0,4,0,1],
 "every__kind__model_8h.html":[3,0,0,2,2,0],
 "every__kind__model_8h_source.html":[3,0,0,2,2,0],
 "files.html":[3,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX11 =
 "functions_vars_z.html":[2,3,2,24],
 "functions_w.html":[2,3,0,22],
 "functions_x.html":[2,3,0,23],
-"functions_y.html":[2,3,0,24],
-"functions_z.html":[2,3,0,25],
-"functions_~.html":[2,3,0,26]
+"functions_y.html":[2,3,0,24]
 };

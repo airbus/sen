@@ -473,41 +473,42 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('memory__block_
 <div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>SEN_ALWAYS_INLINE <span class="keywordtype">void</span> FixedMemoryBlockPool&lt;blockSize&gt;::doFree(uint8_t* ptr) <span class="keyword">noexcept</span>  <span class="comment">// NOLINT</span></div>
 <div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>{</div>
 <div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span>  <span class="keyword">auto</span> nextFree = firstBlock_;</div>
-<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>  firstBlock_ = <span class="keyword">new</span> (<span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span>*<span class="keyword">&gt;</span>(ptr)) Block();  <span class="comment">// NOLINT(cppcoreguidelines-owning-memory)</span></div>
-<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>  firstBlock_-&gt;setNext(nextFree);</div>
-<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>}</div>
-<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span> </div>
-<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span><span class="keyword">template</span> &lt;std::<span class="keywordtype">size_t</span> blockSize&gt;</div>
-<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span><span class="keyword">inline</span> <span class="keywordtype">void</span> FixedMemoryBlockPool&lt;blockSize&gt;::resize()</div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>{</div>
-<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>  <span class="comment">// ensure we have reserved space for new buckets</span></div>
-<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>  <span class="keywordflow">if</span> (buckets_.size() == buckets_.capacity())</div>
-<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>  {</div>
-<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>    buckets_.reserve(buckets_.capacity() * 2);</div>
-<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>  }</div>
-<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span> </div>
-<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>  <span class="comment">// create the list of blocks</span></div>
-<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>  <span class="keyword">auto</span> bucketPtr = std::make_unique&lt;std::vector&lt;Block&gt;&gt;(blocksPerBucket_);</div>
-<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span> </div>
-<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>  <span class="comment">// set the _next_ pointer on all the blocks of the bucket</span></div>
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>  <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; bucketPtr-&gt;size() - 2U; ++i)</div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>  {</div>
-<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    (*bucketPtr)[i].setNext(&amp;(*bucketPtr)[i + 1U]);  <span class="comment">// NOLINT</span></div>
-<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>  }</div>
-<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span> </div>
-<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>  <span class="comment">// ensure the last one is the final one</span></div>
-<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span>  <a class="code hl_define" href="group__error__handling.html#ga9199ffedb8fe6ce34227721483506a57">SEN_ENSURE</a>(bucketPtr-&gt;back().getNext() == <span class="keyword">nullptr</span>);  <span class="comment">// NOLINT</span></div>
-<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span> </div>
-<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span>  <span class="comment">// make our first block point to the new bucket</span></div>
-<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span>  firstBlock_ = &amp;bucketPtr-&gt;front();</div>
-<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span> </div>
-<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span>  <span class="comment">// save the list of blocks</span></div>
-<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span>  buckets_.push_back(std::move(bucketPtr));  <span class="comment">// NOLINT</span></div>
-<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>}</div>
-<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span> </div>
-<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span>}  <span class="comment">// namespace sen</span></div>
-<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span> </div>
-<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span><span class="preprocessor">#endif  </span><span class="comment">// SEN_CORE_BASE_MEMORY_BLOCK_H</span></div>
+<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>  <span class="comment">// Not value-initialised: that would zero the whole block, and a free block uses only its link to the next.</span></div>
+<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>  firstBlock_ = <span class="keyword">new</span> (<span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span>*<span class="keyword">&gt;</span>(ptr)) Block;  <span class="comment">// NOLINT(cppcoreguidelines-owning-memory)</span></div>
+<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>  firstBlock_-&gt;setNext(nextFree);</div>
+<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>}</div>
+<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span> </div>
+<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span><span class="keyword">template</span> &lt;std::<span class="keywordtype">size_t</span> blockSize&gt;</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span><span class="keyword">inline</span> <span class="keywordtype">void</span> FixedMemoryBlockPool&lt;blockSize&gt;::resize()</div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>{</div>
+<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>  <span class="comment">// ensure we have reserved space for new buckets</span></div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>  <span class="keywordflow">if</span> (buckets_.size() == buckets_.capacity())</div>
+<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>  {</div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>    buckets_.reserve(buckets_.capacity() * 2);</div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>  }</div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span> </div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>  <span class="comment">// create the list of blocks</span></div>
+<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>  <span class="keyword">auto</span> bucketPtr = std::make_unique&lt;std::vector&lt;Block&gt;&gt;(blocksPerBucket_);</div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span> </div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>  <span class="comment">// set the _next_ pointer on all the blocks of the bucket</span></div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>  <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; bucketPtr-&gt;size() - 1U; ++i)</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>  {</div>
+<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>    (*bucketPtr)[i].setNext(&amp;(*bucketPtr)[i + 1U]);  <span class="comment">// NOLINT</span></div>
+<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>  }</div>
+<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span> </div>
+<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span>  <span class="comment">// ensure the last one is the final one</span></div>
+<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span>  <a class="code hl_define" href="group__error__handling.html#ga9199ffedb8fe6ce34227721483506a57">SEN_ENSURE</a>(bucketPtr-&gt;back().getNext() == <span class="keyword">nullptr</span>);  <span class="comment">// NOLINT</span></div>
+<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span> </div>
+<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span>  <span class="comment">// make our first block point to the new bucket</span></div>
+<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span>  firstBlock_ = &amp;bucketPtr-&gt;front();</div>
+<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span> </div>
+<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span>  <span class="comment">// save the list of blocks</span></div>
+<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>  buckets_.push_back(std::move(bucketPtr));  <span class="comment">// NOLINT</span></div>
+<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span>}</div>
+<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span> </div>
+<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span>}  <span class="comment">// namespace sen</span></div>
+<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span> </div>
+<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span><span class="preprocessor">#endif  </span><span class="comment">// SEN_CORE_BASE_MEMORY_BLOCK_H</span></div>
 <div class="ttc" id="aclasssen_1_1_fixed_memory_block_html"><div class="ttname"><a href="classsen_1_1_fixed_memory_block.html">sen::FixedMemoryBlock</a></div><div class="ttdoc">A pooled block of memory of fixed capacity but variable size.</div><div class="ttdef"><b>Definition</b> memory_block.h:180</div></div>
 <div class="ttc" id="aclasssen_1_1_fixed_memory_block_html_a131979ed96d75f738707adf0bd3d8de2"><div class="ttname"><a href="classsen_1_1_fixed_memory_block.html#a131979ed96d75f738707adf0bd3d8de2">sen::FixedMemoryBlock::reserve</a></div><div class="ttdeci">void reserve(std::size_t size) override</div><div class="ttdoc">Does nothing, but exists to keep the container interface uniform.</div></div>
 <div class="ttc" id="aclasssen_1_1_fixed_memory_block_html_a1551d30307174527306d250c921cff92"><div class="ttname"><a href="classsen_1_1_fixed_memory_block.html#a1551d30307174527306d250c921cff92">sen::FixedMemoryBlock::size</a></div><div class="ttdeci">std::size_t size() const noexcept override</div><div class="ttdoc">How many bytes have been used.</div><div class="ttdef"><b>Definition</b> memory_block.h:209</div></div>

@@ -43,7 +43,7 @@ var classsen_1_1_native_object =
     [ "addWorkToQueue", "classsen_1_1_native_object.html#a7668489996d769ce974a848d8f221a23", null ],
     [ "senImplNoteNextValueSet", "classsen_1_1_native_object.html#ae38ba94b3ecf4a40a59e49077a536e54", null ],
     [ "getOutputEventQueue", "classsen_1_1_native_object.html#aad2bdba5919a03a4a677ec67f7a9565f", null ],
-    [ "createWriterLock", "classsen_1_1_native_object.html#a7f7fdbf57f3bb3eba1540e1691bba679", null ],
+    [ "createWriterLock", "classsen_1_1_native_object.html#af96d4d0d97fd529ff757553cc02e13fb", null ],
     [ "createReaderLock", "classsen_1_1_native_object.html#a36cf7f935b7d764fa393e1639dcee987", null ],
     [ "getClass", "classsen_1_1_native_object.html#a540ea5b9b980c482fb6ae8c4f46098db", null ],
     [ "asProxyObject", "classsen_1_1_native_object.html#ac1607999ecaafc8b8166981b3aca67df", null ],
