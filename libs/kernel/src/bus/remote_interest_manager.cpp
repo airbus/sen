@@ -130,6 +130,9 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
 
   std::unordered_map<ProcessId, ProcessData> processDataMap;
 
+  // Held only while collecting, not while sending: another thread adds objects when a subscriber arrives.
+  std::unique_lock lock(objectsMutex_);
+
   // collect all the data to be sent
   for (const auto& element: events)
   {
@@ -186,6 +189,8 @@ inline void RemoteInterestsManager::sendEvents(const std::list<::sen::impl::Seri
       writeEventToBestEffortStream(*bestEffortPool_, element, multicastBuffer, multicastBuffers);
     }
   }
+
+  lock.unlock();
 
   const auto& ownerId = getOwnerId();
 

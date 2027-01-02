@@ -13,6 +13,7 @@ add_sen_unit_test_suite(
   bus/pending_object_test.cpp
   bus/proxy_manager_test.cpp
   bus/remote_call_test.cpp
+  bus/events_while_subscribing_test.cpp
   bus/remote_interest_handler_test.cpp
   bus/session_start_test.cpp
   bus/value_set_while_flushing_test.cpp
