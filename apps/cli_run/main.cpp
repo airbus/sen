@@ -358,8 +358,8 @@ public:
 private:
   /// Asks the kernel to stop, and keeps asking.
   ///
-  /// requestStop is dropped while the kernel is still starting up, and start-up is where a
-  /// supervisor's first request often lands. Once one takes, the rest are no-ops.
+  /// requestStop is dropped until the kernel starts, and that is where a supervisor's first
+  /// request can land. Once one takes, the rest are no-ops.
   void askUntilItTakes(sen::kernel::Kernel& kernel) noexcept;
 
 private:
