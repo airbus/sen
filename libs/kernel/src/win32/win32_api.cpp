@@ -12,7 +12,27 @@
 namespace sen::kernel
 {
 
-HMODULE NativeWin32API::LoadLibraryA(LPCSTR lpLibFileName) noexcept { return ::LoadLibraryA(lpLibFileName); }
+HMODULE NativeWin32API::LoadLibraryExA(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) noexcept
+{
+  return ::LoadLibraryExA(lpLibFileName, hFile, dwFlags);
+}
+
+UINT NativeWin32API::GetSystemDirectoryA(LPSTR lpBuffer, UINT uSize) noexcept
+{
+  return ::GetSystemDirectoryA(lpBuffer, uSize);
+}
+
+UINT NativeWin32API::GetWindowsDirectoryA(LPSTR lpBuffer, UINT uSize) noexcept
+{
+  return ::GetWindowsDirectoryA(lpBuffer, uSize);
+}
+
+HMODULE NativeWin32API::GetModuleHandleA(LPCSTR lpModuleName) noexcept { return ::GetModuleHandleA(lpModuleName); }
+
+DWORD NativeWin32API::GetModuleFileNameA(HMODULE hModule, LPSTR lpFilename, DWORD nSize) noexcept
+{
+  return ::GetModuleFileNameA(hModule, lpFilename, nSize);
+}
 
 BOOL NativeWin32API::FreeLibrary(HMODULE hLibModule) noexcept { return ::FreeLibrary(hLibModule); }
 

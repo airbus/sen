@@ -14,9 +14,14 @@
 
 // std
 #  include <algorithm>
+#  include <array>
 #  include <cctype>
+#  include <cstdlib>
 #  include <filesystem>
+#  include <sstream>
 #  include <string>
+#  include <system_error>
+#  include <vector>
 
 namespace sen::kernel
 {
@@ -48,7 +53,16 @@ SharedLibrary Win32OS::openSharedLibrary(std::string_view path)
     libraryPath += ".dll";
   }
 
-  void* handle = api_->LoadLibraryA(libraryPath.string().c_str());
+  const auto name = libraryPath.string();
+  const auto found = findLibrary(name);
+  const auto& file = found.empty() ? name : found;
+
+  // what it needs is looked for beside it before Windows's own folders, and beside the program only where that fails
+  void* handle = found.empty() ? nullptr : api_->LoadLibraryExA(file.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+  if (handle == nullptr)
+  {
+    handle = api_->LoadLibraryExA(file.c_str(), nullptr, 0U);
+  }
   if (!handle)
   {
     std::string err;
@@ -58,6 +72,72 @@ SharedLibrary Win32OS::openSharedLibrary(std::string_view path)
   }
 
   return {handle};
+}
+
+std::string Win32OS::findLibrary(const std::string& name) const
+{
+  namespace fs = std::filesystem;
+  std::error_code failure;
+  if (const fs::path asked(name); asked.has_parent_path())
+  {
+    const auto file = fs::absolute(asked, failure).make_preferred();
+    return fs::is_regular_file(file, failure) ? file.string() : std::string();
+  }
+
+  std::array<char, 4096U> buffer {};
+  const auto written = [&buffer](DWORD length)
+  { return fs::path(length < buffer.size() ? std::string(buffer.data(), length) : std::string()); };
+  const auto fileOf = [this, &buffer, &written](HMODULE library)
+  { return written(api_->GetModuleFileNameA(library, buffer.data(), static_cast<DWORD>(buffer.size()))); };
+  const auto size = static_cast<UINT>(buffer.size());
+  const auto system = written(api_->GetSystemDirectoryA(buffer.data(), size));
+  const auto windows = written(api_->GetWindowsDirectoryA(buffer.data(), size));
+  if (system.empty() || windows.empty())
+  {
+    return {};
+  }
+  const auto isOurs = [&system, &windows](const fs::path& file)
+  {
+    std::error_code none;
+    const auto folder = file.parent_path();
+    return fs::is_regular_file(file, none) && !fs::equivalent(folder, system, none) &&
+           !fs::equivalent(folder, windows, none);
+  };
+
+  if (auto* loaded = api_->GetModuleHandleA(name.c_str()); loaded != nullptr)
+  {
+    if (const auto file = fileOf(loaded); isOurs(file))
+    {
+      return file.string();
+    }
+  }
+
+  std::vector<fs::path> folders {fileOf(nullptr).parent_path()};
+  // Windows's own come before the current folder
+  if (!fs::is_regular_file(system / name, failure) && !fs::is_regular_file(windows / name, failure))
+  {
+    folders.push_back(fs::current_path(failure));
+  }
+  if (const char* path = std::getenv("PATH"); path != nullptr)  // NOLINT(concurrency-mt-unsafe)
+  {
+    std::istringstream entries(path);
+    for (std::string entry; std::getline(entries, entry, ';');)
+    {
+      folders.emplace_back(entry);
+    }
+  }
+  for (const auto& folder: folders)
+  {
+    if (folder.empty())  // it would be the current folder
+    {
+      continue;
+    }
+    if (const auto file = fs::absolute(folder / name, failure).make_preferred(); isOurs(file))
+    {
+      return file.string();
+    }
+  }
+  return {};
 }
 
 void* Win32OS::getSymbol(SharedLibrary library, std::string_view symbolName)

@@ -30,8 +30,20 @@ public:  // special members.
   virtual ~Win32API() noexcept = default;
 
 public:
-  /// Same as ::LoadLibraryA. NOLINTNEXTLINE
-  [[nodiscard]] virtual HMODULE LoadLibraryA(LPCSTR lpLibFileName) noexcept = 0;
+  /// Same as ::LoadLibraryExA. NOLINTNEXTLINE
+  [[nodiscard]] virtual HMODULE LoadLibraryExA(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) noexcept = 0;
+
+  /// Same as ::GetSystemDirectoryA. NOLINTNEXTLINE
+  [[nodiscard]] virtual UINT GetSystemDirectoryA(LPSTR lpBuffer, UINT uSize) noexcept = 0;
+
+  /// Same as ::GetWindowsDirectoryA. NOLINTNEXTLINE
+  [[nodiscard]] virtual UINT GetWindowsDirectoryA(LPSTR lpBuffer, UINT uSize) noexcept = 0;
+
+  /// Same as ::GetModuleHandleA. NOLINTNEXTLINE
+  [[nodiscard]] virtual HMODULE GetModuleHandleA(LPCSTR lpModuleName) noexcept = 0;
+
+  /// Same as ::GetModuleFileNameA. NOLINTNEXTLINE
+  [[nodiscard]] virtual DWORD GetModuleFileNameA(HMODULE hModule, LPSTR lpFilename, DWORD nSize) noexcept = 0;
 
   /// Same as ::FreeLibrary. NOLINTNEXTLINE
   [[nodiscard]] virtual BOOL FreeLibrary(HMODULE hLibModule) noexcept = 0;
@@ -67,7 +79,11 @@ public:
 class NativeWin32API final: public Win32API
 {
 public:
-  [[nodiscard]] HMODULE LoadLibraryA(LPCSTR lpLibFileName) noexcept final;
+  [[nodiscard]] HMODULE LoadLibraryExA(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) noexcept final;
+  [[nodiscard]] UINT GetSystemDirectoryA(LPSTR lpBuffer, UINT uSize) noexcept final;
+  [[nodiscard]] UINT GetWindowsDirectoryA(LPSTR lpBuffer, UINT uSize) noexcept final;
+  [[nodiscard]] HMODULE GetModuleHandleA(LPCSTR lpModuleName) noexcept final;
+  [[nodiscard]] DWORD GetModuleFileNameA(HMODULE hModule, LPSTR lpFilename, DWORD nSize) noexcept final;
   [[nodiscard]] BOOL FreeLibrary(HMODULE hLibModule) noexcept final;
   [[nodiscard]] FARPROC GetProcAddress(HMODULE hModule, LPCSTR lpProcName) noexcept final;
   [[nodiscard]] HANDLE CreateThread(LPSECURITY_ATTRIBUTES lpThreadAttributes,
