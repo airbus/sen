@@ -171,7 +171,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a957662bc5ca66f954f22ff9dd84a22eb" id="r_a957662bc5ca66f954f22ff9dd84a22eb"><td class="memItemLeft"><a class="el" href="classsen_1_1kernel_1_1_sessions_discoverer.html">SessionsDiscoverer</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1_kernel_api.html#a957662bc5ca66f954f22ff9dd84a22eb">getSessionsDiscoverer</a> () noexcept</td></tr>
 <tr class="memdesc:a957662bc5ca66f954f22ff9dd84a22eb"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="classsen_1_1_object.html" title="A sen object.">Object</a> that allows discovering sessions and buses.  <br /></td></tr>
 <tr class="memitem:a966965b6760115b7ed38c8f4d8de8754" id="r_a966965b6760115b7ed38c8f4d8de8754"><td class="memItemLeft">const ProcessInfo *&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1_kernel_api.html#a966965b6760115b7ed38c8f4d8de8754">fetchOwnerInfo</a> (const <a class="el" href="classsen_1_1_object.html">Object</a> *object) const noexcept</td></tr>
-<tr class="memdesc:a966965b6760115b7ed38c8f4d8de8754"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets information about the process where an object is. Returns nullptr if the object resides in the current process.  <br /></td></tr>
+<tr class="memdesc:a966965b6760115b7ed38c8f4d8de8754"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets information about the process where an object is. Returns nullptr if the object resides in the current process, or if that process has left.  <br /></td></tr>
 <tr class="memitem:a97a00c770b6dc3b7482becb52027a442" id="r_a97a00c770b6dc3b7482becb52027a442"><td class="memItemLeft">const std::string &amp;&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1_kernel_api.html#a97a00c770b6dc3b7482becb52027a442">getAppName</a> () const noexcept</td></tr>
 <tr class="memdesc:a97a00c770b6dc3b7482becb52027a442"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets the (optional) application name passed to the kernel as a configuration parameter.  <br /></td></tr>
 <tr class="memitem:ad3cd09a484dcfacfd5e3d218002b3122" id="r_ad3cd09a484dcfacfd5e3d218002b3122"><td class="memItemLeft">std::vector&lt; BusAddress &gt;&#160;</td><td class="memItemRight"><a class="el" href="classsen_1_1kernel_1_1_kernel_api.html#ad3cd09a484dcfacfd5e3d218002b3122">getConfiguredBusAddresses</a> () const</td></tr>
@@ -537,7 +537,7 @@ Static Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Gets information about the process where an object is. Returns nullptr if the object resides in the current process. </p>
+<p>Gets information about the process where an object is. Returns nullptr if the object resides in the current process, or if that process has left. </p>
 
 </div>
 </div>
