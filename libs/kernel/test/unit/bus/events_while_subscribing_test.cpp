@@ -31,11 +31,13 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <functional>
 #include <initializer_list>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -64,6 +66,8 @@ public:
   ~Emitter() override = default;
 
   void emitOne() { somethingHappened(); }
+
+  void emitConfirmed() { somethingElseHappened(1); }
 };
 
 /// A join or a message, as one side sent it.
@@ -85,6 +89,7 @@ public:
   void push(std::size_t to, Sent sent)
   {
     const std::scoped_lock lock(mutex_);
+    all_.at(to).push_back(sent);
     waiting_.at(to).push_back(std::move(sent));
   }
 
@@ -96,12 +101,20 @@ public:
 
   void setTransport(std::size_t side, HeldTransport* transport) { transports_.at(side).store(transport); }
 
+  /// Everything ever sent to this side, in order.
+  [[nodiscard]] std::vector<Sent> getAllSentTo(std::size_t side) const
+  {
+    const std::scoped_lock lock(mutex_);
+    return all_.at(side);
+  }
+
   [[nodiscard]] HeldTransport* getTransport(std::size_t side) const { return transports_.at(side).load(); }
 
 private:
   std::array<std::atomic<HeldTransport*>, 2U> transports_ {nullptr, nullptr};
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   std::array<std::deque<Sent>, 2U> waiting_;
+  std::array<std::vector<Sent>, 2U> all_;
 };
 
 class HeldTransport final: public sen::kernel::Transport
@@ -137,6 +150,7 @@ public:
               sen::MemBlockPtr data1,
               sen::MemBlockPtr data2) override
   {
+    holdIfAsked(to, mode);
     send(to, busId, mode, {std::move(data1), std::move(data2)});
   }
 
@@ -188,7 +202,7 @@ public:
 
     if (sent.join)
     {
-      sen::kernel::ParticipantAddr addr;
+      sen::kernel::ParticipantAddr addr {};
       addr.proc = sen::kernel::ProcessId(from.processId);
       addr.id = sen::ObjectOwnerId(sent.participant);
       listener->remoteParticipantJoinedBus(addr, from, sen::kernel::BusId(sent.bus), sent.busName);
@@ -202,7 +216,56 @@ public:
       sen::ObjectOwnerId(sent.participant), sen::kernel::BusId(sent.bus), span, std::move(buffer), true);
   }
 
+  /// Tells this side that a process is gone, as the network does.
+  void lose(uint32_t process)
+  {
+    if (auto* listener = listener_.load(); listener != nullptr)
+    {
+      listener->remoteProcessLost(sen::kernel::ProcessId(process));
+    }
+  }
+
+  /// How many best-effort messages this side has sent.
+  [[nodiscard]] uint64_t getBestEffortCount() const { return bestEffort_; }
+
+  /// The next confirmed events or values wait in the transport until letGo().
+  void holdNext()
+  {
+    const std::scoped_lock lock(holdMutex_);
+    holdNext_ = true;
+  }
+
+  /// Waits until something is held. Returns the process it goes to, or zero after 10 s.
+  [[nodiscard]] uint32_t waitUntilHeld()
+  {
+    std::unique_lock lock(holdMutex_);
+    holdChanged_.wait_for(lock, std::chrono::seconds(10), [this]() { return heldFor_ != 0U; });
+    return heldFor_;
+  }
+
+  void letGo()
+  {
+    const std::scoped_lock lock(holdMutex_);
+    holdNext_ = false;
+    released_ = true;
+    holdChanged_.notify_all();
+  }
+
 private:
+  void holdIfAsked(const sen::kernel::ParticipantAddr& to, sen::TransportMode mode)
+  {
+    std::unique_lock lock(holdMutex_);
+    if (!holdNext_ || mode != sen::TransportMode::confirmed)
+    {
+      return;
+    }
+
+    holdNext_ = false;
+    heldFor_ = to.proc.get();
+    holdChanged_.notify_all();
+    holdChanged_.wait(lock, [this]() { return released_; });
+  }
+
   void send(const sen::kernel::ParticipantAddr& to,
             const sen::kernel::BusId& busId,
             sen::TransportMode mode,
@@ -210,6 +273,7 @@ private:
   {
     if (mode != sen::TransportMode::confirmed)
     {
+      ++bestEffort_;
       return;
     }
 
@@ -228,6 +292,12 @@ private:
   sen::kernel::ProcessInfo info_;
   std::atomic<sen::kernel::TransportListener*> listener_ {nullptr};
   std::atomic<uint64_t> timers_ {0U};
+  std::atomic<uint64_t> bestEffort_ {0U};
+  std::mutex holdMutex_;
+  std::condition_variable holdChanged_;
+  bool holdNext_ = false;
+  bool released_ = false;
+  uint32_t heldFor_ = 0U;
 };
 
 /// A test component that also gives its kernel the held transport.
@@ -398,4 +468,217 @@ TEST(EventsWhileSubscribing, ASubscriberArrivesWhileEventsAreSent)
     ownerSource.reset();
     readerSource.reset();
   }
+}
+
+namespace
+{
+
+/// The messages by which a program joins the bus and asks for the owner's objects, taken once from a real reader.
+/// They are handed to another owner as often as a test wants, for remote programs that do not exist.
+[[nodiscard]] std::vector<Sent> recordASubscriber()
+{
+  Wire wire;
+  auto emitter = std::make_shared<Emitter>("emitter", sen::VarMap {});
+  std::shared_ptr<sen::ObjectSource> ownerSource;
+  HeldComponent owner(wire, ownerSide);
+  owner.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      ownerSource = api.getSource("net.bus");
+      ownerSource->add(emitter);
+      return sen::kernel::done();
+    });
+  owner.onRun([&](auto& api) { return api.execLoop(std::chrono::seconds(1), [&]() {}); });
+
+  std::atomic<std::size_t> shown {0U};
+  sen::ObjectList<sen::Object> list;
+  std::shared_ptr<sen::ObjectSource> readerSource;
+  HeldComponent reader(wire, readerSide);
+  reader.onInit(
+    [&](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+    {
+      readerSource = api.getSource("net.bus");
+      std::ignore = list.onAdded(
+        [&](const auto& added)
+        {
+          for ([[maybe_unused]] const auto& object: added.untyped())
+          {
+            ++shown;
+          }
+        });
+      readerSource->addSubscriber(sen::Interest::make("SELECT * FROM net.bus", api.getTypes()), &list, true);
+      return sen::kernel::done();
+    });
+  reader.onRun([&](auto& api) { return api.execLoop(std::chrono::seconds(1), [&]() {}); });
+
+  sen::kernel::TestKernel ownerKernel(&owner);
+  sen::kernel::TestKernel readerKernel(&reader);
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (shown == 0U && std::chrono::steady_clock::now() < end)
+  {
+    handOver(wire);
+    ownerKernel.step();
+    readerKernel.step();
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  EXPECT_EQ(shown, 1U);
+
+  readerSource->removeSubscriber(&list, false);
+  ownerSource.reset();
+  readerSource.reset();
+  return wire.getAllSentTo(ownerSide);
+}
+
+/// Lets a remote program join the owner's bus and subscribe.
+void joinAndSubscribe(HeldTransport& owner, const std::vector<Sent>& messages, uint32_t process)
+{
+  sen::kernel::ProcessInfo info = owner.getOwnInfo();
+  info.processId = process;
+  info.appName = "remote" + std::to_string(process);
+
+  for (auto message: messages)
+  {
+    // each program's participant has an address of its own
+    message.participant += process;
+    owner.receive(message, info);
+  }
+}
+
+/// A kernel with emitters on net.bus, stepped by a thread of its own.
+class SteppedOwner
+{
+public:
+  SEN_NOCOPY_NOMOVE(SteppedOwner)
+
+  SteppedOwner(std::size_t objectCount, bool confirmed): owner_(wire_, ownerSide)
+  {
+    owner_.onInit(
+      [this, objectCount](sen::kernel::InitApi&& api) -> sen::kernel::PassResult
+      {
+        source_ = api.getSource("net.bus");
+        for (std::size_t i = 0U; i < objectCount; ++i)
+        {
+          emitters_.push_back(std::make_shared<Emitter>("emitter" + std::to_string(i), sen::VarMap {}));
+          source_->add(emitters_.back());
+        }
+        return sen::kernel::done();
+      });
+    owner_.onRun(
+      [this, confirmed](auto& api)
+      {
+        return api.execLoop(std::chrono::seconds(1),
+                            [this, confirmed]()
+                            {
+                              for (const auto& emitter: emitters_)
+                              {
+                                confirmed ? emitter->emitConfirmed() : emitter->emitOne();
+                              }
+                            });
+      });
+    kernel_ = std::make_unique<sen::kernel::TestKernel>(&owner_);
+    kernel_->step(2);
+    thread_ = std::thread(
+      [this]()
+      {
+        while (!stop_)
+        {
+          kernel_->step();
+          ++steps_;
+        }
+      });
+  }
+
+  ~SteppedOwner()
+  {
+    stop_ = true;
+    thread_.join();
+    source_.reset();
+  }
+
+  [[nodiscard]] HeldTransport& getTransport() const { return *wire_.getTransport(ownerSide); }
+
+  /// Waits until done() holds, up to the limit, and returns whether it does.
+  [[nodiscard]] static bool waitFor(const std::function<bool()>& done,
+                                    std::chrono::seconds limit = std::chrono::seconds(10))
+  {
+    const auto end = std::chrono::steady_clock::now() + limit;
+    while (!done() && std::chrono::steady_clock::now() < end)
+    {
+      std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    return done();
+  }
+
+  void waitSteps(uint64_t count)
+  {
+    const auto until = steps_ + count;
+    EXPECT_TRUE(waitFor([&]() { return steps_ >= until; }));
+  }
+
+private:
+  Wire wire_;
+  std::vector<std::shared_ptr<Emitter>> emitters_;
+  std::shared_ptr<sen::ObjectSource> source_;
+  HeldComponent owner_;
+  std::unique_ptr<sen::kernel::TestKernel> kernel_;
+  std::atomic<bool> stop_ {false};
+  std::atomic<uint64_t> steps_ {0U};
+  std::thread thread_;
+};
+
+}  // namespace
+
+/// @test
+/// The only subscriber is lost, again and again, while the program sends its events. The flush does not call a remote
+/// participant that has gone.
+/// @requirements(SEN-369)
+TEST(EventsWhileSubscribing, TheOnlySubscriberIsLostWhileEventsAreSent)
+{
+  constexpr int rounds = 200;
+  const auto messages = recordASubscriber();
+
+  SteppedOwner owner(500U, false);
+  auto& transport = owner.getTransport();
+  for (int round = 0; round < rounds; ++round)
+  {
+    const auto before = transport.getBestEffortCount();
+    joinAndSubscribe(transport, messages, 101U);
+    const auto sending = [&]() { return transport.getBestEffortCount() > before; };
+    if (!SteppedOwner::waitFor(sending, std::chrono::seconds(1)))
+    {
+      // two threads take the messages in, and a request that is taken before its join is lost: ask again
+      std::cout << "asked again in round " << round << '\n';
+      joinAndSubscribe(transport, messages, 101U);
+    }
+    ASSERT_TRUE(SteppedOwner::waitFor(sending)) << "round " << round;
+    transport.lose(101U);
+  }
+  owner.waitSteps(2U);
+}
+
+/// @test
+/// Two programs get confirmed events. While the flush sends to one, the other is lost. The flush does not use a
+/// remote participant that has gone.
+/// @requirements(SEN-369)
+TEST(EventsWhileSubscribing, ASubscriberIsLostWhileAnotherIsSentConfirmedEvents)
+{
+  const auto messages = recordASubscriber();
+
+  SteppedOwner owner(1U, true);
+  auto& transport = owner.getTransport();
+  // Two threads take the messages in, and a request that is taken before its join is lost: each asks twice.
+  for (int i = 0; i < 2; ++i)
+  {
+    joinAndSubscribe(transport, messages, 101U);
+    joinAndSubscribe(transport, messages, 202U);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  }
+  owner.waitSteps(3U);
+
+  transport.holdNext();
+  const auto heldFor = transport.waitUntilHeld();
+  EXPECT_TRUE(heldFor == 101U || heldFor == 202U);
+  transport.lose(heldFor == 101U ? 202U : 101U);
+  transport.letGo();
+  owner.waitSteps(2U);
 }
