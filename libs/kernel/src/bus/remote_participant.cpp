@@ -197,7 +197,10 @@ void RemoteProvider::notifyRemovedOnExistingObjects(ObjectProviderListener* list
 // RemoteObjectFilter
 //--------------------------------------------------------------------------------------------------------------
 
-RemoteObjectFilter::RemoteObjectFilter(RemoteParticipant* owner): owner_(owner) {}
+RemoteObjectFilter::RemoteObjectFilter(RemoteParticipant* owner, std::recursive_mutex& usageMutex)
+  : owner_(owner), usageMutex_(usageMutex)
+{
+}
 
 RemoteObjectFilter::~RemoteObjectFilter() = default;
 
@@ -205,6 +208,8 @@ void RemoteObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
                                        ObjectProviderListener* listener,
                                        bool notifyAboutExisting)
 {
+  const std::scoped_lock usageLock(usageMutex_);
+
   // The other process knows an interest by its id only, so the id finds the provider.
   auto& provider = providers_[interest->getId()];
   if (!provider)
@@ -215,10 +220,10 @@ void RemoteObjectFilter::addSubscriber(std::shared_ptr<Interest> interest,
   // add the listener
   provider->addListener(listener, notifyAboutExisting);
 
-  // notify the other process, so that it starts sending us the objects that satisfy the interest
-  if (const auto* localParticipant = listener->isLocalParticipant(); localParticipant != nullptr)
+  // The first objects can arrive before the question to this participant leaves. They are held from now on.
+  if (listener->isLocalParticipant() != nullptr)
   {
-    owner_->localInterestStarted(*localParticipant, interest);
+    owner_->heldObjects_.try_emplace(interest->getId());
   }
 }
 
@@ -226,6 +231,8 @@ void RemoteObjectFilter::removeSubscriber(std::shared_ptr<Interest> interest,
                                           ObjectProviderListener* listener,
                                           bool notifyAboutExisting)
 {
+  const std::scoped_lock usageLock(usageMutex_);
+
   const auto itr = providers_.find(interest->getId());
   if (itr == providers_.end())
   {
@@ -248,6 +255,8 @@ void RemoteObjectFilter::removeSubscriber(std::shared_ptr<Interest> interest,
 
 void RemoteObjectFilter::removeSubscriber(ObjectProviderListener* listener, bool notifyAboutExisting)
 {
+  const std::scoped_lock usageLock(usageMutex_);
+
   std::vector<decltype(providers_)::key_type> toRemove;
   toRemove.reserve(providers_.size());
 
@@ -278,6 +287,8 @@ void RemoteObjectFilter::removeSubscriber(ObjectProviderListener* listener, bool
 
 void RemoteObjectFilter::replaceSubscriber(ObjectProviderListener* oldListener, ObjectProviderListener* newListener)
 {
+  const std::scoped_lock usageLock(usageMutex_);
+
   for (const auto& [id, provider]: providers_)
   {
     provider->replaceListener(oldListener, newListener);
@@ -449,7 +460,7 @@ RemoteParticipant::RemoteParticipant(ProcessInfo processInfo, ParticipantAddr ad
   , busId_(bus->getId())
   , bus_(bus)
   , session_(session)
-  , incomingInterestsManager_(this)
+  , incomingInterestsManager_(this, usageMutex_)
   , smallBufferPool_(SmallPool::make())
   , logger_(KernelImpl::getKernelLogger())
 {
@@ -486,10 +497,9 @@ void RemoteParticipant::leaveBus() noexcept
   bus_->remoteParticipantRemoved(this);
 }
 
-void RemoteParticipant::localInterestStarted(const LocalParticipant& source, std::shared_ptr<Interest> interest)
+void RemoteParticipant::localInterestStarted(const LocalParticipant& source, const std::shared_ptr<Interest>& interest)
 {
   Lock usageLock(usageMutex_);
-  heldObjects_.try_emplace(interest->getId());
 
   InterestStarted msg {interest->getQueryString(), interest->getId().get()};
 

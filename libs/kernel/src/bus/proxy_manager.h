@@ -57,6 +57,7 @@ public:
 
 public:  // actions towards participants
   void startListeningToParticipant(Participant* participant, bool notifyAboutExisting);
+  void askParticipant(Participant* participant);
   void stopListeningToParticipant(Participant* participant, bool notifyAboutExisting);
 
 public:  // implements ObjectProvider (public methods)
@@ -160,6 +161,11 @@ inline void ProxyManager::startListeningToParticipant(Participant* participant, 
 
   // start listening to the participant
   otherFilter.addSubscriber(interest_, this, notifyAboutExisting);
+}
+
+inline void ProxyManager::askParticipant(Participant* participant)
+{
+  participant->localInterestStarted(owner_, interest_);
 }
 
 inline void ProxyManager::stopListeningToParticipant(Participant* participant, bool notifyAboutExisting)
