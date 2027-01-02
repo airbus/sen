@@ -138,7 +138,9 @@ const ProcessInfo* fetchOwnerInfo(const Object* object)
     return nullptr;
   }
 
-  return &remote->getParticipant().lock()->getProcessInfo();
+  // the object can be kept after its program has left
+  const auto participant = remote->getParticipant().lock();
+  return participant ? &participant->getProcessInfo() : nullptr;
 }
 
 void drainInputs(Runner* runner) { runner->drainInputs(); }
