@@ -6,5 +6,6 @@ var classsen_1_1kernel_1_1test_1_1_memory_network =
     [ "~MemoryNetwork", "classsen_1_1kernel_1_1test_1_1_memory_network.html#a8763b3942c6dba392991e4959c34d137", null ],
     [ "broadcast", "classsen_1_1kernel_1_1test_1_1_memory_network.html#a495e5b0e9fb998a7f17ac2b25e6c6876", null ],
     [ "expireTimers", "classsen_1_1kernel_1_1test_1_1_memory_network.html#a69f888a5394251138f9122df2f9a5973", null ],
-    [ "setFilter", "classsen_1_1kernel_1_1test_1_1_memory_network.html#a2d7a038ebfe8b30310efbd36e7a99fff", null ]
+    [ "setFilter", "classsen_1_1kernel_1_1test_1_1_memory_network.html#a2d7a038ebfe8b30310efbd36e7a99fff", null ],
+    [ "slowDownSending", "classsen_1_1kernel_1_1test_1_1_memory_network.html#a7a29362d2cf2cec9a57772a03a8f017a", null ]
 ];

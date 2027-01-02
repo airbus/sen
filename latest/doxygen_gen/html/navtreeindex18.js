@@ -1,5 +1,7 @@
 var NAVTREEINDEX18 =
 {
+"structsen_1_1_enum_traits_base.html#aab66b62a4c0ed3585554093869a6e390":[0,0,2,0,2,0],
+"structsen_1_1_enumerator.html":[0,0,2,1,8],
 "structsen_1_1_enumerator.html#a2166d547373c7217b414938827e3c0aa":[0,0,2,1,8,4],
 "structsen_1_1_enumerator.html#a693932f5fcdea56a80a4fdd84afebee9":[0,0,2,1,8,3],
 "structsen_1_1_enumerator.html#a9cb961f5496667fe521a24cfa5c7b34d":[0,0,2,1,8,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX18 =
 "structsen_1_1_variant_spec.html#a7fd0115a4b9a7ef96fa93c024ffb5c1a":[0,0,2,1,40,2],
 "structsen_1_1_variant_spec.html#aeea1ba2310f1fefa09fa66b45a02b1c5":[0,0,2,1,40,5],
 "structsen_1_1_variant_traits_3_01_duration_01_4.html":[1,0,1,154],
-"structsen_1_1_variant_traits_3_01_duration_01_4.html":[2,0,1,154],
-"structsen_1_1_variant_traits_3_01_time_stamp_01_4.html":[1,0,1,155],
-"structsen_1_1_variant_traits_3_01_time_stamp_01_4.html":[2,0,1,155]
+"structsen_1_1_variant_traits_3_01_duration_01_4.html":[2,0,1,154]
 };

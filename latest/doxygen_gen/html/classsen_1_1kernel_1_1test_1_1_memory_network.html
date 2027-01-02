@@ -160,6 +160,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a69f888a5394251138f9122df2f9a5973"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs the callbacks of all the timers that have not been cancelled, on the calling thread.  <br /></td></tr>
 <tr class="memitem:a2d7a038ebfe8b30310efbd36e7a99fff" id="r_a2d7a038ebfe8b30310efbd36e7a99fff"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2d7a038ebfe8b30310efbd36e7a99fff">setFilter</a> (<a class="el" href="#a38c258d8511ee334535f433c619f6c51">Filter</a> filter)</td></tr>
 <tr class="memdesc:a2d7a038ebfe8b30310efbd36e7a99fff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows every message between kernels to the filter before it is handed over.  <br /></td></tr>
+<tr class="memitem:a7a29362d2cf2cec9a57772a03a8f017a" id="r_a7a29362d2cf2cec9a57772a03a8f017a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7a29362d2cf2cec9a57772a03a8f017a">slowDownSending</a> (uint32_t processId, std::chrono::milliseconds duration)</td></tr>
+<tr class="memdesc:a7a29362d2cf2cec9a57772a03a8f017a"><td class="mdescLeft">&#160;</td><td class="mdescRight">From now on every send of this process takes this long, so an answer can be back before its call has been sent.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Connects the kernels of a test without sockets. Every kernel needs a <a class="el" href="classsen_1_1kernel_1_1test_1_1_memory_network_1_1_connector.html" title="Gives its kernel a transport on the network.">Connector</a> of its own. Like the network thread of a real transport, one thread hands over everything in the order it was sent. Nothing is lost unless a filter says so, and timers expire only when the test says so. </p>
@@ -314,6 +316,37 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Shows every message between kernels to the filter before it is handed over. </p>
+
+</div>
+</div>
+<a id="a7a29362d2cf2cec9a57772a03a8f017a" name="a7a29362d2cf2cec9a57772a03a8f017a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7a29362d2cf2cec9a57772a03a8f017a">&#9670;&#160;</a></span>slowDownSending()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sen::kernel::test::MemoryNetwork::slowDownSending </td>
+          <td>(</td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>processId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::chrono::milliseconds</td>          <td class="paramname"><span class="paramname"><em>duration</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>From now on every send of this process takes this long, so an answer can be back before its call has been sent. </p>
 
 </div>
 </div>

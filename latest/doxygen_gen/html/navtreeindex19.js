@@ -1,5 +1,7 @@
 var NAVTREEINDEX19 =
 {
+"structsen_1_1_variant_traits_3_01_time_stamp_01_4.html":[1,0,1,155],
+"structsen_1_1_variant_traits_3_01_time_stamp_01_4.html":[2,0,1,155],
 "structsen_1_1_variant_traits_base.html":[0,0,2,0,20],
 "structsen_1_1_variant_traits_base_base.html":[0,0,2,0,19],
 "structsen_1_1db_1_1test_1_1_dual_class_setup.html":[1,0,1,0,1,0],
