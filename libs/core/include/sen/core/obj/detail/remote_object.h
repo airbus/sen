@@ -69,9 +69,17 @@ namespace impl
 /// Ticket for identifying a call
 using CallId = uint32_t;
 
+/// Is told the ticket of a call before the call leaves, because the answer can be back at once.
+/// After that the sending may throw, but it returns no error.
+using NoteCallFunc = std::function<void(CallId)>;
+
 /// Helper for sending a remote call over a transport
-using SendCallFunc =  // NOLINTNEXTLINE(misc-include-cleaner) false positive about ObjectId
-  std::function<Result<CallId, std::string>(TransportMode, ObjectOwnerId, ObjectId, MemberHash, MemBlockPtr&& args)>;
+using SendCallFunc = std::function<Result<CallId, std::string>(TransportMode,
+                                                               ObjectOwnerId,
+                                                               ObjectId,  // NOLINT(misc-include-cleaner)
+                                                               MemberHash,
+                                                               MemBlockPtr&& args,
+                                                               const NoteCallFunc& noteCall)>;
 
 /// Result of a call to a remote method
 enum class RemoteCallResult : uint8_t
@@ -177,7 +185,8 @@ protected:
                                        ObjectOwnerId ownerId,
                                        ObjectId receiverId,
                                        MemberHash id,
-                                       MemBlockPtr&& args) const;
+                                       MemBlockPtr&& args,
+                                       const NoteCallFunc& noteCall) const;
 
   ConnId senImplMakeConnectionId() noexcept;
 
@@ -278,8 +287,7 @@ void RemoteObject::makeRemoteCall(MemberHash id,
     (SerializationTraits<Args>::write(out, args), ...);
   }
 
-  // send the call and get a ticket
-  if (auto callId = sendCall(transportMode, info_.ownerId, info_.id, id, std::move(argsBuffer)); callId.isOk())
+  const auto noteCall = [&](CallId callId)
   {
     // if no callback, dismiss the response
     if (auto cbLock = callback.lock(); cbLock.isValid())
@@ -308,15 +316,17 @@ void RemoteObject::makeRemoteCall(MemberHash id,
       };
 
       MutexLock pendingResponsesLock(pendingResponsesMutex_);
-      pendingResponses_.insert({callId.getValue(), std::move(responseHandler)});
+      pendingResponses_.insert({callId, std::move(responseHandler)});
     }
-  }
-  else
+  };
+
+  const auto sent = sendCall(transportMode, info_.ownerId, info_.id, id, std::move(argsBuffer), std::ref(noteCall));
+  if (sent.isError())
   {
     // if no callback, dismiss the response
     if (auto cbLock = callback.lock(); cbLock.isValid())
     {
-      auto work = [cb = std::move(callback), err = callId.getError()]() mutable
+      auto work = [cb = std::move(callback), err = sent.getError()]() mutable
       { cb.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(err)))); };
       cbLock.pushAnswer(std::move(work), impl::cannotBeDropped(transportMode));
     }
@@ -391,46 +401,58 @@ inline void RemoteObject::adaptAndMakeRemoteCall(MemberHash id,
     }
   }
 
-  // send the call and get a ticket
-  auto callId = sendCall(transportMode, info_.ownerId, info_.id, id, std::move(argsBuffer));
-
-  // if no callback, dismiss the response
-  if (callback.lock().isValid())
+  const auto noteCall = [&](CallId callId)
   {
-    // when receiving the response, add the callback to the work queue
-    auto responseHandler = [cb = std::move(callback),
-                            writerReturnType = writerMethod->getReturnType(),
-                            us = shared_from_this(),  // NOLINT
-                            transportMode](const auto& response) mutable
+    // if no callback, dismiss the response
+    if (callback.lock().isValid())
     {
-      if (auto cbLock = cb.lock(); cbLock.isValid())
+      // when receiving the response, add the callback to the work queue
+      auto responseHandler = [cb = std::move(callback),
+                              writerReturnType = writerMethod->getReturnType(),
+                              us = shared_from_this(),  // NOLINT
+                              transportMode](const auto& response) mutable
       {
-        auto result = makeMethodResult<R>(response,
-                                          [writerReturnType](const auto& buffer)
-                                          {
-                                            if constexpr (std::is_void_v<R>)
+        if (auto cbLock = cb.lock(); cbLock.isValid())
+        {
+          auto result = makeMethodResult<R>(response,
+                                            [writerReturnType](const auto& buffer)
                                             {
-                                              std::ignore = buffer;
-                                              return ::sen::Ok();
-                                            }
-                                            else
-                                            {
-                                              InputStream in(buffer);
-                                              Var var {};
-                                              readFromStream(var, in, *writerReturnType);
-                                              std::ignore =
-                                                adaptVariant(*MetaTypeTrait<R>::meta(), var, writerReturnType);
-                                              return Ok(toValue<R>(var));
-                                            }
-                                          });
+                                              if constexpr (std::is_void_v<R>)
+                                              {
+                                                std::ignore = buffer;
+                                                return ::sen::Ok();
+                                              }
+                                              else
+                                              {
+                                                InputStream in(buffer);
+                                                Var var {};
+                                                readFromStream(var, in, *writerReturnType);
+                                                std::ignore =
+                                                  adaptVariant(*MetaTypeTrait<R>::meta(), var, writerReturnType);
+                                                return Ok(toValue<R>(var));
+                                              }
+                                            });
 
-        auto work = [res = std::move(result), cb = std::move(cb)]() mutable { cb.invoke({}, res); };
-        cbLock.pushAnswer(std::move(work), cannotBeDropped(transportMode));
-      }
-    };
+          auto work = [res = std::move(result), cb = std::move(cb)]() mutable { cb.invoke({}, res); };
+          cbLock.pushAnswer(std::move(work), cannotBeDropped(transportMode));
+        }
+      };
 
-    MutexLock pendingResponsesLock(pendingResponsesMutex_);
-    pendingResponses_.try_emplace(callId.getValue(), std::move(responseHandler));
+      MutexLock pendingResponsesLock(pendingResponsesMutex_);
+      pendingResponses_.try_emplace(callId, std::move(responseHandler));
+    }
+  };
+
+  const auto sent = sendCall(transportMode, info_.ownerId, info_.id, id, std::move(argsBuffer), std::ref(noteCall));
+  if (sent.isError())
+  {
+    // if no callback, dismiss the response
+    if (auto cbLock = callback.lock(); cbLock.isValid())
+    {
+      auto work = [cb = std::move(callback), err = sent.getError()]() mutable
+      { cb.invoke({}, ::sen::Err(std::make_exception_ptr(std::runtime_error(err)))); };
+      cbLock.pushAnswer(std::move(work), impl::cannotBeDropped(transportMode));
+    }
   }
 }
 
